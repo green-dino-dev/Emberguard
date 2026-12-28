@@ -1,0 +1,1067 @@
+// ============================================================================
+// Emberguard — end-to-end suite (Playwright, Chromium)
+//
+// Covers: main menu & world map, every modal, build / upgrade / sell radial
+// flows, pause & restart, real-click playthrough of levels 1-3 (build order,
+// upgrades, hero movement, active skills, result screens), all 9 levels on
+// both difficulties, defeat & retry flow, hard-mode gating, save persistence
+// across reloads, five target resolutions + portrait rotate hint, touch input.
+// ============================================================================
+import { test, expect, type Page } from '@playwright/test';
+import { balancedPlan } from '../src/sim/plans';
+import { LEVEL_MAP } from '../src/data/waves';
+import { TOWER_MAP } from '../src/data/towers';
+import type { PlanGoal, PlanStep, SimPlan } from '../src/sim/autoPlayer';
+
+const VIEW_W = 960;
+const VIEW_H = 540;
+const HUD_H = 60;
+
+// ----------------------------------------------------------------- helpers --
+async function boot(page: Page): Promise<void> {
+  await page.waitForFunction(() => !!(window as any).__EMBER__, null, { timeout: 20_000 });
+  await page.waitForTimeout(1100); // boot splash fade-out
+}
+
+async function fresh(page: Page): Promise<void> {
+  await page.goto('./');
+  await boot(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await boot(page);
+}
+
+interface SeedOpts {
+  /** every tech at this level (default 2 = mid-game investment) */
+  tech?: number;
+  /** hero meta level (default 8) */
+  hero?: number;
+  /** mark all levels cleared on normal + hard (used for sweeps) */
+  unlockAll?: boolean;
+}
+
+async function seed(page: Page, opts: SeedOpts = {}): Promise<void> {
+  await page.evaluate((o) => {
+    const g = (window as any).__EMBER__;
+    const s = JSON.parse(JSON.stringify(g.save));
+    if (o.unlockAll) {
+      for (const id of Object.keys(s.levels)) {
+        s.levels[id] = {
+          normal: { stars: 3, bestLives: 20, cleared: true },
+          hard: { stars: 3, bestLives: 20, cleared: true },
+        };
+      }
+    }
+    s.kingdomGold = 1234;
+    s.hero = { level: o.hero, xp: 0 };
+    for (const k of Object.keys(s.tech)) s.tech[k] = o.tech;
+    s.tutorialDone = true;
+    localStorage.setItem('emberguard.save', JSON.stringify(s));
+  }, { unlockAll: !!opts.unlockAll, tech: opts.tech ?? 2, hero: opts.hero ?? 8 });
+  await page.reload();
+  await boot(page);
+}
+
+async function stageBox(page: Page) {
+  return page.evaluate(() => {
+    const r = document.getElementById('stage')!.getBoundingClientRect();
+    return { l: r.left, t: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom };
+  });
+}
+
+async function spotClient(page: Page, i: number): Promise<{ x: number; y: number }> {
+  const s = await page.evaluate((idx) => {
+    const sp = (window as any).__EMBER__.battle.spots[idx];
+    return { x: sp.x as number, y: sp.y as number };
+  }, i);
+  const r = await stageBox(page);
+  return { x: r.l + (s.x / VIEW_W) * r.w, y: r.t + ((s.y + HUD_H) / VIEW_H) * r.h };
+}
+
+async function clickSpot(page: Page, i: number, settle = 160): Promise<void> {
+  const p = await spotClient(page, i);
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(settle);
+}
+
+async function worldClick(page: Page, wx: number, wy: number): Promise<void> {
+  const r = await stageBox(page);
+  await page.mouse.click(r.l + (wx / VIEW_W) * r.w, r.t + ((wy + HUD_H) / VIEW_H) * r.h);
+}
+
+async function startLevel(page: Page, levelId: string, diff: 'normal' | 'hard'): Promise<void> {
+  await page.click(`[data-testid="level-${levelId}"]`);
+  await page.waitForTimeout(140);
+  await page.click(`[data-testid="diff-${diff}"]`);
+  await page.waitForTimeout(140);
+  await page.click('[data-testid="btn-battle"]');
+  await page.waitForTimeout(480);
+  if (await page.locator('[data-testid="tutorial-skip"]').count()) {
+    await page.click('[data-testid="tutorial-skip"]');
+    await page.waitForTimeout(120);
+  }
+}
+
+/** geometry + visibility checks for the currently open radial menu */
+async function radialInfo(page: Page) {
+  return page.evaluate(() => {
+    const st = document.getElementById('stage')!.getBoundingClientRect();
+    const k = st.width / 960;
+    const bs = [...document.querySelectorAll('[data-testid="radial"] .radial-btn')].map((b) => b.getBoundingClientRect());
+    return {
+      count: bs.length,
+      inside: bs.length > 0 && bs.every((b) => b.left >= st.left - 0.5 && b.right <= st.right + 0.5 && b.top >= st.top - 0.5 && b.bottom <= st.bottom + 0.5),
+      minLogicalPx: bs.length ? Math.min(...bs.map((b) => Math.min(b.width, b.height) / k)) : 0,
+    };
+  });
+}
+
+interface SpotState { towerId: string; level: number; spec: string | null }
+interface Snapshot {
+  gold: number;
+  phase: string;
+  over: boolean;
+  spots: (SpotState | null)[];
+  enemies: { x: number; y: number; boss: boolean }[];
+}
+
+async function snapshot(page: Page): Promise<Snapshot> {
+  return page.evaluate(() => {
+    const g = (window as any).__EMBER__;
+    const b = g.battle;
+    const spots = b.spots.map((s: any) => {
+      if (s.towerId == null) return null;
+      const tw = b.getTower(s.towerId);
+      return tw ? { towerId: tw.towerId as string, level: tw.level as number, spec: (tw.spec ?? null) as string | null } : null;
+    });
+    return {
+      gold: b.gold as number,
+      phase: b.phase as string,
+      over: g.over as boolean,
+      spots,
+      enemies: b.enemies.filter((e: any) => e.alive).map((e: any) => ({ x: e.x as number, y: e.y as number, boss: !!e.boss })),
+    };
+  });
+}
+
+// -------------------------------------------------- scripted real-click play --
+// The same build order as the balance simulation ("balanced" plan), but every
+// action is performed through the real UI: click a stone spot, click the radial
+// button, click the hero skill, click the map to place guardian / meteor, click
+// the ground to move the hero. Simulated time is advanced with the test hook
+// `fastForward` (identical tick pipeline, no wall-clock waiting).
+
+interface PlanAction { kind: 'build' | 'upgrade' | 'spec'; step: PlanStep; tier: number; specId?: string }
+
+const GOAL_TIER: Record<PlanGoal, number> = { l1: 1, l2: 2, l3: 3, l4: 4, specA: 5, specB: 5 };
+
+function expandPlan(plan: SimPlan): PlanAction[] {
+  const steps = plan.steps;
+  const n = steps.length;
+  const actions: PlanAction[] = [];
+  const pushed = new Set<string>();
+  const pushUp = (i: number, tier: number) => {
+    const step = steps[i];
+    const goal = step.goal ?? 'specA';
+    if (GOAL_TIER[goal] < tier) return;
+    const specId = tier === 5 ? TOWER_MAP[step.tower].specs[goal === 'specB' ? 1 : 0].id : undefined;
+    const key = `${i}:${tier}`;
+    if (pushed.has(key)) return;
+    pushed.add(key);
+    actions.push({ kind: tier === 5 ? 'spec' : 'upgrade', step, tier, specId });
+  };
+  const pushUpRange = (hi: number, toTier: number) => {
+    for (let t = 2; t <= toTier; t++) for (let i = 0; i < Math.min(hi, n); i++) pushUp(i, t);
+  };
+  const pushBuild = (from: number, to: number) => {
+    for (let i = from; i < Math.min(to, n); i++) actions.push({ kind: 'build', step: steps[i], tier: 1 });
+  };
+  pushBuild(0, 3);
+  pushUpRange(3, 2);
+  pushBuild(3, 5);
+  pushUpRange(5, 3);
+  pushBuild(5, 7);
+  pushUpRange(7, 4);
+  pushBuild(7, n);
+  pushUpRange(n, 4);
+  for (let i = 0; i < n; i++) pushUp(i, 5);
+  return actions;
+}
+
+const DBG = !!process.env.E2E_DEBUG;
+
+/** try to perform one plan action through the UI; returns false when not affordable yet */
+async function tryAction(page: Page, a: PlanAction): Promise<boolean> {
+  // pressing Esc is what a player does to dismiss any open radial before selecting the next spot;
+  // it also prevents a second click on the same stone from toggling the menu closed
+  await page.evaluate(() => (window as any).__EMBER__.closeRadial());
+  await clickSpot(page, a.step.spot, 110);
+  const testid = a.kind === 'build' ? `build-${a.step.tower}` : a.kind === 'upgrade' ? 'tower-upgrade' : `tower-spec-${a.specId}`;
+  const btn = page.locator(`[data-testid="${testid}"]`).first();
+  if ((await btn.count()) === 0) {
+    if (DBG) console.log(`[action] no ${testid} after clicking spot ${a.step.spot} (${a.kind} ${a.step.tower} tier ${a.tier})`);
+    return false;
+  }
+  const cls = (await btn.getAttribute('class')) ?? '';
+  if (cls.includes('disabled')) {
+    // leave the menu politely; gold will arrive with the next kills
+    await page.evaluate(() => (window as any).__EMBER__.closeRadial());
+    return false;
+  }
+  try {
+    // short timeout: the battle can reach victory while we are clicking, which closes the radial
+    await btn.click({ timeout: 2500 });
+  } catch {
+    if (DBG) console.log(`[action] click failed on ${testid} at spot ${a.step.spot} (${a.kind} tier ${a.tier})`);
+    await page.evaluate(() => (window as any).__EMBER__.closeRadial()).catch(() => {});
+    return false;
+  }
+  await page.waitForTimeout(90);
+  return true;
+}
+
+/** keep the targeting clicks away from HUD overlays so they always reach the canvas */
+function safeCanvasPoint(x: number, y: number): { x: number; y: number } {
+  let px = x;
+  let py = y;
+  if (px < 318 && py > 378) px = 322; // hero card (bottom-left)
+  if (px > 794 && py > 380) px = 788; // global skill dock (bottom-right)
+  if (py > 392) py = 386; // bottom info strip
+  px = Math.max(30, Math.min(930, px));
+  py = Math.max(24, Math.min(386, py));
+  return { x: px, y: py };
+}
+
+async function castHeroSkillIfUseful(page: Page): Promise<void> {
+  const want = await page.evaluate(() => {
+    const b = (window as any).__EMBER__.battle;
+    const h = b.hero;
+    if (!h.alive || h.skillCd > 0 || h.stunUntil > b.time) return false;
+    let c = 0;
+    let boss = false;
+    for (const e of b.enemies) {
+      if (!e.alive) continue;
+      if (Math.hypot(e.x - h.x, e.y - h.y) <= h.def.skillRadius) { c++; if (e.boss) boss = true; }
+    }
+    return c >= 2 || boss || (c >= 1 && h.hp < h.maxHp * 0.45);
+  });
+  if (!want) return;
+  const btn = page.locator('[data-testid="btn-hero-skill"]');
+  if (await btn.isEnabled()) {
+    await btn.click({ timeout: 2500 }).catch(() => {});
+    await page.waitForTimeout(60);
+  }
+}
+
+/** point on a polyline path at distance d from its spawn (same maths as core/path.ts pointAt) */
+const PATH_AT_SRC = `
+  const pathAt = (path, d) => {
+    let acc = 0;
+    for (const sg of path.segs) {
+      if (d <= acc + sg.len) {
+        const t = Math.max(0, Math.min(1, (d - acc) / Math.max(1e-6, sg.len)));
+        return { x: sg.x1 + (sg.x2 - sg.x1) * t, y: sg.y1 + (sg.y2 - sg.y1) * t };
+      }
+      acc += sg.len;
+    }
+    const last = path.segs[path.segs.length - 1];
+    return { x: last.x2, y: last.y2 };
+  };
+`;
+
+async function castGlobalSkillsIfUseful(page: Page): Promise<void> {
+  const info = (await page.evaluate(`(() => {
+    const b = window.__EMBER__.battle;
+    const alive = b.enemies.filter((e) => e.alive);
+    let cluster = null;
+    if (alive.length >= 4) {
+      let best = { x: 0, y: 0, count: 0, boss: false };
+      for (const c of alive) {
+        let count = 0;
+        let boss = false;
+        for (const o of alive) {
+          if (Math.hypot(o.x - c.x, o.y - c.y) <= 66) { count++; if (o.boss) boss = true; }
+        }
+        if (count > best.count || (count === best.count && boss && !best.boss)) best = { x: c.x, y: c.y, count, boss };
+      }
+      if (best.count >= 5 || (best.boss && best.count >= 2)) cluster = { x: best.x, y: best.y };
+    }
+    let lead = null;
+    if (alive.length >= 4) {
+      let bestLead = null;
+      let bestRemain = Infinity;
+      for (const e of alive) {
+        const path = b.paths[e.pathIndex];
+        const remain = path.length - e.dist;
+        if (remain < bestRemain) { bestRemain = remain; bestLead = e; }
+      }
+      if (bestLead) {
+        const path = b.paths[bestLead.pathIndex];
+        const remain = path.length - bestLead.dist;
+        if (alive.length >= 6 || remain < path.length * 0.3) {
+          ${PATH_AT_SRC}
+          lead = pathAt(path, Math.min(path.length - 14, bestLead.dist + 34));
+        }
+      }
+    }
+    return { cluster, lead, meteorCd: b.meteorCd, guardianCd: b.guardianCd };
+  })()`)) as {
+    cluster: { x: number; y: number } | null;
+    lead: { x: number; y: number } | null;
+    meteorCd: number;
+    guardianCd: number;
+  };
+  // Meteor: needs a real cluster and an off-cooldown button.
+  if (info.cluster && info.meteorCd <= 0) {
+    const btn = page.locator('[data-testid="btn-meteor"]');
+    if (await btn.isEnabled().catch(() => false)) {
+      await btn.click({ timeout: 2500 }).catch(() => {});
+      await page.waitForTimeout(40);
+      if ((await page.evaluate(() => (window as any).__EMBER__.targeting)) === 'meteor') {
+        const p = safeCanvasPoint(info.cluster.x, info.cluster.y);
+        await worldClick(page, p.x, p.y);
+        await page.waitForTimeout(40);
+      }
+      if ((await page.evaluate(() => (window as any).__EMBER__.targeting)) === 'meteor') await page.keyboard.press('Escape');
+    }
+  }
+  // Guardian reinforcements: intercept the leading enemy on its own path, like a competent player would.
+  if (info.lead && info.guardianCd <= 0) {
+    const btn = page.locator('[data-testid="btn-guardian"]');
+    if (await btn.isEnabled().catch(() => false)) {
+      await btn.click({ timeout: 2500 }).catch(() => {});
+      await page.waitForTimeout(40);
+      if ((await page.evaluate(() => (window as any).__EMBER__.targeting)) === 'guardian') {
+        const p = safeCanvasPoint(info.lead.x, info.lead.y);
+        await worldClick(page, p.x, p.y);
+        await page.waitForTimeout(40);
+      }
+      if ((await page.evaluate(() => (window as any).__EMBER__.targeting)) === 'guardian') await page.keyboard.press('Escape');
+    }
+  }
+}
+
+async function moveHeroTowardFight(page: Page): Promise<void> {
+  const pt = (await page.evaluate(`(() => {
+    const b = window.__EMBER__.battle;
+    const h = b.hero;
+    if (!h.alive) return null;
+    ${PATH_AT_SRC}
+    let lead = null;
+    let best = Infinity;
+    for (const e of b.enemies) {
+      if (!e.alive || e.flying) continue;
+      const path = b.paths[e.pathIndex];
+      const remain = path.length - e.dist;
+      if (remain > 40 && remain < best) { best = remain; lead = e; }
+    }
+    if (!lead) return null;
+    const path = b.paths[lead.pathIndex];
+    const clickable = (p) => p.x >= 24 && p.x <= 936 && p.y >= 24 && p.y <= 468 && !(p.x < 330 && p.y > 370) && !(p.x > 786 && p.y > 374)
+      && b.spots.every((s) => Math.hypot(s.x - p.x, s.y - p.y) >= 28);
+    for (const dd of [20, 4, -16, 36, -36, 52, -52, 68]) {
+      const d = Math.max(6, Math.min(path.length - 12, lead.dist + dd));
+      const p = pathAt(path, d);
+      if (!clickable(p)) continue;
+      if (Math.hypot(p.x - h.x, p.y - h.y) < 22) return null;
+      return p;
+    }
+    return null;
+  })()`)) as { x: number; y: number } | null;
+  if (pt) {
+    await worldClick(page, pt.x, pt.y);
+    await page.waitForTimeout(50);
+  }
+}
+
+async function playLevelWithUi(page: Page, levelId: string, opts: { secondsPerRound?: number; maxRounds?: number } = {}): Promise<void> {
+  const plan = balancedPlan(LEVEL_MAP[levelId], 10);
+  const actions = expandPlan(plan);
+  // short rounds: like a human (and the AutoPlayer used by the balance simulations) we re-check
+  // gold, hero position and skill cooldowns every couple of simulated seconds.
+  const step = opts.secondsPerRound ?? 2;
+  const maxRounds = opts.maxRounds ?? 900;
+  let ai = 0;
+  for (let round = 0; round < maxRounds; round++) {
+    let snap = await snapshot(page);
+    if (snap.over || snap.phase === 'victory' || snap.phase === 'defeat') return;
+
+    // 1) build / upgrade / specialise through the real radial menus
+    for (let k = 0; k < 4; k++) {
+      snap = await snapshot(page);
+      let act: PlanAction | null = null;
+      while (ai < actions.length) {
+        const a = actions[ai];
+        const tw = snap.spots[a.step.spot];
+        if (a.kind === 'build') {
+          if (tw) { ai++; continue; }
+          act = a;
+          break;
+        }
+        if (a.kind === 'upgrade') {
+          if (!tw || tw.towerId !== a.step.tower) { ai++; continue; }
+          if (tw.level >= a.tier || tw.spec) { ai++; continue; }
+          if (tw.level !== a.tier - 1) { act = null; break; }
+          act = a;
+          break;
+        }
+        if (!tw || tw.towerId !== a.step.tower) { ai++; continue; }
+        if (tw.spec) { ai++; continue; }
+        if (tw.level < 4) { act = null; break; }
+        act = a;
+        break;
+      }
+      if (!act) break;
+      const done = await tryAction(page, act);
+      if (!done) break;
+      ai++;
+    }
+
+    // 2) hero micro & active skills through real clicks (same priorities as the scripted player)
+    await moveHeroTowardFight(page);
+    await castHeroSkillIfUseful(page);
+    await castGlobalSkillsIfUseful(page);
+
+    // 3) advance the deterministic battle clock
+    const ended = await page.evaluate((s) => {
+      const g = (window as any).__EMBER__;
+      g.fastForward(s);
+      const b = g.battle;
+      return !b || g.over || b.phase === 'victory' || b.phase === 'defeat';
+    }, step);
+    await page.waitForTimeout(20);
+    if (DBG && (round % 5 === 0 || ended)) {
+      const d = await page.evaluate(() => {
+        const g = (window as any).__EMBER__;
+        const b = g.battle;
+        return {
+          wave: g.debugInfo().wave, phase: b.phase, lives: b.lives, gold: Math.floor(b.gold),
+          towers: b.towers.map((t: any) => `${t.towerId[0]}${t.level}${t.spec ? '*' : ''}`).join(','),
+          heroes: b.stats.heroSkillCasts, meteors: b.stats.meteorsCast, guardians: b.stats.guardianCasts,
+          hLv: b.hero.level, hHp: Math.round(b.hero.hp), hx: Math.round(b.hero.x), hy: Math.round(b.hero.y), time: Math.round(b.time),
+        };
+      });
+      console.log(`[round ${round}] w${d.wave} ${d.phase} lives=${d.lives} gold=${d.gold} hero=${d.hx},${d.hy} lv=${d.hLv} hp=${d.hHp} skills=${d.heroes}/${d.meteors}/${d.guardians} t=${d.time} ai=${ai}/${actions.length} towers=[${d.towers}]`);
+    }
+    if (ended) return;
+  }
+}
+
+const ALL_LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9'];
+
+// ================================================================== tests ===
+
+test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
+  test('主菜单、全部弹窗可开合，新存档默认只开放第 1 关与普通难度', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+    await fresh(page);
+    await expect(page.locator('.menu-title')).toHaveText('烬火王庭');
+    await expect(page.locator('[data-testid="btn-start"]')).toContainText('开始征战');
+    await expect(page.locator('.menu-sub')).toContainText('THE LAST KINGDOM');
+
+    // help / credits / settings from the main menu
+    await page.getByRole('button', { name: '玩法说明' }).click();
+    await expect(page.locator('[data-testid="modal-help"]')).toBeVisible();
+    await page.click('[data-testid="modal-close"]');
+    await expect(page.locator('[data-testid="modal-help"]')).toHaveCount(0);
+    await page.getByRole('button', { name: '制作信息' }).click();
+    await expect(page.locator('[data-testid="modal-credits"]')).toBeVisible();
+    await page.click('[data-testid="modal-close"]');
+    await page.click('[data-testid="btn-settings"]');
+    await expect(page.locator('[data-testid="modal-settings"]')).toBeVisible();
+    await page.click('[data-testid="set-mute"]');
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.settings.muted)).toBe(true);
+    await page.click('[data-testid="set-mute"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.save.settings.muted)).toBe(false);
+    await page.click('[data-testid="modal-close"]');
+
+    // world map
+    await page.click('[data-testid="btn-start"]');
+    await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="level-l"]')).toHaveCount(9);
+    await expect(page.locator('.level-card.locked')).toHaveCount(8);
+    await expect(page.locator('[data-testid="briefing"]')).toContainText('绿野村口');
+    // hard mode locked until normal is cleared: the button is disabled, forcing a click must not change the selection
+    await expect(page.locator('[data-testid="diff-hard"]')).toHaveAttribute('aria-disabled', 'true');
+    await page.locator('[data-testid="diff-hard"]').click({ force: true });
+    await page.waitForTimeout(120);
+    expect(await page.evaluate(() => (window as any).__EMBER__.mapDiff)).toBe('normal');
+    await expect(page.locator('[data-testid="btn-battle"]')).toHaveText('开始战斗');
+
+    // tech tree
+    await page.click('[data-testid="btn-tech"]');
+    await expect(page.locator('[data-testid="modal-tech"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="buy-"]')).toHaveCount(12);
+    await page.click('[data-testid="modal-close"]');
+    // codex
+    await page.click('[data-testid="btn-codex"]');
+    await expect(page.locator('[data-testid="modal-codex"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(16);
+    await page.click('[data-testid="codex-ogre"]');
+    // an enemy that has not been encountered yet stays classified: only a hint is shown
+    await expect(page.locator('[data-testid="codex-detail"]')).toContainText('尚未遭遇');
+    await page.click('[data-testid="modal-close"]');
+    // achievements
+    await page.click('[data-testid="btn-achievements"]');
+    await expect(page.locator('[data-testid="modal-achievements"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="ach-"]')).toHaveCount(16);
+    await page.click('[data-testid="modal-close"]');
+    // settings from map
+    await page.click('[data-testid="btn-settings"]');
+    await expect(page.locator('[data-testid="modal-settings"]')).toBeVisible();
+    await page.click('[data-testid="modal-close"]');
+    // back to main menu
+    await page.click('[data-testid="btn-menu"]');
+    await expect(page.locator('[data-testid="screen-menu"]')).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('困难难度需先通关普通难度（界面与逻辑双重校验）', async ({ page }) => {
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(250);
+    // UI lock
+    const hard = page.locator('[data-testid="diff-hard"]');
+    await expect(hard).toHaveAttribute('aria-disabled', 'true');
+    await expect(hard).toContainText('通关普通难度后开放');
+    // logic guard: trying to start hard directly falls back to normal
+    const diff = await page.evaluate(() => {
+      const g = (window as any).__EMBER__;
+      g.startLevel('l1', 'hard');
+      return g.debugInfo().difficulty as string;
+    });
+    expect(diff).toBe('normal');
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (window as any).__EMBER__.debugInfo().screen)).toBe('battle');
+  });
+});
+
+test.describe('Emberguard V1.0 — 战斗内交互', () => {
+  test('建造 / 升级 / 出售、塔菜单、暂停与重开', async ({ page }) => {
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(250);
+    await page.click('[data-testid="btn-battle"]');
+    await page.waitForTimeout(650);
+    await expect(page.locator('[data-testid="hud"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tutorial"]')).toBeVisible();
+    await page.click('[data-testid="tutorial-skip"]');
+    await expect(page.locator('[data-testid="tutorial"]')).toBeHidden();
+
+    // build radial on an empty stone spot
+    await clickSpot(page, 0);
+    await expect(page.locator('[data-testid="build-archer"]')).toBeVisible();
+    const rInfo = await radialInfo(page);
+    expect(rInfo.count).toBe(4);
+    expect(rInfo.inside).toBe(true);
+    expect(rInfo.minLogicalPx).toBeGreaterThanOrEqual(40);
+    await page.click('[data-testid="build-archer"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(1);
+    expect(await page.evaluate(() => Math.floor((window as any).__EMBER__.battle.gold))).toBe(160);
+    // building closes the radial; the info card appears when a tower is selected
+    await expect(page.locator('[data-testid="tower-card"]')).toBeHidden();
+
+    // tower radial: select the tower to inspect it, then upgrade and sell
+    await clickSpot(page, 0);
+    await expect(page.locator('[data-testid="tower-upgrade"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tower-sell"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tower-card"]')).toContainText('弓箭塔');
+    await expect(page.locator('[data-testid="tower-card"]')).toContainText('DPS');
+    const tInfo = await radialInfo(page);
+    expect(tInfo.inside).toBe(true);
+    expect(tInfo.minLogicalPx).toBeGreaterThanOrEqual(40);
+    await page.click('[data-testid="tower-upgrade"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers[0].level)).toBe(2);
+    await expect(page.locator('[data-testid="tower-card"]')).toContainText('Lv.2');
+    await page.click('[data-testid="tower-sell"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(0);
+    // 230 - 70 - 70 + 70% of 140 = 188
+    expect(await page.evaluate(() => Math.floor((window as any).__EMBER__.battle.gold))).toBe(188);
+
+    // clicking the road never opens a build menu (it moves the hero instead)
+    const road = await page.evaluate(() => {
+      const b = (window as any).__EMBER__.battle;
+      const r = document.getElementById('stage')!.getBoundingClientRect();
+      let pick = { x: 400, y: 260 };
+      outer: for (const p of b.paths) {
+        for (let d = 60; d < p.length - 60; d += 12) {
+          let acc = 0;
+          let pt: { x: number; y: number } | null = null;
+          for (const sg of p.segs) {
+            if (d <= acc + sg.len) {
+              const t = (d - acc) / sg.len;
+              pt = { x: sg.x1 + (sg.x2 - sg.x1) * t, y: sg.y1 + (sg.y2 - sg.y1) * t };
+              break;
+            }
+            acc += sg.len;
+          }
+          if (!pt || pt.x < 60 || pt.x > 900 || pt.y < 60 || pt.y > 360) continue;
+          if (b.spots.every((sp: any) => Math.hypot(sp.x - pt!.x, sp.y - pt!.y) > 48)) { pick = pt; break outer; }
+        }
+      }
+      return { x: r.left + (pick.x / 960) * r.width, y: r.top + ((pick.y + 60) / 540) * r.height };
+    });
+    await page.mouse.click(road.x, road.y);
+    await page.waitForTimeout(200);
+    await expect(page.locator('[data-testid="build-archer"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="tower-upgrade"]')).toHaveCount(0);
+
+    // pause overlay: damage-number toggle, restart, back to map
+    await page.click('[data-testid="hud-pause"]');
+    await expect(page.locator('[data-testid="pause-overlay"]')).toBeVisible();
+    const dmgBefore = await page.evaluate(() => (window as any).__EMBER__.save.settings.showDamage !== false);
+    await page.click('[data-testid="pause-damage"]');
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.settings.showDamage !== false)).toBe(!dmgBefore);
+    await page.click('[data-testid="pause-damage"]');
+    await page.click('[data-testid="pause-resume"]');
+    await expect(page.locator('[data-testid="pause-overlay"]')).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(page.locator('[data-testid="pause-overlay"]')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(page.locator('[data-testid="pause-overlay"]')).toHaveCount(0);
+    // build something, restart, battle must be fresh
+    await clickSpot(page, 0);
+    await page.click('[data-testid="build-archer"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(1);
+    await page.click('[data-testid="hud-pause"]');
+    await page.click('[data-testid="pause-restart"]');
+    await page.waitForTimeout(420);
+    const afterRestart = await page.evaluate(() => {
+      const d = (window as any).__EMBER__.debugInfo();
+      return { phase: d.phase as string, towers: d.towers as number, paused: d.paused as boolean, over: d.over as boolean };
+    });
+    expect(afterRestart).toEqual({ phase: 'prep', towers: 0, paused: false, over: false });
+    await page.click('[data-testid="hud-pause"]');
+    await page.click('[data-testid="pause-map"]');
+    await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
+  });
+
+  test('英雄与全局技能：点击地面移动英雄、圣焰斩、陨星审判、圣火援军', async ({ page }) => {
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(250);
+    await startLevel(page, 'l1', 'normal');
+    // x3 speed via the HUD button
+    await page.click('[data-testid="hud-speed"]');
+    await page.click('[data-testid="hud-speed"]');
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.speed)).toBe(3);
+    await expect(page.locator('[data-testid="hud-speed"]')).toHaveText('x3');
+    // build two towers + barracks
+    await clickSpot(page, 0); await page.click('[data-testid="build-archer"]'); await page.waitForTimeout(100);
+    await clickSpot(page, 1); await page.click('[data-testid="build-barracks"]'); await page.waitForTimeout(100);
+    await clickSpot(page, 2); await page.click('[data-testid="build-archer"]'); await page.waitForTimeout(100);
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(3);
+    // start wave and let it run in real time for a few seconds
+    await page.click('[data-testid="hud-call"]');
+    await page.waitForTimeout(5500);
+    const mid = await page.evaluate(() => {
+      const b = (window as any).__EMBER__.battle;
+      return {
+        wave: (window as any).__EMBER__.debugInfo().wave as number,
+        soldiers: b.towers.reduce((n: number, t: any) => n + (t.soldiersCreated ?? 0), 0) as number,
+        moved: b.enemies.some((e: any) => e.dist > 20) as boolean,
+        enemies: b.enemies.filter((e: any) => e.alive).length as number,
+      };
+    });
+    expect(mid.wave).toBeGreaterThanOrEqual(1);
+    expect(mid.moved).toBe(true);
+    expect(mid.enemies).toBeGreaterThan(0);
+
+    // hero: click ground to move, then cast the active skill via the hero card button
+    const heroBefore = await page.evaluate(() => { const h = (window as any).__EMBER__.battle.hero; return { x: h.x, y: h.y }; });
+    // wait until the hero's skill is off cooldown (or keep casting when ready)
+    for (let i = 0; i < 14; i++) {
+      const ready = await page.evaluate(() => {
+        const b = (window as any).__EMBER__.battle;
+        return b.hero.alive && b.hero.skillCd <= 0;
+      });
+      if (ready) break;
+      await page.evaluate(() => (window as any).__EMBER__.fastForward(2));
+      await page.waitForTimeout(60);
+    }
+    await page.click('[data-testid="btn-hero-skill"]');
+    await page.waitForTimeout(200);
+    const skillUse = await page.evaluate(() => (window as any).__EMBER__.battle.stats.heroSkillCasts as number);
+    expect(skillUse).toBeGreaterThanOrEqual(1);
+    // move the hero with a real click on open ground
+    const pt = await page.evaluate(() => {
+      const b = (window as any).__EMBER__.battle;
+      for (let r = 30; r < 120; r += 10) {
+        for (let a = 0; a < 12; a++) {
+          const x = 480 + Math.cos((a * Math.PI) / 6) * r;
+          const y = 250 + Math.sin((a * Math.PI) / 6) * r;
+          if (x < 320 || x > 790 || y < 30 || y > 370) continue;
+          if (b.spots.some((s: any) => Math.hypot(s.x - x, s.y - y) < 36)) continue;
+          if (Math.hypot(b.hero.x - x, b.hero.y - y) < 30) continue;
+          return { x, y };
+        }
+      }
+      return null;
+    });
+    expect(pt).not.toBeNull();
+    await worldClick(page, pt!.x, pt!.y);
+    await page.waitForTimeout(1300);
+    const heroAfter = await page.evaluate(() => { const h = (window as any).__EMBER__.battle.hero; return { x: h.x, y: h.y }; });
+    expect(Math.hypot(heroAfter.x - heroBefore.x, heroAfter.y - heroBefore.y)).toBeGreaterThan(20);
+
+    // meteor: arm then click the map at the enemy cluster (real clicks)
+    await page.evaluate(() => (window as any).__EMBER__.fastForward(2));
+    await page.click('[data-testid="btn-meteor"]');
+    await expect(page.locator('[data-testid="btn-meteor"]')).toHaveClass(/armed/);
+    const target = await page.evaluate(() => {
+      const b = (window as any).__EMBER__.battle;
+      const e = b.enemies.find((x: any) => x.alive);
+      return e ? { x: e.x as number, y: e.y as number } : { x: 480, y: 240 };
+    });
+    const mt = safeCanvasPoint(target.x, target.y);
+    await worldClick(page, mt.x, mt.y);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.stats.meteorsCast)).toBeGreaterThanOrEqual(1);
+    expect(await page.evaluate(() => (window as any).__EMBER__.targeting)).toBeNull();
+
+    // guardian reinforcements: arm then click the map
+    await page.click('[data-testid="btn-guardian"]');
+    await expect(page.locator('[data-testid="btn-guardian"]')).toHaveClass(/armed/);
+    await worldClick(page, mt.x, mt.y);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.stats.guardianCasts)).toBeGreaterThanOrEqual(1);
+    // Escape cancels an armed global skill without casting it
+    await page.evaluate(() => { (window as any).__EMBER__.battle.meteorCd = 0; });
+    await page.click('[data-testid="btn-meteor"]');
+    expect(await page.evaluate(() => (window as any).__EMBER__.targeting)).toBe('meteor');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => (window as any).__EMBER__.targeting)).toBeNull();
+    expect(await page.evaluate(() => (window as any).__EMBER__.paused)).toBe(false);
+  });
+});
+
+test.describe('Emberguard V1.0 — 实玩第 1–3 关（真实点击）', () => {
+  test('依次通关前三关并进入下一关，结算与存档正确', async ({ page }) => {
+    test.setTimeout(840_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(300);
+
+    // ---- level 1 (tutorial flow: skip tutorial card like a returning player)
+    await page.click('[data-testid="btn-battle"]');
+    await page.waitForTimeout(600);
+    await expect(page.locator('[data-testid="tutorial"]')).toBeVisible();
+    await page.click('[data-testid="tutorial-skip"]');
+    await playLevelWithUi(page, 'l1');
+    await expect(page.locator('[data-testid="result-overlay"]')).toBeVisible();
+    await expect(page.locator('[data-testid="result-title"]')).toHaveText(/胜\s*利/);
+    await expect(page.locator('[data-testid="result-next"]')).toBeVisible();
+    const l1 = await page.evaluate(() => (window as any).__EMBER__.debugInfo().save.levels.l1.normal);
+    expect(l1?.cleared).toBe(true);
+    expect(l1?.stars).toBeGreaterThanOrEqual(1);
+    const goldAfterL1 = await page.evaluate(() => (window as any).__EMBER__.save.kingdomGold as number);
+    expect(goldAfterL1).toBeGreaterThan(0);
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.hero.xp > 0 || (window as any).__EMBER__.save.hero.level > 1)).toBe(true);
+
+    // ---- level 2 via the "next level" button
+    await page.click('[data-testid="result-next"]');
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => (window as any).__EMBER__.activeLevelId)).toBe('l2');
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.levels.l2.normal)).toBeNull();
+    // play l2 with real clicks; the UI must have built a real defence
+    await playLevelWithUi(page, 'l2');
+    await expect(page.locator('[data-testid="result-title"]')).toHaveText(/胜\s*利/);
+    const l2 = await page.evaluate(() => ({ rec: (window as any).__EMBER__.save.levels.l2.normal, towers: (window as any).__EMBER__.battle.stats.towersBuilt as number }));
+    expect(l2.rec?.cleared).toBe(true);
+    expect(l2.towers).toBeGreaterThanOrEqual(6);
+
+    // ---- level 3 via "next level"
+    await page.click('[data-testid="result-next"]');
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(() => (window as any).__EMBER__.activeLevelId)).toBe('l3');
+    await playLevelWithUi(page, 'l3');
+    await expect(page.locator('[data-testid="result-title"]')).toHaveText(/胜\s*利/);
+    const afterL3 = await page.evaluate(() => {
+      const s = (window as any).__EMBER__.debugInfo().save;
+      return { l3: s.levels.l3.normal, gold: s.kingdomGold as number, hero: s.hero, l4: s.levels.l4.normal };
+    });
+    expect(afterL3.l3?.cleared).toBe(true);
+    expect(afterL3.gold).toBeGreaterThan(goldAfterL1);
+    expect(afterL3.l4).toBeNull();
+
+    // back to the map: stars and unlock chain visible
+    await page.click('[data-testid="result-map"]');
+    await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
+    await expect(page.locator('[data-testid="level-l1"]')).toHaveClass(/cleared/);
+    await expect(page.locator('[data-testid="level-l3"]')).toHaveClass(/cleared/);
+    await expect(page.locator('[data-testid="level-l4"]')).not.toHaveClass(/locked/);
+    await expect(page.locator('[data-testid="level-l5"]')).toHaveClass(/locked/);
+    // hard mode is now open for cleared levels
+    await page.click('[data-testid="level-l1"]');
+    await page.waitForTimeout(150);
+    await expect(page.locator('[data-testid="diff-hard"]')).toHaveAttribute('aria-disabled', 'false');
+
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Emberguard V1.0 — 全部关卡胜负流程', () => {
+  test('9 关 × 普通/困难 全部可胜利结算并写档', async ({ page }) => {
+    test.setTimeout(1_200_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto('./');
+    await boot(page);
+    await seed(page, { unlockAll: true, tech: 2, hero: 8 });
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(300);
+    await expect(page.locator('.level-card.locked')).toHaveCount(0);
+
+    for (const diff of ['normal', 'hard'] as const) {
+      for (const id of ALL_LEVELS) {
+        await page.click(`[data-testid="level-${id}"]`);
+        await page.waitForTimeout(130);
+        await page.click(`[data-testid="diff-${diff}"]`);
+        await page.waitForTimeout(130);
+        await expect(page.locator(`[data-testid="diff-${diff}"]`)).toHaveClass(/active/);
+        await page.click('[data-testid="btn-battle"]');
+        await page.waitForTimeout(420);
+        if (await page.locator('[data-testid="tutorial-skip"]').count()) await page.click('[data-testid="tutorial-skip"]');
+        const meta = await page.evaluate(() => {
+          const d = (window as any).__EMBER__.debugInfo();
+          return { levelId: d.levelId as string, difficulty: d.difficulty as string, waves: d.waves as number };
+        });
+        expect(meta.levelId).toBe(id);
+        expect(meta.difficulty).toBe(diff);
+        expect(meta.waves).toBeGreaterThanOrEqual(10);
+
+        const res = await page.evaluate(() => (window as any).__EMBER__.autoFinish());
+        await page.waitForTimeout(220);
+        expect(res.victory, `${diff} ${id} should be winnable`).toBe(true);
+        expect(res.timedOut).toBe(false);
+        await expect(page.locator('[data-testid="result-overlay"]')).toBeVisible();
+        await expect(page.locator('[data-testid="result-title"]')).toHaveText(/胜\s*利/);
+        await expect(page.locator('[data-testid="result-next"], [data-testid="result-map"]').first()).toBeVisible();
+        const rec = await page.evaluate(([lvl, d]) => (window as any).__EMBER__.save.levels[lvl][d], [id, diff] as const);
+        expect(rec?.cleared, `${diff} ${id} record`).toBe(true);
+        expect(rec?.stars).toBeGreaterThanOrEqual(1);
+        // leave through the result screen button
+        await page.click('[data-testid="result-map"]');
+        await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
+        await page.waitForTimeout(120);
+      }
+    }
+    const save = await page.evaluate(() => (window as any).__EMBER__.debugInfo().save);
+    for (const id of ALL_LEVELS) {
+      expect(save.levels[id].normal.cleared).toBe(true);
+      expect(save.levels[id].hard.cleared).toBe(true);
+    }
+    expect(save.stats.wins).toBeGreaterThanOrEqual(18);
+    expect(save.stats.hardClears).toBeGreaterThanOrEqual(9);
+    expect(errors).toEqual([]);
+  });
+
+  test('失败结算：不建塔必败，可再次挑战或返回地图', async ({ page }) => {
+    await page.goto('./');
+    await boot(page);
+    await seed(page, { unlockAll: true, tech: 0, hero: 1 });
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(300);
+    await startLevel(page, 'l9', 'hard');
+    const res = await page.evaluate(() => (window as any).__EMBER__.autoFinish(700, 'none'));
+    expect(res.victory).toBe(false);
+    expect(res.phase).toBe('defeat');
+    await page.waitForTimeout(220);
+    await expect(page.locator('[data-testid="result-title"]')).toHaveText(/败\s*北/);
+    await expect(page.locator('[data-testid="result-next"]')).toHaveCount(0);
+    // defeat no longer grants a clear record
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.levels.l1.normal?.cleared)).toBe(true);
+    // retry starts a fresh battle with full lives
+    await page.click('[data-testid="result-retry"]');
+    await page.waitForTimeout(480);
+    const st = await page.evaluate(() => {
+      const d = (window as any).__EMBER__.debugInfo();
+      return { phase: d.phase as string, over: d.over as boolean, lives: d.lives as number, levelLives: (window as any).__EMBER__.battle.level.lives as number };
+    });
+    expect(st.phase).toBe('prep');
+    expect(st.over).toBe(false);
+    expect(st.lives).toBe(st.levelLives);
+    await expect(page.locator('[data-testid="result-overlay"]')).toHaveCount(0);
+    // pause → back to map works after a defeat-retry too
+    await page.click('[data-testid="hud-pause"]');
+    await page.click('[data-testid="pause-map"]');
+    await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
+  });
+});
+
+test.describe('Emberguard V1.0 — 存档', () => {
+  test('通关后刷新不丢档：关卡记录、王国金币、英雄经验、设置全部保留', async ({ page }) => {
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(300);
+    await page.click('[data-testid="btn-battle"]');
+    await page.waitForTimeout(600);
+    await page.click('[data-testid="tutorial-skip"]');
+    // build three towers by hand, then let the scripted hero finish the level
+    await clickSpot(page, 0); await page.click('[data-testid="build-archer"]'); await page.waitForTimeout(100);
+    await clickSpot(page, 1); await page.click('[data-testid="build-barracks"]'); await page.waitForTimeout(100);
+    await clickSpot(page, 2); await page.click('[data-testid="build-archer"]'); await page.waitForTimeout(100);
+    const res = await page.evaluate(() => (window as any).__EMBER__.autoFinish());
+    expect(res.victory).toBe(true);
+    await page.waitForTimeout(200);
+    await expect(page.locator('[data-testid="result-overlay"]')).toBeVisible();
+    const before = await page.evaluate(() => {
+      const s = (window as any).__EMBER__.debugInfo().save;
+      return { l1: s.levels.l1.normal, gold: s.kingdomGold as number, hero: s.hero, kingdom: s.kingdomGold as number };
+    });
+    expect(before.l1?.cleared).toBe(true);
+    expect(before.gold).toBeGreaterThan(0);
+
+    // change settings, then reload
+    await page.click('[data-testid="result-map"]');
+    await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
+    await page.click('[data-testid="btn-settings"]');
+    await page.click('[data-testid="set-mute"]');
+    await page.click('[data-testid="modal-close"]');
+    await page.reload();
+    await boot(page);
+    const after = await page.evaluate(() => {
+      const s = (window as any).__EMBER__.debugInfo().save;
+      return { l1: s.levels.l1.normal, gold: s.kingdomGold as number, hero: s.hero, muted: s.settings.muted as boolean };
+    });
+    expect(after.l1).toEqual(before.l1);
+    expect(after.gold).toBe(before.gold);
+    expect(after.hero).toEqual(before.hero);
+    expect(after.muted).toBe(true);
+    // the menu offers to continue, and the map shows the cleared level + unlocked hard mode
+    await expect(page.locator('[data-testid="btn-start"]')).toContainText('继续征战');
+    await page.click('[data-testid="btn-start"]');
+    await expect(page.locator('[data-testid="level-l1"]')).toHaveClass(/cleared/);
+    await expect(page.locator('.level-card.locked')).toHaveCount(7);
+    // the map defaults to the next uncleared level (l2); selecting the cleared l1 opens hard mode
+    await expect(page.locator('[data-testid="level-l2"]')).toHaveClass(/selected/);
+    await page.click('[data-testid="level-l1"]');
+    await expect(page.locator('[data-testid="diff-hard"]')).toHaveAttribute('aria-disabled', 'false');
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.codex.length)).toBeGreaterThan(0);
+  });
+});
+
+test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
+  const LANDSCAPES: [number, number][] = [[1920, 1080], [1366, 768], [932, 430], [844, 390]];
+
+  for (const [w, h] of LANDSCAPES) {
+    test(`${w}x${h} 横屏：舞台完整可见、无滚动溢出、边缘石台的环形菜单不出屏`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto('./');
+      await boot(page);
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await boot(page);
+      const fit = await page.evaluate(() => {
+        const r = document.getElementById('stage')!.getBoundingClientRect();
+        return { l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, rotate: document.documentElement.classList.contains('force-rotate') };
+      });
+      expect(fit.rotate).toBe(false);
+      expect(fit.l).toBeGreaterThanOrEqual(-1);
+      expect(fit.t).toBeGreaterThanOrEqual(-1);
+      expect(fit.r).toBeLessThanOrEqual(fit.vw + 1);
+      expect(fit.b).toBeLessThanOrEqual(fit.vh + 1);
+      expect(fit.sw).toBeLessThanOrEqual(fit.vw + 1);
+      expect(fit.sh).toBeLessThanOrEqual(fit.vh + 1);
+
+      await page.click('[data-testid="btn-start"]');
+      await page.waitForTimeout(320);
+      const mapFit = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth, sh: document.documentElement.scrollHeight, vh: innerHeight, brief: !!document.querySelector('[data-testid="briefing"]') }));
+      expect(mapFit.sw).toBeLessThanOrEqual(mapFit.vw + 1);
+      expect(mapFit.sh).toBeLessThanOrEqual(mapFit.vh + 1);
+      expect(mapFit.brief).toBe(true);
+
+      await startLevel(page, 'l1', 'normal');
+      const extremes = await page.evaluate(() => {
+        const sp = (window as any).__EMBER__.battle.spots as { x: number; y: number }[];
+        let maxX = 0, maxY = 0, minY = 0;
+        sp.forEach((s, i) => {
+          if (s.x > sp[maxX].x) maxX = i;
+          if (s.y > sp[maxY].y) maxY = i;
+          if (s.y < sp[minY].y) minY = i;
+        });
+        return [maxX, maxY, minY];
+      });
+      for (const si of extremes) {
+        await page.evaluate(() => (window as any).__EMBER__.closeRadial());
+        await clickSpot(page, si, 180);
+        await expect(page.locator('[data-testid="build-archer"]')).toBeVisible();
+        const info = await radialInfo(page);
+        expect(info.count).toBe(4);
+        expect(info.inside, `radial at spot ${si} must stay inside the stage`).toBe(true);
+        expect(info.minLogicalPx).toBeGreaterThanOrEqual(40);
+      }
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
+
+  test('竖屏 768x1024：显示“请横屏游玩”提示', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 } });
+    const page = await ctx.newPage();
+    await page.goto('./');
+    await boot(page);
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const hint = document.getElementById('rotate-hint')!;
+      const cs = getComputedStyle(hint);
+      return { force: document.documentElement.classList.contains('force-rotate'), hintVisible: cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.5, text: hint.innerText };
+    });
+    expect(r.force).toBe(true);
+    expect(r.hintVisible).toBe(true);
+    expect(r.text).toContain('请横屏游玩');
+    await ctx.close();
+  });
+
+  test('手机触屏：竖屏提示 → 横屏后点击石台建塔，全程 touch 事件', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    await page.goto('./');
+    await boot(page);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('force-rotate'))).toBe(true);
+    // rotate the phone
+    await page.setViewportSize({ width: 932, height: 430 });
+    await page.waitForTimeout(450);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('force-rotate'))).toBe(false);
+    await page.tap('[data-testid="btn-start"]');
+    await page.waitForTimeout(400);
+    await page.tap('[data-testid="btn-battle"]');
+    await page.waitForTimeout(700);
+    if (await page.locator('[data-testid="tutorial-skip"]').count()) await page.tap('[data-testid="tutorial-skip"]');
+    await page.waitForTimeout(200);
+    // tap a stone spot with a real touch event
+    const p = await spotClient(page, 0);
+    await page.touchscreen.tap(p.x, p.y);
+    await page.waitForTimeout(350);
+    await expect(page.locator('[data-testid="build-archer"]')).toBeVisible();
+    const info = await radialInfo(page);
+    expect(info.inside).toBe(true);
+    expect(info.minLogicalPx).toBeGreaterThanOrEqual(40);
+    const b = await page.locator('[data-testid="build-archer"]').boundingBox();
+    expect(b).not.toBeNull();
+    await page.touchscreen.tap(b!.x + b!.width / 2, b!.y + b!.height / 2);
+    await page.waitForTimeout(350);
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(1);
+    // tap the hero skill button & the pause button with touch
+    const pause = await page.locator('[data-testid="hud-pause"]').boundingBox();
+    await page.touchscreen.tap(pause!.x + pause!.width / 2, pause!.y + pause!.height / 2);
+    await page.waitForTimeout(250);
+    await expect(page.locator('[data-testid="pause-overlay"]')).toBeVisible();
+    await page.tap('[data-testid="pause-resume"]');
+    await expect(page.locator('[data-testid="pause-overlay"]')).toHaveCount(0);
+    await ctx.close();
+  });
+});

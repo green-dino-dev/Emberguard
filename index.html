@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#120d16" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="烬火王庭：最后的王国 — 原创像素塔防游戏。统领英雄、建造防御塔、释放圣火，守卫王国最后的火种。" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="烬火王庭：最后的王国 · Emberguard" />
+    <meta property="og:description" content="原创像素塔防游戏：4 系防御塔 × 24 形态、13 种怪物与 3 位首领、可操控英雄与全局技能，3 区域 9 关卡，支持 PC 与手机触屏。" />
+    <meta property="og:image" content="./og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>烬火王庭：最后的王国 · Emberguard</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="viewport">
+        <div id="stage">
+          <canvas id="game" width="960" height="540" aria-label="烬火王庭 游戏画面"></canvas>
+          <div id="ui"></div>
+        </div>
+      </div>
+      <div id="modal-root"></div>
+      <div id="rotate-hint" aria-hidden="true">
+        <div class="rotate-card">
+          <div class="rotate-icon">⟳</div>
+          <div class="rotate-title">请横屏游玩</div>
+          <div class="rotate-sub">《烬火王庭》为横屏战场设计，旋转设备后即可继续征战。</div>
+        </div>
+      </div>
+      <div id="boot">
+        <div class="boot-flame"></div>
+        <div class="boot-title">烬火王庭</div>
+        <div class="boot-sub">正在点燃最后的火种…</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

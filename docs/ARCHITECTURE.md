@@ -1,0 +1,176 @@
+# 技术架构（ARCHITECTURE）
+
+> 版本：V1.0　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
+> 运行时依赖：**零**（`package.json` 没有 `dependencies`，产物仅 HTML/CSS/JS 与两张静态资源）。
+
+---
+
+## 1. 关键技术决策
+
+### 1.1 为什么用「自研确定性内核 + Canvas 2D」替代 Phaser 3
+
+任务书建议的技术栈是 Phaser 3 + TypeScript + Vite。项目在实际开发中把 Phaser 3 替换为**纯 TypeScript 编写的确定性战斗内核（`src/game/battle.ts`）+ 原生 Canvas 2D 像素渲染器 + 原生 DOM/CSS 界面**，理由是：
+
+1. **数值平衡必须可自动化验证**：任务书要求「可重复运行的战斗模拟测试」评估每座塔输出、每波总生命、精英生存时间、不同组合强度与容错率。Phaser 的场景/Arcade 物理/时间轴都绑定浏览器 `requestAnimationFrame` 与纹理系统，在 Node 中跑无头模拟需要大量桩代码且结果受帧时间影响。自研内核把战斗写成 `tick(dt)` 纯逻辑（不引用 DOM/Canvas），同一套代码既驱动浏览器实时战斗，也被 `tests/balance.test.ts` 在 Node 里直接调用，**测试跑的与玩家玩的是同一份逻辑**。
+2. **确定性**：内核使用可播种随机数（`src/core/combat.ts` 中的 `rng(seed)`，Mulberry32 变体），全部战斗逻辑按模拟时间推进；`tick(dt)` 的结果只取决于输入序列（建造动作、技能时机、固定步长）——同一计划两次模拟的生命、击杀与用时完全一致（有单元测试断言）。
+3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 199 KB（gzip 67 KB）+ CSS 38 KB（gzip 8.5 KB），首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
+4. **像素渲染完全可控**：Phaser 的纹理过滤、相机缩放与像素对齐在高分屏上需要反复调参；自研渲染器统一 `imageSmoothingEnabled=false`、`Math.round` 对齐、逻辑坐标缩放，960×540 基准在任意视口下效果一致。
+5. **依赖风险**：Phaser 为单一大版本依赖，Canvas 2D 由浏览器原生提供；事件、HUD、弹窗使用 DOM 构建，天然支持无障碍焦点、文本选择与高 DPI 字体渲染。
+
+代价：需要自己实现渲染循环、输入处理与音效；这些代码量可控（渲染器约 1070 行，音频约 230 行），且换来测试与打包上的长期收益。
+
+### 1.2 其他决策
+- **DOM 负责界面、Canvas 只负责战场**：HUD、环形菜单、面板全部是 DOM，与 Canvas 共用 960×540 的逻辑坐标系；`#stage` 通过 `--k` 整体缩放。这样文本清晰、按钮热区可精确测量（E2E 直接读取 `getBoundingClientRect`），也避免 Canvas 内按钮在触屏上难命中。
+- **大型弹窗（科技树 / 图鉴 / 成就 / 设置 / 说明）渲染在 `#stage` 之外的 `#modal-root`**：按真实屏幕像素排版（`min(900px, 100%)` 宽、`max-height: 100%`、内部滚动），不受 `--k` 缩放影响——720p 桌面可完整显示 13 项科技与 16 项成就，小屏手机字号不缩水、可滚动查看；窄屏横屏（如 932×430）在弹窗内部滚动，安全区由 `env(safe-area-inset-*)` 内边距兜底。战斗内暂停与结算面板仍在舞台内，随舞台缩放。
+- **WebAudio 实时合成音效/配乐**：不引入任何音频文件，`AudioContext` 首次用户手势后解锁；支持静音与音乐/音效独立音量。
+- **存档采用「版本化 + 合并默认值 + 清洗」**：见 §6。
+- **测试钩子显式暴露**：`window.__EMBER__` 暴露 `Game` 的 `debugInfo()`、`fastForward()`、`autoFinish()`，仅用于自动化测试与调试，不改变正常玩法路径。
+
+## 2. 目录结构
+
+```
+Emberguard/
+├── index.html                  入口 HTML（#stage / #game / #boot / #rotate-hint）
+├── vite.config.ts              base: '/Emberguard/'，构建到 dist/
+├── tsconfig.json               strict TS，include src/tests/e2e
+├── vitest.config.ts            单元 + 模拟测试（testTimeout 900s）
+├── playwright.config.ts        E2E 配置（webServer: vite preview :4173）
+├── public/
+│   ├── favicon.svg             手写像素火焰图标
+│   └── og-image.png            社交分享卡（scripts/gen-og.mjs 生成）
+├── scripts/
+│   ├── gen-og.mjs              用 Chromium 渲染 OG 卡片
+│   └── screenshots.mjs         对构建产物自动拍摄 docs/screenshots/*.png
+├── src/
+│   ├── core/                   与平台无关的基础层
+│   │   ├── types.ts            全部领域类型（TowerDef/EnemyDef/LevelDef/SaveData/FxEvent…）
+│   │   ├── constants.ts        逻辑分辨率、瓦片、路径宽度等常量
+│   │   ├── combat.ts           伤害公式（物理/魔法/真实）与可播种随机数 rng(seed)
+│   │   ├── path.ts             路径几何（折线长度、取点、最近点、投影进度）
+│   │   └── save.ts             存档读写、迁移、清洗、默认值
+│   ├── data/                   纯数据（设计即数据）
+│   │   ├── towers.ts           4 塔 × 4 级 + 8 专精 + getTowerStats
+│   │   ├── enemies.ts          13 常规 + 3 首领
+│   │   ├── maps.ts             9 张地图：路径点、建塔点、道具、水域、主题
+│   │   ├── waves.ts            9 关波次脚本、关卡元数据、困难加成、波次总生命
+│   │   ├── heroes.ts           英雄亚瑟、全局技能、局外成长公式
+│   │   ├── tech.ts             13 项科技与加成聚合
+│   │   ├── achievements.ts     16 项成就与一次性发奖
+│   │   └── regions.ts          3 区域、星级、王国金币、解锁规则
+│   ├── game/
+│   │   └── battle.ts           ★ 确定性战斗内核（约 1880 行）：波次、敌人、塔、士兵、
+│   │                             投射物、英雄、技能、Boss 机制、胜负判定、Fx 事件
+│   ├── sim/
+│   │   ├── autoPlayer.ts       脚本化「会玩的玩家」：按计划建造/升级/专精，按启发式放技能与移动英雄
+│   │   └── plans.ts            每关的均衡建塔计划（balancedPlan）
+│   ├── render/
+│   │   ├── palette.ts          9 套主题色板
+│   │   ├── sprites.ts          程序化像素精灵（敌人/英雄/士兵/塔/道具/图标）与缓存
+│   │   └── renderer.ts         地形预渲染、实体排序绘制、特效、伤害数字、震屏
+│   ├── ui/
+│   │   ├── dom.ts              el()/txt() 等原生 DOM 工具
+│   │   ├── api.ts              UIApi 接口（ui 与 Game 的解耦契约）
+│   │   ├── menus.ts            主菜单、世界地图、科技树、图鉴、成就、设置、帮助、制作名单
+│   │   └── battleHud.ts        战斗 HUD、环形菜单、塔面板、暂停、结算、教学
+│   ├── audio/audio.ts          WebAudio 合成音效与四主题循环配乐
+│   ├── style.css               全部界面样式（逻辑 960×540 + 响应式缩放 + 安全区）
+│   └── main.ts                 Game 控制器：状态机、输入、循环、结算、存档、测试钩子
+├── tests/
+│   ├── core.test.ts            31 项单元测试（公式、路径、存档、解锁、内容完整性…）
+│   └── balance.test.ts         11 项平衡/可通关性模拟测试（输出数值表供 BALANCE.md 引用）
+├── e2e/game.spec.ts            Playwright 全流程端到端测试
+├── docs/                       9 份文档 + screenshots/
+└── .github/workflows/deploy.yml GitHub Pages 自动部署
+```
+
+## 3. 运行时分帧
+
+```
+requestAnimationFrame(now)
+  └─ Game.loop(dt)                          ← main.ts
+       ├─ 若在战斗且未暂停/未结束/未竖屏锁定：
+       │    b.update(dt)                     ← battle.ts
+       │      ├─ scaled = min(dt, 0.1) * speed
+       │      └─ 以 1/60s 为子步循环 tick(s)（最多 14 子步）
+       │    fx = b.drainFx()                 ← 取出本次步进产生的 FxEvent[]
+       │    consumeFx(fx)                    ← 声音/粒子/横幅/飘字/震屏
+       └─ renderer.draw(battle, now)         ← 渲染当前帧（含动画）
+  └─ hud.update()（约 10Hz 节流，或状态变化时立即）
+```
+
+- **固定子步**：`Battle.update` 将帧时间切为 1/60 秒子步，避免帧率波动改变模拟结果；3× 倍速即每帧跑 3 倍子步。
+- **逻辑与表现分离**：内核从不触碰 DOM/Canvas/音频，只产生 `FxEvent`（如 `arrow`、`hit`、`explode`、`death`、`boss`、`coin`、`skill`）到队列，由 `Game.consumeFx` 分发给音频与渲染器。因此在 Node 中调用 `tick` 不需要任何浏览器环境。
+- **测试用时间推进**：`fastForward(seconds)` 以 0.05s 步长调用真实 `b.update(0.05)` + `drainFx/consumeFx` + `finishBattle`；`autoFinish(maxSeconds, plan)` 在 UI 创建的真实 `Battle` 上用 `AutoPlayer` 以 1/30s 步长跑完并走真实结算。两者都**不绕过**胜负判定、结算面板与存档写入。
+
+## 4. 战斗内核（`src/game/battle.ts`）
+
+### 4.1 主要实体
+- `Battle` 持有：`level`、`difficulty`、`map`、`gold`、`lives`、`time`、`phase`（`prep` / `wave` / `victory` / `defeat`）、`waveIndex`、`spawnQueue`、`enemies[]`、`towers[]`、`projectiles[]`、`hero`、`effects[]`、`fxQueue`、`stats`。
+- `Enemy`：沿 `Path` 的进度 `dist`、生命、状态（`burn`、`stun`、`slow`）、被阻挡引用、远程攻击计时、首领技能计时（震地/召唤/狂暴）。飞行单位沿直线路径移动且不参与阻挡。
+- `Tower`：`spot`（建塔点索引）、`towerId`、`level` (1–4)、`spec`、冷却、目标、累计投入（用于出售）、士兵列表。
+- `Soldier`：由兵营产生，驻守/迎击/返回/阵亡-复活状态机，拥有独立生命与攻击。
+- `Hero`：位置、生命、等级、局内经验、冷却、阵亡/复活计时；可被玩家移动，自动索敌。
+- `Projectile`：真实飞行弹道（箭、弩箭、飞弹、炮弹抛物线、飞斧、火球、龙息），命中后结算伤害/溅射/连锁/灼烧/眩晕。
+
+### 4.2 关键规则
+- **波次**：`startWave()` 将 `getWaveGroups(level, idx, difficulty)` 展开为带绝对时间的 `spawnQueue`；清空后发放波次奖励并进入 `prepTime` 倒计时，倒计时结束自动开下一波。`earlyCall` 提前开波按剩余秒数折算金币奖励。
+- **伤害**（`core/combat.ts`）：`physical = max(raw*0.2, raw - armor)`；`magic = raw * (1 - min(0.85, mr))`；`true = raw`。科技倍率、暴击、灼烧、连锁衰减在此之上叠加。
+- **火焰/眩晕/连锁**：灼烧刷新而非叠加；眩晕覆盖取最长；连锁在命中后搜索 `chainRange` 内最近目标，每次衰减 `chainFalloff`。
+- **Boss**：`slam`（周期范围伤害 + 眩晕士兵/英雄）、`summon`（周期召唤小怪，有总量上限）、`enrage`（生命低于阈值后提升攻速/伤害并触发一次额外震地）、到达终点扣除 `livesCost`。
+- **胜负**：全部波次清空且场上无存活敌人 → `victory`；`lives <= 0` → 立即 `defeat`。
+- **统计**：`battle.stats` 按来源记录击杀（塔/士兵/英雄/英雄技能）、金币获取、建造数、专精数、陨星最大命中数、释放次数、首领击杀等，供结算、成就与平衡分析使用。
+
+### 4.3 确定性
+- 敌人 ID、生成、目标选择（按进度最靠前者优先，稳定排序）、投射物顺序全部确定。
+- 测试用固定计划在两次独立运行中比较 `lives / kills / simSeconds` 完全一致。
+
+## 5. 渲染与音频
+
+- **地形预渲染**：每关进入时把 30×15 瓦片地面、噪点、道路、水面底色渲染到离屏 Canvas，逐帧仅整体 `drawImage` + 动态水面/岩浆叠层，节省开销。
+- **精灵缓存**：`sprites.ts` 用 `cache(key, draw)` 惰性生成并保存离屏 Canvas；敌人/塔/士兵/英雄按形态缓存。`spriteDataUrl` 将精灵导出为 dataURL 供 HTML 菜单直接展示（图鉴、科技树、成就）。
+- **特效队列**：内核 `emit()` 产生带位置/类型的事件，渲染器维护粒子数组（火花、烟、碎骨、治疗光、爆炸环）；淡出后回收。
+- **震屏**：仅 `meteor`、`explode`（大型）、Boss 重砸触发，幅度小且衰减快；设置可关。
+- **音频**（`src/audio/audio.ts`）：`AudioEngine` 懒初始化 `AudioContext`；`play(name)` 以振荡器 + 噪声 + 包络合成 26 种音效；`startMusic(theme)` 用定时器调度音符循环（menu/map/battle/boss 四套主题）。音量与静音实时写入 `GainNode` 并持久化到存档。
+
+## 6. 存档与兼容策略
+
+- 键：`localStorage['emberguard.save']`；当前 `CURRENT_VERSION = 1`。
+- 结构（`SaveData`）：`version`、`levels{ [id]: { normal: LevelRecord|null, hard: LevelRecord|null } }`、`kingdomGold`、`tech{12}`、`hero{level,xp}`、`achievements{}`、`stats{17 项}`、`codex[]`、`settings{music,sfx,muted,speed}`、`tutorialDone`。
+- 加载流程 `loadSave()`：读原始 JSON → `migrate()`（`version` 缺失或 0 的旧结构升级到 1）→ `mergeDefaults(defaultSave(), raw)` → `sanitize()`（类型错误回退默认、数值夹取、未知字段保留、关卡 `null` 槽位保留）→ 返回。
+- **不破坏旧存档的更新规则**（面向后续版本）：
+  1. 只增字段、不删不改已有字段含义；新字段必须为旧存档给出默认值（写进 `defaultSave()`）。
+  2. 若必须改变结构/含义，把 `CURRENT_VERSION` +1，并在 `migrate()` 末尾追加 `if (s.version === k) { …; s.version = k + 1; }` 的逐步迁移，禁止跳版本改写。
+  3. 新增关卡/科技时，旧存档缺少的键由 `mergeDefaults` 自动补齐（例如新增科技项默认 0 级）。
+  4. 新增内容枚举（敌人图鉴、成就）通过「无记录 = 未解锁」处理，不改动旧数据。
+  5. 任何存档结构变化都必须同步更新 `tests/core.test.ts` 中的存档往返/迁移/清洗用例。
+
+## 7. UI 层与控制器
+
+- `Game` 是唯一状态所有者：`screen`（`menu` / `map` / `battle`）、`modal`、`battle`、`resultInfo`、`save`、`settings`。
+- `ui/api.ts` 定义 `UIApi`，`menus.ts` 与 `battleHud.ts` 只通过该接口读取状态与调用动作，防止界面层反向依赖控制器内部。
+- 界面以 `innerHTML` + `el()` 构建，每次打开/状态变化时重新渲染自身子树（无虚拟 DOM）；目标节点与输入元素（滑块）单独同步，避免拖动时重建。
+- 输入：`Game` 在 `window` 上监听 `keydown`（忽略输入框）；指针事件绑定在 `#game` Canvas 上，计算逻辑坐标后交给 `Battle` / `Renderer`。触屏使用 Pointer Events 统一处理，无需 hover。
+- 环形菜单/塔面板是 DOM 浮层，定位根据逻辑坐标换算为百分比，屏幕边缘自动翻转；`pointer-events` 设置保证不遮挡石台点击。
+
+## 8. 测试体系
+
+| 层级 | 文件 | 覆盖 |
+| --- | --- | --- |
+| 单元 | `tests/core.test.ts`（31 项） | 伤害公式、RNG 确定性、路径几何、存档往返/损坏/迁移/清洗/兼容、星级与王国金币、解锁规则、科技前置与加成、内容完整性（塔、怪、关、英雄、技能、成就） |
+| 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、9 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
+| 端到端 | `e2e/game.spec.ts` | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、9 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔 |
+| 资源 | `scripts/gen-og.mjs`、`scripts/screenshots.mjs` | OG 分享卡与文档截图 |
+
+## 9. 构建与部署
+
+- `npm run build` = `tsc --noEmit && vite build`，产物在 `dist/`；`vite.config.ts` 中 `base: '/Emberguard/'` 保证 GitHub Pages 子路径下资源正确解析。
+- GitHub Actions（`.github/workflows/deploy.yml`）：push 到 `main` 或手动触发 → Node 24 → `npm ci` → `npm run build` → 上传 Pages 工件 → `actions/deploy-pages` 部署。
+- 仓库 Settings → Pages → Source 选择 **GitHub Actions**。
+- 本地验证生产包：`npm run preview`（`http://127.0.0.1:4173/Emberguard/`）。
+
+## 10. 已知边界与限制
+
+- 战斗内核为单线程逻辑；在同一台设备上结果确定，但不同浏览器/CPU 的 `requestAnimationFrame` 帧时间不同，实时战斗的手感与数值模拟（1/30 或 1/60 固定步长）会有极小的浮点差异，不影响胜负判定。
+- 音频在首次用户交互前保持静音（浏览器自动播放策略），这是预期行为。
+- 存档仅在本机浏览器；清空站点数据或更换设备会丢失进度（无云存档，见后续计划）。
+- 游戏文本目前为简体中文硬编码，尚未接入 i18n 框架。

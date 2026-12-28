@@ -1,0 +1,431 @@
+// ============================================================================
+// Emberguard — official screenshot capture (docs/screenshots/*.png)
+//
+// Usage:  npm run build && npm run preview   (in another terminal)
+//         node scripts/screenshots.mjs
+// Optional env: BASE_URL (default http://127.0.0.1:4173/Emberguard/)
+//
+// The script drives the REAL production build in Chromium: it clicks stone
+// spots and radial buttons, opens menus and modals, and advances the battle
+// clock with the same fastForward hook the e2e suite uses. No UI is mocked.
+// ============================================================================
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const OUT = path.resolve(__dirname, '..', 'docs', 'screenshots');
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:4173/Emberguard/';
+fs.mkdirSync(OUT, { recursive: true });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function boot(page) {
+  await page.waitForFunction(() => !!(window).__EMBER__, null, { timeout: 30000 });
+  await page.waitForTimeout(1200);
+}
+
+async function setSave(page, patch) {
+  await page.evaluate((p) => {
+    const g = window.__EMBER__;
+    const s = JSON.parse(JSON.stringify(g.save));
+    if (p.levels) s.levels = { ...s.levels, ...p.levels };
+    if (p.tech) Object.assign(s.tech, p.tech);
+    if (p.kingdomGold != null) s.kingdomGold = p.kingdomGold;
+    if (p.hero) s.hero = p.hero;
+    if (p.codex) s.codex = p.codex;
+    if (p.achievements) s.achievements = p.achievements;
+    if (p.tutorialDone != null) s.tutorialDone = p.tutorialDone;
+    s.settings = { ...s.settings, speed: 1 };
+    localStorage.setItem('emberguard.save', JSON.stringify(s));
+  }, patch);
+  await page.reload();
+  await boot(page);
+}
+
+const rec = (stars, lives = 20) => ({ stars, bestLives: lives, cleared: true });
+
+const DEMO_SAVE = {
+  levels: {
+    l1: { normal: rec(3), hard: rec(3) },
+    l2: { normal: rec(3, 20), hard: rec(2, 14) },
+    l3: { normal: rec(2, 14), hard: rec(1, 8) },
+    l4: { normal: rec(2, 15), hard: rec(2, 13) },
+    l5: { normal: rec(1, 9), hard: rec(1, 6) },
+    l6: { normal: rec(2, 13), hard: null },
+    l7: { normal: rec(3, 20), hard: null },
+    l8: { normal: rec(1, 7), hard: null },
+    l9: { normal: null, hard: null },
+  },
+  tech: { tw_dmg: 3, tw_range: 2, tw_barracks: 2, tw_discount: 1, tw_spec: 1, hero_might: 2, hero_vit: 2, sk_meteor: 1, sk_guardian: 1, kd_bounty: 2, kd_blessing: 1, kd_ward: 1 },
+  kingdomGold: 860,
+  hero: { level: 6, xp: 140 },
+  codex: ['goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake', 'boss1'],
+  achievements: { a_first_win: 1, a_perfect: 1, a_builder: 1, a_codex: 1, a_boss: 1, a_spec: 1, a_hard: 1, a_act1: 1, a_act2: 1, a_hero: 1, a_gold: 1 },
+  tutorialDone: true,
+};
+
+async function freshWithSave(page, patch) {
+  await page.goto(BASE);
+  await boot(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await boot(page);
+  await setSave(page, patch);
+}
+
+async function stageBox(page) {
+  return page.evaluate(() => {
+    const r = document.getElementById('stage').getBoundingClientRect();
+    return { l: r.left, t: r.top, w: r.width, h: r.height };
+  });
+}
+
+async function spotClient(page, i) {
+  const s = await page.evaluate((idx) => {
+    const sp = window.__EMBER__.battle?.spots?.[idx];
+    return sp ? { x: sp.x, y: sp.y } : null;
+  }, i);
+  if (!s) throw new Error('no battle spot ' + i);
+  const r = await stageBox(page);
+  return { x: r.l + (s.x / 960) * r.w, y: r.t + ((s.y + 60) / 540) * r.h };
+}
+
+async function clickSpot(page, i) {
+  const p = await spotClient(page, i);
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(180);
+}
+
+async function openLevel(page, levelId, diff = 'normal') {
+  await page.click('[data-testid="btn-start"]');
+  await page.waitForSelector('[data-testid="screen-map"]');
+  await page.waitForTimeout(300);
+  await page.click(`[data-testid="level-${levelId}"]`);
+  await page.waitForTimeout(180);
+  const hardOpen = diff === 'hard' && (await page.locator('[data-testid="diff-hard"]').getAttribute('aria-disabled')) === 'false';
+  await page.click(`[data-testid="diff-${hardOpen ? 'hard' : 'normal'}"]`);
+  await page.waitForTimeout(150);
+  await page.click('[data-testid="btn-battle"]');
+  await page.waitForTimeout(700);
+  if (await page.locator('[data-testid="tutorial-skip"]').count()) {
+    await page.click('[data-testid="tutorial-skip"]');
+    await page.waitForTimeout(120);
+  }
+}
+
+async function buildAt(page, spot, tower) {
+  await clickSpot(page, spot);
+  const btn = page.locator(`[data-testid="build-${tower}"]`).first();
+  if (!(await btn.count())) throw new Error(`no build-${tower} at spot ${spot}`);
+  await btn.click();
+  await page.waitForTimeout(120);
+}
+
+async function setGold(page, n) {
+  await page.evaluate((v) => { window.__EMBER__.battle.gold = v; }, n);
+}
+
+/** build a mixed defence on the first `n` spots of the current level; returns spots used */
+async function buildDefence(page, order, gold = 99999) {
+  await setGold(page, gold);
+  const spots = await page.evaluate(() => window.__EMBER__.battle.spots.map((s, i) => ({ i, x: s.x, y: s.y })));
+  // choose spots not hidden behind HUD overlays, ordered left-to-right along the map
+  const used = [];
+  for (const idx of spots.map((s) => s.i)) {
+    if (used.length >= order.length) break;
+    // skip spots whose screen position sits under bottom-left / bottom-right docks
+    if (spots[idx].x < 320 && spots[idx].y > 372) continue;
+    if (spots[idx].x > 792 && spots[idx].y > 376) continue;
+    try {
+      await buildAt(page, idx, order[used.length]);
+      used.push(idx);
+    } catch (e) {
+      /* occupied or unreachable – try the next spot */
+    }
+  }
+  return used;
+}
+
+async function fastForward(page, sec) {
+  await page.evaluate((s) => window.__EMBER__.fastForward(s), sec);
+}
+
+async function shot(page, name) {
+  const file = path.join(OUT, name);
+  await page.screenshot({ path: file });
+  console.log('saved', name);
+}
+
+async function main() {
+  const browser = await chromium.launch();
+
+  // ---------------------------------------------------------- desktop ------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+    // 01 main menu (fresh-ish save so the primary button reads “开始征战”)
+    await freshWithSave(page, { ...DEMO_SAVE, levels: {}, tech: {}, kingdomGold: 0, hero: { level: 1, xp: 0 }, codex: [], achievements: {} });
+    await page.waitForTimeout(400);
+    await shot(page, '01-main-menu.png');
+
+    // 02 world map (with progress)
+    await setSave(page, DEMO_SAVE);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(450);
+    await shot(page, '02-world-map.png');
+
+    // 10 tech tree / 11 codex / 12 achievements
+    await page.click('[data-testid="btn-tech"]');
+    await page.waitForSelector('[data-testid="modal-tech"]');
+    await page.waitForTimeout(300);
+    await shot(page, '10-tech-tree.png');
+    await page.click('[data-testid="modal-close"]');
+    await page.click('[data-testid="btn-codex"]');
+    await page.waitForSelector('[data-testid="modal-codex"]');
+    await page.waitForTimeout(200);
+    await page.click('[data-testid="codex-drake"]').catch(() => {});
+    await page.waitForTimeout(250);
+    await shot(page, '11-codex.png');
+    await page.click('[data-testid="modal-close"]');
+    await page.click('[data-testid="btn-achievements"]');
+    await page.waitForSelector('[data-testid="modal-achievements"]');
+    await page.waitForTimeout(300);
+    await shot(page, '12-achievements.png');
+    await page.click('[data-testid="modal-close"]');
+    await page.waitForTimeout(200);
+
+    // ---- battle l1: towers + live combat
+    await page.click('[data-testid="level-l1"]');
+    await page.waitForTimeout(120);
+    await page.click('[data-testid="diff-normal"]');
+    await page.click('[data-testid="btn-battle"]');
+    await page.waitForTimeout(800);
+    await page.evaluate(() => window.__EMBER__.battle && (window.__EMBER__.fastForward(0)));
+    const l1Used = await buildDefence(page, ['archer', 'barracks', 'archer', 'mage', 'artillery'], 620);
+    if (!l1Used.length) throw new Error('l1: no tower built');
+    await page.click('[data-testid="hud-call"]');
+    await fastForward(page, 26);
+    await page.mouse.move(640, 300);
+    await page.waitForTimeout(500);
+    await fastForward(page, 6);
+    await page.waitForTimeout(250);
+    await shot(page, '03-battle-l1.png');
+
+    // 04 build radial (an empty spot in the middle of the map, affordable)
+    const freeSpot = await page.evaluate(() => {
+      const b = window.__EMBER__.battle;
+      const free = b.spots.filter((s) => s.towerId == null);
+      free.sort((a, c) => Math.abs(a.x - 520) + Math.abs(a.y - 260) - (Math.abs(c.x - 520) + Math.abs(c.y - 260)));
+      return free.length ? free[0].index : 0;
+    });
+    await setGold(page, 420);
+    await clickSpot(page, freeSpot);
+    await page.waitForTimeout(250);
+    await shot(page, '04-build-radial.png');
+
+    // 05 tower panel: upgrade one archer to Lv.4 and show its card + spec radial
+    const heroSpot = l1Used[0];
+    await page.evaluate(() => window.__EMBER__.closeRadial());
+    await setGold(page, 5000);
+    await clickSpot(page, heroSpot);
+    for (let i = 0; i < 3; i++) {
+      const up = page.locator('[data-testid="tower-upgrade"]');
+      if (await up.count()) {
+        const cls = (await up.getAttribute('class')) || '';
+        if (!cls.includes('disabled')) { await up.click(); await page.waitForTimeout(220); }
+      }
+    }
+    await page.waitForTimeout(250);
+    await shot(page, '05-tower-panel.png');
+
+    // 06 specialization: pick the first branch, then show the specialized tower & its updated card
+    const specBtn = page.locator('[data-testid^="tower-spec-"]').first();
+    if (await specBtn.count()) { await specBtn.click().catch(() => {}); await page.waitForTimeout(350); }
+    await shot(page, '06-specialization.png');
+    await page.evaluate(() => window.__EMBER__.closeRadial());
+
+    // 13 pause panel
+    await page.click('[data-testid="hud-pause"]');
+    await page.waitForSelector('[data-testid="pause-overlay"]');
+    await page.waitForTimeout(300);
+    await shot(page, '13-pause-panel.png');
+    await page.click('[data-testid="pause-resume"]').catch(() => {});
+    await page.waitForTimeout(150);
+
+    // ---- victory screen: finish l1 on the real UI battle
+    await setGold(page, 4000);
+    const vres = await page.evaluate(() => window.__EMBER__.autoFinish(1200, 'balanced'));
+    console.log('l1 autoFinish', JSON.stringify(vres));
+    await page.waitForTimeout(500);
+    await shot(page, '08-victory.png');
+    await page.click('[data-testid="result-map"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(250);
+
+    // ---- 07 boss combat on l3: build a strong defence and advance to the boss wave
+    await setSave(page, DEMO_SAVE);
+    await openLevel(page, 'l3', 'normal');
+    await setGold(page, 99999);
+    await buildDefence(page, [
+      'artillery', 'mage', 'archer', 'barracks', 'mage', 'archer', 'artillery', 'mage',
+      'archer', 'barracks', 'mage', 'artillery',
+    ]);
+    // push two towers to Lv.4 / spec so the battlefield looks developed yet the boss survives a while
+    for (const idx of [0, 1]) {
+      try {
+        await page.evaluate(() => window.__EMBER__.closeRadial());
+        await clickSpot(page, idx);
+        for (let k = 0; k < 3; k++) {
+          const up = page.locator('[data-testid="tower-upgrade"]');
+          if (!(await up.count())) break;
+          if (((await up.getAttribute('class')) || '').includes('disabled')) break;
+          await up.click();
+          await page.waitForTimeout(140);
+        }
+        const sp = page.locator('[data-testid^="tower-spec-"]').first();
+        if (await sp.count()) { await sp.click(); await page.waitForTimeout(140); }
+      } catch (e) { /* ignore */ }
+    }
+    await page.evaluate(() => window.__EMBER__.closeRadial());
+    // show a natural in-battle gold amount rather than the sandbox budget used for building
+    await setGold(page, 860);
+    // advance until the boss wave spawns
+    let bossSeen = false;
+    for (let step = 0; step < 220 && !bossSeen; step++) {
+      await fastForward(page, 2);
+      bossSeen = await page.evaluate(() => {
+        const b = window.__EMBER__.battle;
+        return !!b && (b.phase === 'victory' || b.phase === 'defeat' || b.enemies.some((e) => e.alive && e.boss));
+      });
+    }
+    // let the wave banner fade while the boss is still near its spawn point
+    if (bossSeen) await page.waitForTimeout(2400);
+    let bossInfo = null;
+    for (let step = 0; step < 240 && !bossInfo; step++) {
+      bossInfo = await page.evaluate(() => {
+        const b = window.__EMBER__.battle;
+        if (!b || b.phase === 'victory' || b.phase === 'defeat') return { over: true };
+        const boss = b.enemies.find((e) => e.alive && e.boss);
+        return boss && boss.x > 205 && boss.x < 770 ? { x: Math.round(boss.x), y: Math.round(boss.y), hp: Math.round(boss.hp), max: Math.round(boss.maxHp) } : null;
+      });
+      if (bossInfo && bossInfo.over) break;
+      if (!bossInfo) await fastForward(page, 0.3);
+    }
+    if (bossInfo && !bossInfo.over) {
+      await page.waitForTimeout(120);
+      await shot(page, '07-combat-l3-boss.png');
+    } else {
+      await shot(page, '07-combat-l3-boss.png');
+    }
+    console.log('boss', JSON.stringify(bossInfo));
+
+    // ---- 09 defeat screen: l9 with no defence at all
+    await page.evaluate(() => window.__EMBER__.goScreen('menu'));
+    await page.waitForTimeout(200);
+    await setSave(page, DEMO_SAVE);
+    await openLevel(page, 'l9', 'normal');
+    const dres = await page.evaluate(() => window.__EMBER__.autoFinish(600, 'none'));
+    console.log('l9 no-defence autoFinish', JSON.stringify(dres));
+    await page.waitForTimeout(500);
+    await shot(page, '09-defeat.png');
+
+    console.log('desktop console errors:', JSON.stringify(errors));
+    await ctx.close();
+  }
+
+  // ---------------------------------------------------------- 1920x1080 -----
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await freshWithSave(page, DEMO_SAVE);
+    await openLevel(page, 'l5', 'normal');
+    await buildDefence(page, ['artillery', 'barracks', 'archer', 'mage', 'archer', 'mage', 'artillery', 'barracks', 'mage']);
+    await setGold(page, 460);
+    await page.click('[data-testid="hud-call"]');
+    await fastForward(page, 22);
+    await page.waitForTimeout(600);
+    await fastForward(page, 5);
+    await shot(page, '18-desktop-1920x1080.png');
+    await ctx.close();
+  }
+
+  // ------------------------------------------------------- mobile 932x430 ---
+  {
+    const ctx = await browser.newContext({ viewport: { width: 932, height: 430 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await freshWithSave(page, DEMO_SAVE);
+    await page.tap('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(300);
+    await page.tap('[data-testid="level-l5"]');
+    await page.waitForTimeout(250);
+    await page.tap('[data-testid="btn-battle"]');
+    await page.waitForTimeout(800);
+    if (await page.locator('[data-testid="tutorial-skip"]').count()) await page.tap('[data-testid="tutorial-skip"]');
+    await setGold(page, 800);
+    const p0 = await spotClient(page, 0);
+    await page.touchscreen.tap(p0.x, p0.y);
+    await page.waitForTimeout(300);
+    await page.tap('[data-testid="build-archer"]');
+    await page.waitForTimeout(200);
+    await setGold(page, 520);
+    const p1 = await spotClient(page, 1);
+    await page.touchscreen.tap(p1.x, p1.y);
+    await page.waitForTimeout(300);
+    await page.tap('[data-testid="build-barracks"]').catch(() => {});
+    await page.waitForTimeout(200);
+    await setGold(page, 520);
+    await page.tap('[data-testid="hud-call"]');
+    await fastForward(page, 24);
+    await page.waitForTimeout(2600);
+    await fastForward(page, 4);
+    await page.waitForTimeout(350);
+    await shot(page, '14-mobile-932x430.png');
+
+    // mobile radial
+    const free = await page.evaluate(() => {
+      const b = window.__EMBER__.battle;
+      const f = b.spots.find((s) => s.towerId == null && s.x > 400 && s.x < 700 && s.y > 140 && s.y < 330);
+      return f ? f.index : 2;
+    });
+    await setGold(page, 520);
+    const pf = await spotClient(page, free);
+    await page.touchscreen.tap(pf.x, pf.y);
+    await page.waitForTimeout(350);
+    await shot(page, '15-mobile-radial-932x430.png');
+    await ctx.close();
+  }
+
+  // ------------------------------------------------- portrait / tablet ------
+  {
+    const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await freshWithSave(page, { ...DEMO_SAVE, levels: {}, tech: {}, kingdomGold: 0, hero: { level: 1, xp: 0 }, codex: [], achievements: {} });
+    await page.waitForTimeout(500);
+    await shot(page, '16-mobile-portrait-hint.png');
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    await freshWithSave(page, { ...DEMO_SAVE, levels: {}, tech: {}, kingdomGold: 0, hero: { level: 1, xp: 0 }, codex: [], achievements: {} });
+    await page.waitForTimeout(500);
+    await shot(page, '17-tablet-768x1024-hint.png');
+    await ctx.close();
+  }
+
+  await browser.close();
+  console.log('done →', OUT);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
