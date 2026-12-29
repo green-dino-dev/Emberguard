@@ -19,5 +19,7 @@ export interface UIApi {
   buyTech(id: string): void;
   applySettings(): void;
   resetSave(): void;
+  /** enter / leave fullscreen (phones: also tries to lock landscape) */
+  toggleFullscreen(): void;
   play(name: 'click' | 'click2' | 'page' | 'unlock'): void;
 }

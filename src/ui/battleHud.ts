@@ -19,6 +19,13 @@ export interface BattleHost {
   heroSelected: boolean;
   paused: boolean;
   over: boolean;
+  /** logical stage width (>= 960): wide phone screens extend the stage sideways */
+  viewW: number;
+  /** x offset of the 960-wide playfield inside the stage */
+  viewOffX: number;
+  /** short-landscape / phone layout */
+  compact: boolean;
+  toggleFullscreen(): void;
   build(spot: number, tower: TowerId): void;
   upgrade(towerId: number, specId?: string): void;
   sell(towerId: number): void;
@@ -61,6 +68,8 @@ const TOWER_ORDER: TowerId[] = ['archer', 'barracks', 'mage', 'artillery'];
 export class BattleHud {
   private layer: HTMLElement;
   private overlayLayer: HTMLElement;
+  /** real-pixel root for pause / result dialogs (same layer as menus' modals) */
+  private dialogRoot: HTMLElement;
   host!: BattleHost;
   private hud!: HTMLElement;
   private elLives!: HTMLElement;
@@ -82,11 +91,15 @@ export class BattleHud {
   private elRadial!: HTMLElement;
   private elTowerCard!: HTMLElement;
   private elTutorial!: HTMLElement;
+  private elHint!: HTMLElement;
   private elBanner!: HTMLElement;
   private elToasts!: HTMLElement;
   private elSpeed!: HTMLButtonElement;
   private elSound!: HTMLButtonElement;
   private elPauseBtn!: HTMLButtonElement;
+  private elSpeedIco!: HTMLElement;
+  private elSoundIco!: HTMLElement;
+  private elPauseIco!: HTMLElement;
   private elPauseOverlay: HTMLElement | null = null;
   private elResultOverlay: HTMLElement | null = null;
   private elCallText = '';
@@ -95,13 +108,16 @@ export class BattleHud {
   private radialSig = '';
   private towerCardSig = '';
   private tutorialSig = '';
+  private tutorialPulse = '';
+  private hintVisible = false;
   private bannerTimer = 0;
   heroImgUrl = '';
   private mounted = false;
 
-  constructor(layer: HTMLElement, overlayLayer: HTMLElement) {
+  constructor(layer: HTMLElement, overlayLayer: HTMLElement, dialogRoot?: HTMLElement) {
     this.layer = layer;
     this.overlayLayer = overlayLayer;
+    this.dialogRoot = dialogRoot ?? overlayLayer;
     this.heroImgUrl = heroSprite().toDataURL('image/png');
   }
 
@@ -121,16 +137,28 @@ export class BattleHud {
     this.radialSig = '';
     this.towerCardSig = '';
     this.tutorialSig = '';
+    this.tutorialPulse = '';
+    this.hintVisible = false;
     this.buildDom();
     this.forceRefresh();
   }
 
   unmount(): void {
     this.mounted = false;
+    this.elPauseOverlay?.remove();
+    this.elResultOverlay?.remove();
     clear(this.layer);
     clear(this.overlayLayer);
+    if (this.dialogRoot !== this.overlayLayer) clear(this.dialogRoot);
     this.elPauseOverlay = null;
     this.elResultOverlay = null;
+  }
+
+  /** small labelled HUD button: icon on top, plain-language caption underneath */
+  private mkHudBtn(icon: string, label: string, testid: string, title: string, onClick: () => void): { btn: HTMLButtonElement; ico: HTMLElement } {
+    const ico = h('span', { class: 'hb-ico', text: icon });
+    const btn = h('button', { class: 'hud-btn', attrs: { title, 'aria-label': title, 'data-testid': testid }, on: { click: onClick } }, [ico, h('span', { class: 'hb-lbl', text: label })]);
+    return { btn, ico };
   }
 
   // ------------------------------------------------------------- build DOM --
@@ -138,7 +166,9 @@ export class BattleHud {
     const layer = this.layer;
     // ---- top bar
     this.hud = h('div', { class: 'hud', attrs: { 'data-testid': 'hud' } });
-    this.elPauseBtn = h('button', { class: 'hud-btn', text: '☰', attrs: { title: '暂停菜单 (空格)', 'aria-label': '暂停菜单', 'data-testid': 'hud-pause' }, on: { click: () => this.host.togglePause() } });
+    const pauseBtnLeft = this.mkHudBtn('☰', '菜单', 'hud-pause', '暂停菜单 / 图例（空格）', () => this.host.togglePause());
+    this.elPauseBtn = pauseBtnLeft.btn;
+    this.elPauseIco = pauseBtnLeft.ico;
     const b = this.host.battle;
     const title = h('div', { class: 'hud-title' }, [
       h('div', { class: 'hud-level', text: b.level.name }),
@@ -156,10 +186,14 @@ export class BattleHud {
     this.elCall = h('button', { class: 'btn btn-primary call-btn', text: '提前开波', attrs: { 'data-testid': 'hud-call' }, on: { click: () => this.host.callWave() } });
     const mid = h('div', { class: 'hud-mid' }, [livesPill, goldPill, waveBox, this.elCall]);
 
-    this.elSpeed = h('button', { class: 'hud-btn small', text: 'x1', attrs: { title: '切换倍速 (F)', 'data-testid': 'hud-speed' }, on: { click: () => this.host.cycleSpeed() } });
-    this.elSound = h('button', { class: 'hud-btn small', text: '♪', attrs: { title: '音效开关', 'data-testid': 'hud-sound' }, on: { click: () => this.host.toggleSound() } });
-    const pauseBtn = h('button', { class: 'hud-btn small', text: '⏸', attrs: { title: '暂停 (空格)', 'data-testid': 'hud-pause2' }, on: { click: () => this.host.togglePause() } });
-    const right = h('div', { class: 'hud-right' }, [this.elSpeed, this.elSound, pauseBtn]);
+    const speedBtn = this.mkHudBtn('x1', '倍速', 'hud-speed', '切换倍速 x1 / x2 / x3（F）', () => this.host.cycleSpeed());
+    this.elSpeed = speedBtn.btn;
+    this.elSpeedIco = speedBtn.ico;
+    const soundBtn = this.mkHudBtn('♪', '音效', 'hud-sound', '音效开关（静音 / 取消静音）', () => this.host.toggleSound());
+    this.elSound = soundBtn.btn;
+    this.elSoundIco = soundBtn.ico;
+    const pauseBtn = this.mkHudBtn('⏸', '暂停', 'hud-pause2', '暂停（空格）', () => this.host.togglePause());
+    const right = h('div', { class: 'hud-right' }, [this.elSpeed, this.elSound, pauseBtn.btn]);
     this.hud.append(left, mid, right);
     layer.append(this.hud);
 
@@ -186,7 +220,7 @@ export class BattleHud {
       h('div', { class: 'hero-hp-text' }, [this.elHeroText, this.elHeroHp]),
       h('div', { class: 'bar xp' }, [this.elHeroXpBar]),
     ]);
-    this.elHeroSkill = h('button', { class: 'skill-btn', attrs: { title: '圣焰斩 (Q)', 'data-testid': 'btn-hero-skill' }, on: { click: () => this.host.castHeroSkill() } });
+    this.elHeroSkill = h('button', { class: 'skill-btn', attrs: { title: '圣焰斩（Q）— 范围真实伤害 + 灼烧 + 回血', 'data-testid': 'btn-hero-skill' }, on: { click: () => this.host.castHeroSkill() } });
     this.elHeroCard = h('div', { class: 'hero-card', attrs: { 'data-testid': 'hero-card' } }, [port, info, this.elHeroSkill]);
     this.elHeroCard.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('.skill-btn')) return;
@@ -199,20 +233,21 @@ export class BattleHud {
     layer.append(this.elTowerCard);
 
     // ---- skill dock
-    const mkSkill = (id: 'guardian' | 'meteor', glyph: string, name: string, key: string) => {
-      const btn = h('button', { class: `gskill ${id}`, attrs: { title: `${name} (${key})`, 'data-testid': `btn-${id}` }, on: { click: () => this.host.armSkill(id) } });
+    const mkSkill = (id: 'guardian' | 'meteor', glyph: string, name: string, sub: string, key: string) => {
+      const btn = h('button', { class: `gskill ${id}`, attrs: { title: `${name}（${key}）— ${sub}，点击后再点战场施放`, 'data-testid': `btn-${id}` }, on: { click: () => this.host.armSkill(id) } });
       btn.append(
         h('span', { class: 'gsk-key', text: key }),
         h('span', { class: 'gsk-icon', text: glyph }),
         h('span', { class: 'gsk-name', text: name }),
+        h('span', { class: 'gsk-sub', text: sub }),
       );
       return btn;
     };
-    this.elGuardian = mkSkill('guardian', '卫', '圣火援军', 'W');
-    this.elMeteor = mkSkill('meteor', '陨', '陨星审判', 'E');
+    this.elGuardian = mkSkill('guardian', '卫', '圣火援军', '召唤守卫', 'W');
+    this.elMeteor = mkSkill('meteor', '陨', '陨星审判', '范围眩晕', 'E');
     layer.append(h('div', { class: 'skill-dock' }, [this.elGuardian, this.elMeteor]));
 
-    // ---- radial + banner + toasts + tutorial
+    // ---- radial + banner + toasts + tutorial + idle helper strip
     this.elRadial = h('div', { class: 'radial', attrs: { 'data-testid': 'radial' } });
     layer.append(this.elRadial);
     this.elBanner = h('div', { class: 'banner hidden' });
@@ -221,6 +256,13 @@ export class BattleHud {
     layer.append(this.elToasts);
     this.elTutorial = h('div', { class: 'tutorial hidden', attrs: { 'data-testid': 'tutorial' } });
     layer.append(this.elTutorial);
+    // idle helper strip: always tells a new player which part does what (hidden while a menu is open)
+    this.elHint = h('div', { class: 'hint-bar hidden', attrs: { 'data-testid': 'hint-bar' } }, [
+      h('span', { class: 'hint-chip' }, [h('b', { text: '点＋石台' }), '建防御塔']),
+      h('span', { class: 'hint-chip' }, [h('b', { text: '点塔' }), '升级 · 专精 · 出售']),
+      h('span', { class: 'hint-chip' }, [h('b', { text: '点地面' }), '指挥英雄']),
+    ]);
+    layer.append(this.elHint);
   }
 
   // --------------------------------------------------------------- helpers --
@@ -326,7 +368,7 @@ export class BattleHud {
       if (btn.dataset.sig !== sig) {
         btn.dataset.sig = sig;
         clear(btn);
-        btn.append(h('span', { class: 'sk-key', text: 'Q' }), h('span', { class: 'sk-glyph', text: '斩' }), h('span', { class: 'sk-name', text: '圣焰斩' }));
+        btn.append(h('span', { class: 'sk-key', text: 'Q' }), h('span', { class: 'sk-glyph', text: '斩' }), h('span', { class: 'sk-name', text: '圣焰斩' }), h('span', { class: 'sk-sub', text: '灼烧回血' }));
         if (!hero.alive) {
           btn.append(h('div', { class: 'cd-mask', text: `${Math.ceil(hero.respawnTimer)}s` }));
         } else if (cd > 0) {
@@ -339,27 +381,41 @@ export class BattleHud {
     }
 
     // global skill buttons
-    const updSkill = (btn: HTMLButtonElement, cd: number, armed: boolean, id: 'guardian' | 'meteor', glyph: string, name: string, key: string) => {
+    const updSkill = (btn: HTMLButtonElement, cd: number, armed: boolean, glyph: string, name: string, sub: string, key: string) => {
       const root = btn;
       const sig = `${cd > 0 ? Math.ceil(cd) : 0}:${armed}:${host.over}`;
       if (root.dataset.sig !== sig) {
         root.dataset.sig = sig;
         clear(root);
-        root.append(h('span', { class: 'gsk-key', text: key }), h('span', { class: 'gsk-icon', text: glyph }), h('span', { class: 'gsk-name', text: name }));
+        root.append(
+          h('span', { class: 'gsk-key', text: key }),
+          h('span', { class: 'gsk-icon', text: glyph }),
+          h('span', { class: 'gsk-name', text: name }),
+          h('span', { class: 'gsk-sub', text: armed ? '点击战场施放' : sub }),
+        );
         if (cd > 0) root.append(h('div', { class: 'cd-mask', text: `${Math.ceil(cd)}` }));
         root.classList.toggle('ready', cd <= 0 && !host.over);
         root.classList.toggle('armed', armed);
         root.disabled = cd > 0 || host.over;
       }
-      void id;
     };
-    updSkill(this.elGuardian, b.guardianCd, host.targeting === 'guardian', 'guardian', '卫', '圣火援军', 'W');
-    updSkill(this.elMeteor, b.meteorCd, host.targeting === 'meteor', 'meteor', '陨', '陨星审判', 'E');
+    updSkill(this.elGuardian, b.guardianCd, host.targeting === 'guardian', '卫', '圣火援军', '召唤守卫', 'W');
+    updSkill(this.elMeteor, b.meteorCd, host.targeting === 'meteor', '陨', '陨星审判', '范围眩晕', 'E');
 
-    // speed / sound / pause buttons
-    this.setText(this.elSpeed, `x${b.speed}`);
-    this.setText(this.elSound, save.settings.muted ? '✕' : '♪');
-    this.setText(this.elPauseBtn, host.paused ? '▶' : '☰');
+    // speed / sound / pause buttons (icon + caption)
+    this.setText(this.elSpeedIco, `x${b.speed}`);
+    this.setText(this.elSoundIco, save.settings.muted ? '✕' : '♪');
+    this.setText(this.elPauseIco, host.paused ? '▶' : '☰');
+
+    // idle helper strip: tells a new player what is what while nothing is selected
+    {
+      const idle = host.buildSpot == null && host.selectedTower == null && !host.targeting && !host.heroSelected;
+      const showHint = !host.over && !host.paused && idle && (b.waveIndex < 2 || !save.tutorialDone) && b.phase !== 'victory' && b.phase !== 'defeat';
+      if (showHint !== this.hintVisible) {
+        this.hintVisible = showHint;
+        this.elHint.classList.toggle('hidden', !showHint);
+      }
+    }
 
     // radial menu
     const rsig = `${host.buildSpot ?? '-'}|${host.selectedTower ?? '-'}|${Math.floor(b.gold)}|${b.towers.map((t) => `${t.id}:${t.level}:${t.spec ?? ''}`).join(',')}|${host.targeting ?? ''}|${host.over}`;
@@ -387,15 +443,24 @@ export class BattleHud {
     clear(radial);
     if (host.over) return;
 
+    // compact (phone) layout: bigger touch circles further from the spot; wide stages need the
+    // horizontal offset of the playfield so items still land on their stone spot.
+    const compact = host.compact;
+    const offX = host.viewOffX;
+    const half = compact ? 40 : 32;
+    const minX = compact ? 44 : 40;
+    const maxX = Math.min(920, 960 + offX - half);
+    const minY = compact ? 106 : 90;
+    const maxY = compact ? 486 : 500;
     const place = (center: { x: number; y: number }, count: number, radius: number) => {
       const pts: { x: number; y: number }[] = [];
       for (let i = 0; i < count; i++) {
         const ang = -Math.PI / 2 + (i * Math.PI * 2) / count;
         let px = center.x + Math.cos(ang) * radius;
         let py = center.y + Math.sin(ang) * radius;
-        px = Math.max(40, Math.min(920, px));
-        py = Math.max(90, Math.min(500, py));
-        pts.push({ x: px, y: py });
+        px = Math.max(minX, Math.min(maxX, px));
+        py = Math.max(minY, Math.min(maxY, py));
+        pts.push({ x: px + offX, y: py });
       }
       return pts;
     };
@@ -404,7 +469,7 @@ export class BattleHud {
       const spot = b.spots[host.buildSpot];
       if (!spot || spot.towerId != null) return;
       const center = { x: spot.x, y: spot.y + 60 };
-      const pts = place(center, 4, 58);
+      const pts = place(center, 4, compact ? 86 : 58);
       TOWER_ORDER.forEach((tid, i) => {
         const def = TOWER_MAP[tid];
         const cost = b.buildCost(tid);
@@ -444,7 +509,7 @@ export class BattleHud {
       }
       items.push({ cls: 'sell', glyph: '售', label: '出售', tag: `+${b.sellValue(tw)}`, enabled: true, onClick: () => host.sell(tw.id), testid: 'tower-sell' });
       items.push({ cls: 'close', glyph: '✕', label: '关闭', tag: '', enabled: true, onClick: () => host.closeRadial(), testid: 'tower-close' });
-      const radius = items.length >= 4 ? 62 : 58;
+      const radius = items.length >= 4 ? (compact ? 90 : 62) : compact ? 84 : 58;
       const pts = place(center, items.length, radius);
       items.forEach((it, i) => {
         const el = h('button', {
@@ -520,12 +585,13 @@ export class BattleHud {
     const b = host.battle;
     const save = host.save;
     let text = '';
+    let pulse: '' | 'call' | 'heroSkill' | 'guardian' = '';
     if (b.level.id === 'l1' && !save.tutorialDone && !host.over && b.waveIndex < 4) {
-      if (b.towers.length === 0) text = '点击战场上发光的<b>圆形石台</b>，建造你的第一座防御塔（推荐弓箭塔）。';
-      else if (b.towers.length < 3) text = '很好！再建造 1~2 座塔：<b>弓箭塔</b>克制飞行敌人，<b>剑士兵营</b>可以阻挡地面敌人。';
-      else if (b.waveIndex < 0) text = '防线已就绪。点击上方<b>「提前开波」</b>可立刻召唤敌人并赚取额外金币（最多 +12）。';
-      else if (b.waveIndex < 2) text = '点击战场<b>地面</b>即可指挥英雄亚瑟移动；点击左下角<b>「圣焰斩」</b>或按 <b>Q</b> 释放范围技能。';
-      else text = '右下角还有两个全局技能：<b>圣火援军</b>（W）拦截敌人，<b>陨星审判</b>（E）造成巨额范围伤害。点击塔可以升级与专精！';
+      if (b.towers.length === 0) text = '点击战场上发光的<b>＋ 石台</b>，在环形菜单里建造第一座防御塔。推荐先建<b>弓箭塔</b>（对飞行敌人 +30% 伤害）。';
+      else if (b.towers.length < 3) text = '很好！再建 1~2 座塔：<b>剑士兵营</b>（80 金）会派出士兵阻挡地面敌人，<b>法师塔</b>（100 金）克制重甲敌人。';
+      else if (b.waveIndex < 0) { text = '防线已就绪！点上方<b>「提前开波」</b>可立刻召唤敌人，并按剩余倒计时奖励额外金币（最多 +12）。'; pulse = 'call'; }
+      else if (b.waveIndex < 2) { text = '点击<b>战场地面</b>即可指挥英雄亚瑟移动；点左下角<b>「圣焰斩」</b>（Q）造成范围真实伤害并回复生命。'; pulse = 'heroSkill'; }
+      else { text = '右下角两个全局技能：<b>圣火援军</b>（W）空投 3 名守卫拦路，<b>陨星审判</b>（E）范围伤害 + 眩晕。点击已建的塔可升级、专精（4 级）或出售。'; pulse = 'guardian'; }
     }
     const sig = text;
     if (sig !== this.tutorialSig) {
@@ -542,6 +608,13 @@ export class BattleHud {
           h('button', { class: 'btn btn-ghost', text: '跳过教学', attrs: { 'data-testid': 'tutorial-skip' }, on: { click: () => host.skipTutorial() } }),
         );
       }
+    }
+    // pulse the control the current tutorial line is talking about
+    if (pulse !== this.tutorialPulse) {
+      this.tutorialPulse = pulse;
+      this.elCall.classList.toggle('hint-pulse', pulse === 'call');
+      this.elHeroSkill.classList.toggle('hint-pulse', pulse === 'heroSkill');
+      this.elGuardian.classList.toggle('hint-pulse', pulse === 'guardian');
     }
   }
 
@@ -600,17 +673,43 @@ export class BattleHud {
       swRow('伤害飘字', save.settings.showDamage !== false, () => { save.settings.showDamage = !(save.settings.showDamage !== false); host.applySettings(); }, 'pause-damage'),
     );
     panel.append(grid);
-    panel.append(h('div', { class: 'pp-sub', attrs: { style: 'margin:2px 0 10px;font-size:12px' }, text: '快捷键：空格 暂停 / 继续 · F 切换倍速 · W 圣火援军 · E 陨星审判 · Q 圣焰斩 · 1-4 选择塔 · Esc 取消' }));
+    panel.append(h('div', { class: 'pp-sub hotkeys', attrs: { style: 'margin:2px 0 10px;font-size:12px' }, text: '快捷键：空格 暂停 / 继续 · F 切换倍速 · W 圣火援军 · E 陨星审判 · Q 圣焰斩 · 1-4 选择塔 · Esc 取消' }));
     panel.append(
       h('div', { class: 'pause-actions' }, [
         h('button', { class: 'btn btn-primary btn-lg', text: '继续战斗', attrs: { 'data-testid': 'pause-resume' }, on: { click: () => host.pauseAction('resume') } }),
         h('button', { class: 'btn', text: '重新开始', attrs: { 'data-testid': 'pause-restart' }, on: { click: () => host.pauseAction('restart') } }),
         h('button', { class: 'btn btn-ghost', text: '返回地图', attrs: { 'data-testid': 'pause-map' }, on: { click: () => host.pauseAction('map') } }),
+        h('button', { class: 'btn btn-ghost', text: '全屏切换', attrs: { 'data-testid': 'pause-fullscreen' }, on: { click: () => host.toggleFullscreen() } }),
       ]),
     );
+    // cheat-sheet sits below the buttons so "继续战斗" never scrolls out of reach when it is expanded
+    panel.append(this.buildLegend());
     overlay.append(panel);
-    this.overlayLayer.append(overlay);
+    this.dialogRoot.append(overlay);
     this.elPauseOverlay = overlay;
+  }
+
+  /** collapsible cheat-sheet explaining every control on the battle screen */
+  private buildLegend(): HTMLElement {
+    const legend = h('details', { class: 'pause-legend', attrs: { 'data-testid': 'pause-legend' } });
+    legend.append(h('summary', { text: '这一屏的按钮分别是干什么的？' }));
+    const items: [string, string][] = [
+      ['守备之火（左上）', '敌人走到终点会扣生命，归零即战败'],
+      ['金币（左上）', '建塔、升级、专精都要花金币；击杀与提前开波获得'],
+      ['波次 / 提前开波', '点「提前开波」立刻召唤下一波，额外奖励金币'],
+      ['＋ 石台', '点击空石台 → 环形菜单选择 4 种防御塔'],
+      ['已建防御塔', '点击 → 升级（4 级）→ 二选一专精 / 出售返还 70%'],
+      ['英雄卡（左下）', '点卡片再点地面移动亚瑟；直接点地面也能指挥'],
+      ['Q 圣焰斩', '英雄范围真实伤害 + 灼烧 + 回血'],
+      ['W 圣火援军', '先点按钮，再点战场：空投 3 名守卫拦路'],
+      ['E 陨星审判', '先点按钮，再点敌人密集处：范围魔法伤害 + 眩晕'],
+      ['右上按钮', '☰ 菜单（打开本页）· x1 倍速 · ♪ 音效 · ⏸ 暂停'],
+      ['底部提示条', '空场时显示三步要点：点石台建塔 → 点塔升级 · 点地面指挥英雄'],
+    ];
+    const lgrid = h('div', { class: 'legend-grid' });
+    for (const [k, v] of items) lgrid.append(h('div', { class: 'legend-item' }, [h('b', { text: k }), h('span', { text: v })]));
+    legend.append(lgrid);
+    return legend;
   }
 
   hidePause(): void {
@@ -680,7 +779,7 @@ export class BattleHud {
     actions.append(h('button', { class: 'btn btn-primary', text: '返回世界地图', attrs: { 'data-testid': 'result-map' }, on: { click: onMap } }));
     panel.append(actions);
     overlay.append(panel);
-    this.overlayLayer.append(overlay);
+    this.dialogRoot.append(overlay);
     this.elResultOverlay = overlay;
   }
 

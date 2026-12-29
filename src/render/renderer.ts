@@ -4,7 +4,7 @@
 // Terrain is pre-rendered once per level into an offscreen canvas; units are
 // blitted from the procedural sprite cache with nearest-neighbour scaling.
 // ============================================================================
-import { HUD_H, TILE, WORLD_H, WORLD_W } from '../core/constants';
+import { HUD_H, TILE, VIEW_H, VIEW_W, WORLD_H, WORLD_W } from '../core/constants';
 import type { Enemy, FxEvent, HeroState, Soldier, Tower } from '../game/battle';
 import type { Battle } from '../game/battle';
 import { enemySprite, heroSprite, propSprite, soldierSprite, towerSprite } from './sprites';
@@ -25,6 +25,8 @@ export interface ViewState {
   showDamage: boolean;
   /** hero currently selected (shows move marker) */
   heroSelected: boolean;
+  /** empty stone spot the tutorial wants the player to tap (pulsing gold ring + arrow) */
+  guideSpot?: number | null;
 }
 
 interface Particle {
@@ -68,6 +70,10 @@ const PATCH_COLORS: Record<string, [string, string, string]> = {
 export class Renderer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  /** logical stage width: 960 on 16:9 and narrower, widened on phones/ultrawide so the scene fills the screen */
+  viewW = VIEW_W;
+  /** x of the 960-wide playfield inside the logical stage ((viewW - 960) / 2) */
+  offX = 0;
   private terrain: HTMLCanvasElement | null = null;
   private waterSpots: { x: number; y: number; lava: boolean }[] = [];
   private props: { sprite: HTMLCanvasElement; x: number; y: number; scale: number }[] = [];
@@ -79,22 +85,79 @@ export class Renderer {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.canvas.width = WORLD_W;
-    this.canvas.height = 540;
+    this.canvas.width = this.viewW;
+    this.canvas.height = VIEW_H;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('canvas 2d context unavailable');
     this.ctx = ctx;
     this.ctx.imageSmoothingEnabled = false;
   }
 
+  /** Wide landscape viewports extend the logical stage sideways instead of letterboxing. */
+  setViewport(viewW: number): void {
+    const w = Math.max(WORLD_W, Math.round(viewW));
+    if (w === this.viewW && this.canvas.width === w) return;
+    this.viewW = w;
+    this.offX = Math.round((w - WORLD_W) / 2);
+    this.canvas.width = w;
+    this.canvas.height = VIEW_H;
+    this.ctx = this.canvas.getContext('2d')!;
+    this.ctx.imageSmoothingEnabled = false;
+    this.terrain = null; // rebuilt at the new width on the next frame
+  }
+
   // ------------------------------------------------------------- terrain ---
   private buildTerrain(battle: Battle, palette: ThemePalette): HTMLCanvasElement {
     const c = document.createElement('canvas');
-    c.width = WORLD_W;
+    c.width = this.viewW;
     c.height = WORLD_H;
     const x = c.getContext('2d')!;
     x.imageSmoothingEnabled = false;
     const map = battle.level.map;
+    const offX = this.offX;
+
+    // 0. wide-screen backdrop — continue the themed ground and scatter wild props outside the
+    //    playfield so phones / ultrawide monitors are painted edge to edge instead of letterboxed.
+    if (offX > 0) {
+      const extRnd = mulberry32(map.seed * 131 + 17);
+      const cols = Math.ceil(this.viewW / TILE);
+      for (let ty = 0; ty < WORLD_H / TILE; ty++) {
+        for (let tx = 0; tx < cols; tx++) {
+          const roll = extRnd();
+          x.fillStyle = roll < 0.16 ? palette.groundAlt : roll > 0.86 ? palette.groundDark : palette.ground;
+          x.fillRect(tx * TILE, ty * TILE, TILE, TILE);
+          for (let i = 0; i < 3; i++) {
+            x.fillStyle = extRnd() < 0.5 ? palette.groundAlt : palette.groundDark;
+            x.fillRect(tx * TILE + Math.floor(extRnd() * 28), ty * TILE + Math.floor(extRnd() * 28), 4, 4);
+          }
+        }
+      }
+      const theme = battle.level.theme;
+      const kinds = theme === 'ash' || theme === 'lava' || theme === 'citadel'
+        ? ['deadtree', 'obsidian', 'rock', 'brazier']
+        : theme === 'snow' || theme === 'ice' || theme === 'forge'
+          ? ['pine', 'rock', 'icecrystal', 'fence']
+          : ['oak', 'pine', 'bush', 'rock'];
+      const strip = (x0: number, w: number) => {
+        if (w < 12) return;
+        const n = Math.max(2, Math.round(w / 40));
+        for (let i = 0; i < n; i++) {
+          const px = x0 + 8 + extRnd() * (w - 16);
+          const py = 26 + extRnd() * (WORLD_H - 36);
+          const spr = propSprite(kinds[Math.floor(extRnd() * kinds.length)]);
+          const dw = Math.round(spr.width * 2 * (extRnd() < 0.4 ? 1.15 : 0.95));
+          const dh = Math.round(spr.height * 2 * (extRnd() < 0.4 ? 1.15 : 0.95));
+          x.globalAlpha = 0.92;
+          x.drawImage(spr, Math.round(px - dw / 2), Math.round(py - dh), dw, dh);
+        }
+        x.globalAlpha = 1;
+      };
+      strip(6, offX - 12);
+      strip(WORLD_W + offX + 6, offX - 12);
+    }
+
+    x.save();
+    x.translate(offX, 0);
     const rnd = mulberry32(map.seed * 7919 + 13);
 
     // 1. base ground with per-tile dither
@@ -243,6 +306,21 @@ export class Renderer {
     g.addColorStop(1, 'rgba(12,8,16,0.42)');
     x.fillStyle = g;
     x.fillRect(0, 0, WORLD_W, WORLD_H);
+    x.restore();
+
+    // 6. darken the outer edges so the eye stays on the playfield
+    if (offX > 0) {
+      const gl = x.createLinearGradient(0, 0, offX, 0);
+      gl.addColorStop(0, 'rgba(8,5,12,0.66)');
+      gl.addColorStop(1, 'rgba(8,5,12,0)');
+      x.fillStyle = gl;
+      x.fillRect(0, 0, offX, WORLD_H);
+      const gr = x.createLinearGradient(this.viewW, 0, this.viewW - offX, 0);
+      gr.addColorStop(0, 'rgba(8,5,12,0.66)');
+      gr.addColorStop(1, 'rgba(8,5,12,0)');
+      x.fillStyle = gr;
+      x.fillRect(this.viewW - offX, 0, offX, WORLD_H);
+    }
 
     return c;
   }
@@ -476,7 +554,7 @@ export class Renderer {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#0e0a12';
-    ctx.fillRect(0, 0, WORLD_W, 540);
+    ctx.fillRect(0, 0, this.viewW, VIEW_H);
     let shx = 0;
     let shy = 0;
     if (this.shake > 0.1) {
@@ -484,7 +562,7 @@ export class Renderer {
       shy = (Math.random() * 2 - 1) * this.shake;
       this.shake *= Math.pow(0.001, d);
     } else this.shake = 0;
-    ctx.translate(Math.round(shx), HUD_H + Math.round(shy));
+    ctx.translate(this.offX + Math.round(shx), HUD_H + Math.round(shy));
 
     // terrain
     ctx.drawImage(this.terrain!, 0, 0);
@@ -522,6 +600,32 @@ export class Renderer {
       ctx.fillRect(-1, -5, 2, 10);
       ctx.fillRect(-5, -1, 10, 2);
       ctx.restore();
+      // tutorial guide: pulsing gold ring + bouncing arrow over the recommended stone spot
+      if (v.guideSpot === s.index) {
+        ctx.save();
+        const gr = 17 + Math.sin(t * 5) * 2.4;
+        ctx.fillStyle = 'rgba(255,224,138,0.16)';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, gr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,224,138,0.95)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, gr, 0, Math.PI * 2);
+        ctx.stroke();
+        const by = s.y - 25 - Math.abs(Math.sin(t * 4.2)) * 5;
+        ctx.fillStyle = '#ffe08a';
+        ctx.strokeStyle = 'rgba(20,12,20,0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(s.x, by + 8);
+        ctx.lineTo(s.x - 7, by - 3);
+        ctx.lineTo(s.x + 7, by - 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // props

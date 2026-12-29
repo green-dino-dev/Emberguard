@@ -13,7 +13,6 @@ import { LEVEL_MAP } from '../src/data/waves';
 import { TOWER_MAP } from '../src/data/towers';
 import type { PlanGoal, PlanStep, SimPlan } from '../src/sim/autoPlayer';
 
-const VIEW_W = 960;
 const VIEW_H = 540;
 const HUD_H = 60;
 
@@ -71,11 +70,13 @@ async function stageBox(page: Page) {
 
 async function spotClient(page: Page, i: number): Promise<{ x: number; y: number }> {
   const s = await page.evaluate((idx) => {
-    const sp = (window as any).__EMBER__.battle.spots[idx];
-    return { x: sp.x as number, y: sp.y as number };
+    const g = (window as any).__EMBER__;
+    const sp = g.battle.spots[idx];
+    return { x: sp.x as number, y: sp.y as number, viewW: (g.viewW as number) ?? 960, offX: (g.viewOffX as number) ?? 0 };
   }, i);
   const r = await stageBox(page);
-  return { x: r.l + (s.x / VIEW_W) * r.w, y: r.t + ((s.y + HUD_H) / VIEW_H) * r.h };
+  // wide phone screens extend the stage sideways: the 960-wide playfield starts at offX
+  return { x: r.l + ((s.offX + s.x) / s.viewW) * r.w, y: r.t + ((s.y + HUD_H) / VIEW_H) * r.h };
 }
 
 async function clickSpot(page: Page, i: number, settle = 160): Promise<void> {
@@ -86,7 +87,11 @@ async function clickSpot(page: Page, i: number, settle = 160): Promise<void> {
 
 async function worldClick(page: Page, wx: number, wy: number): Promise<void> {
   const r = await stageBox(page);
-  await page.mouse.click(r.l + (wx / VIEW_W) * r.w, r.t + ((wy + HUD_H) / VIEW_H) * r.h);
+  const meta = await page.evaluate(() => {
+    const g = (window as any).__EMBER__;
+    return { viewW: (g.viewW as number) ?? 960, offX: (g.viewOffX as number) ?? 0 };
+  });
+  await page.mouse.click(r.l + ((meta.offX + wx) / meta.viewW) * r.w, r.t + ((wy + HUD_H) / VIEW_H) * r.h);
 }
 
 async function startLevel(page: Page, levelId: string, diff: 'normal' | 'hard'): Promise<void> {
@@ -106,7 +111,8 @@ async function startLevel(page: Page, levelId: string, diff: 'normal' | 'hard'):
 async function radialInfo(page: Page) {
   return page.evaluate(() => {
     const st = document.getElementById('stage')!.getBoundingClientRect();
-    const k = st.width / 960;
+    const viewW = ((window as any).__EMBER__.viewW as number) ?? 960;
+    const k = st.width / viewW;
     const bs = [...document.querySelectorAll('[data-testid="radial"] .radial-btn')].map((b) => b.getBoundingClientRect());
     return {
       count: bs.length,
@@ -603,7 +609,10 @@ test.describe('Emberguard V1.0 — 战斗内交互', () => {
           if (b.spots.every((sp: any) => Math.hypot(sp.x - pt!.x, sp.y - pt!.y) > 48)) { pick = pt; break outer; }
         }
       }
-      return { x: r.left + (pick.x / 960) * r.width, y: r.top + ((pick.y + 60) / 540) * r.height };
+      const g = (window as any).__EMBER__;
+      const viewW = (g.viewW as number) ?? 960;
+      const offX = (g.viewOffX as number) ?? 0;
+      return { x: r.left + ((offX + pick.x) / viewW) * r.width, y: r.top + ((pick.y + 60) / 540) * r.height };
     });
     await page.mouse.click(road.x, road.y);
     await page.waitForTimeout(200);
@@ -649,7 +658,8 @@ test.describe('Emberguard V1.0 — 战斗内交互', () => {
     await page.click('[data-testid="hud-speed"]');
     await page.click('[data-testid="hud-speed"]');
     expect(await page.evaluate(() => (window as any).__EMBER__.battle.speed)).toBe(3);
-    await expect(page.locator('[data-testid="hud-speed"]')).toHaveText('x3');
+    await expect(page.locator('[data-testid="hud-speed"]')).toContainText('x3');
+    await expect(page.locator('[data-testid="hud-speed"]')).toContainText('倍速');
     // build two towers + barracks
     await clickSpot(page, 0); await page.click('[data-testid="build-archer"]'); await page.waitForTimeout(100);
     await clickSpot(page, 1); await page.click('[data-testid="build-barracks"]'); await page.waitForTimeout(100);
@@ -1062,6 +1072,80 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
     await expect(page.locator('[data-testid="pause-overlay"]')).toBeVisible();
     await page.tap('[data-testid="pause-resume"]');
     await expect(page.locator('[data-testid="pause-overlay"]')).toHaveCount(0);
+    await ctx.close();
+  });
+
+  test('手机横屏铺满：932x430 宽屏舞台无黑边、HUD 文字说明、空场提示条与暂停图例', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 932, height: 430 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('./');
+    await boot(page);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await boot(page);
+    // wide stage fills the viewport edge to edge (no letterbox bars) and the canvas is widened logically
+    const fill = await page.evaluate(() => {
+      const g = (window as any).__EMBER__;
+      const r = document.getElementById('stage')!.getBoundingClientRect();
+      return {
+        viewW: g.viewW as number, offX: g.viewOffX as number, compact: g.compact as boolean,
+        w: r.width, h: r.height, vw: innerWidth, vh: innerHeight,
+        canvasW: (document.getElementById('game') as HTMLCanvasElement).width,
+      };
+    });
+    expect(fill.compact).toBe(true);
+    expect(fill.viewW).toBeGreaterThan(960);
+    expect(fill.offX).toBeGreaterThan(0);
+    expect(fill.canvasW).toBe(fill.viewW);
+    expect(Math.abs(fill.w - fill.vw)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(fill.h - fill.vh)).toBeLessThanOrEqual(1.5);
+
+    await page.tap('[data-testid="btn-start"]');
+    await page.waitForTimeout(350);
+    // the map marks the next recommended level so a new player always knows where to tap
+    await expect(page.locator('.next-badge')).toBeVisible();
+    await expect(page.locator('.next-badge')).toContainText('推荐');
+    await page.tap('[data-testid="btn-battle"]');
+    await page.waitForTimeout(800);
+    // the in-battle HUD stretches edge to edge as well
+    const hudW = await page.evaluate(() => document.querySelector('[data-testid="hud"]')!.getBoundingClientRect().width);
+    expect(Math.abs(hudW - fill.vw)).toBeLessThanOrEqual(1.5);
+    // HUD buttons carry plain-language captions
+    for (const [id, label] of [['hud-pause', '菜单'], ['hud-speed', '倍速'], ['hud-sound', '音效'], ['hud-pause2', '暂停']] as const) {
+      await expect(page.locator(`[data-testid="${id}"]`)).toContainText(label);
+    }
+    // tutorial + idle helper strip are both visible
+    await expect(page.locator('[data-testid="tutorial"]')).toBeVisible();
+    const hint = page.locator('[data-testid="hint-bar"]');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('建防御塔');
+    await expect(hint).toContainText('指挥英雄');
+    const geo = await page.evaluate(() => {
+      const r = (s: string) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { w: b.width, h: b.height, l: b.left, r: b.right, b: b.bottom }; };
+      return { hero: r('.hero-card')!, dock: r('.skill-dock')!, hb: r('.hint-bar')!, pauseBtn: r('[data-testid="hud-pause"]')!, gskill: r('[data-testid="btn-meteor"]')! };
+    });
+    // hint strip stays between the hero card and the skill dock (never covered)
+    expect(geo.hb.l).toBeGreaterThanOrEqual(geo.hero.r - 1);
+    expect(geo.hb.r).toBeLessThanOrEqual(geo.dock.l + 1);
+    // touch targets: HUD button >= 38 css px tall, global skill >= 64 css px
+    expect(geo.pauseBtn.h).toBeGreaterThanOrEqual(38);
+    expect(geo.gskill.h).toBeGreaterThanOrEqual(64);
+
+    // pause dialog is drawn in real screen pixels (readable on a phone), fits the viewport and explains every control
+    await page.tap('[data-testid="hud-pause"]');
+    await expect(page.locator('[data-testid="pause-overlay"]')).toBeVisible();
+    const pz = await page.evaluate(() => { const el = document.querySelector('.pause-panel')!; const b = el.getBoundingClientRect(); return { t: b.top, b: b.bottom, vh: innerHeight, fs: getComputedStyle(el.querySelector('h2')!).fontSize }; });
+    expect(pz.t).toBeGreaterThanOrEqual(0);
+    expect(pz.b).toBeLessThanOrEqual(pz.vh + 1);
+    expect(parseFloat(pz.fs)).toBeGreaterThanOrEqual(24);
+    await page.locator('.pause-legend summary').click();
+    const legend = page.locator('[data-testid="pause-legend"]');
+    await expect(legend).toHaveAttribute('open', '');
+    await expect(legend).toContainText('守备之火');
+    await expect(legend).toContainText('陨星审判');
+    expect(errors).toEqual([]);
     await ctx.close();
   });
 });

@@ -43,6 +43,12 @@ class Game implements BattleHost, UIApi {
   heroSelected = false;
   paused = false;
   over = false;
+  /** logical stage width (>= 960): wide viewports extend sideways instead of letterboxing */
+  viewW: number = VIEW_W;
+  /** x of the 960-wide playfield inside the stage */
+  viewOffX = 0;
+  /** short-landscape / phone layout (mirrors the CSS @media max-height:580px rules) */
+  compact = false;
 
   // --- internal
   private viewport: HTMLElement;
@@ -79,11 +85,12 @@ class Game implements BattleHost, UIApi {
     // screen pixels (crisp text on phones, the whole tech tree fits on a 720p desktop).
     this.modalRoot = demand('#modal-root');
     this.renderer = new Renderer(this.canvas);
-    this.hud = new BattleHud(this.battleLayer, this.overlayLayer);
-
+    this.hud = new BattleHud(this.battleLayer, this.overlayLayer, this.modalRoot);
+    // pause / result dialogs live in #modal-root (real screen pixels) — clear them on screen changes
     this.computeScale();
     window.addEventListener('resize', () => this.computeScale());
     window.addEventListener('orientationchange', () => setTimeout(() => this.computeScale(), 120));
+    window.visualViewport?.addEventListener('resize', () => this.computeScale());
     this.stage.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     window.addEventListener('pointermove', (e) => this.onPointerMove(e));
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
@@ -127,8 +134,66 @@ class Game implements BattleHost, UIApi {
     const vw = Math.max(100, this.viewport.clientWidth - padX);
     const vh = Math.max(100, this.viewport.clientHeight - padY);
     const k = Math.min(vw / VIEW_W, vh / VIEW_H);
+    // Wide landscape screens (almost every phone held sideways, plus ultrawide monitors):
+    // keep fitting by height, and extend the logical stage sideways so the painted
+    // battlefield fills the whole screen instead of leaving empty bars on the left and right.
+    let viewW = VIEW_W;
+    if (vw / vh > VIEW_W / VIEW_H + 0.01) viewW = Math.max(VIEW_W, Math.min(1760, Math.round(vw / k)));
+    this.viewW = viewW;
+    this.viewOffX = (viewW - VIEW_W) / 2;
+    this.compact = vh <= 580;
     this.stage.style.setProperty('--k', String(k));
+    this.stage.style.setProperty('--vw', String(viewW));
+    this.renderer.setViewport(viewW);
     document.documentElement.classList.toggle('force-rotate', window.innerHeight > window.innerWidth);
+    document.documentElement.classList.toggle('ui-compact', this.compact);
+  }
+
+  // ------------------------------------------------------------ fullscreen --
+  private canAutoImmersive(): boolean {
+    if (typeof navigator !== 'undefined' && (navigator as unknown as { webdriver?: boolean }).webdriver) return false;
+    try {
+      return window.matchMedia('(pointer: coarse)').matches;
+    } catch {
+      return false;
+    }
+  }
+
+  /** On phones: enter fullscreen + lock landscape on the first real tap so the battle fills the display. */
+  private enterImmersive(): void {
+    if (!this.canAutoImmersive()) return;
+    try {
+      if (!document.fullscreenElement) {
+        const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as FullscreenOptions);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
+      if (so && typeof so.lock === 'function') {
+        const lp = so.lock('landscape');
+        if (lp && typeof lp.catch === 'function') lp.catch(() => {});
+      }
+    } catch {
+      /* fullscreen not permitted — the game still fills the viewport */
+    }
+  }
+
+  toggleFullscreen(): void {
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {});
+        return;
+      }
+      const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as FullscreenOptions);
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
+          if (so && typeof so.lock === 'function') void so.lock('landscape').catch(() => {});
+        }).catch(() => {});
+      }
+    } catch {
+      /* ignore */
+    }
+    audio.play('click2');
   }
 
   // ------------------------------------------------------------- persistence --
@@ -250,6 +315,7 @@ class Game implements BattleHost, UIApi {
     // Hard mode opens only after the level's normal mode has been cleared.
     const difficulty: Difficulty = requested === 'hard' && !this.save.levels[levelId]?.normal?.cleared ? 'normal' : requested;
     audio.unlock();
+    this.enterImmersive();
     this.screen = 'battle';
     this.modal = null;
     this.clearOverlays();
@@ -437,7 +503,7 @@ class Game implements BattleHost, UIApi {
   private toWorld(clientX: number, clientY: number): { x: number; y: number } | null {
     const rect = this.stage.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const sx = ((clientX - rect.left) / rect.width) * VIEW_W;
+    const sx = ((clientX - rect.left) / rect.width) * this.viewW - this.viewOffX;
     const sy = ((clientY - rect.top) / rect.height) * VIEW_H;
     return { x: sx, y: sy - HUD_H };
   }
@@ -453,13 +519,13 @@ class Game implements BattleHost, UIApi {
     return best;
   }
 
-  private nearestTower(x: number, y: number): { id: number } | null {
+  private nearestTower(x: number, y: number, pad = 0): { id: number } | null {
     if (!this.battle) return null;
     let best: { id: number; d: number } | null = null;
     for (const t of this.battle.towers) {
       const dx = Math.abs(x - t.x);
       const dy = y - t.y;
-      if (dx <= 20 && dy >= -40 && dy <= 14) {
+      if (dx <= 20 + pad && dy >= -40 - pad && dy <= 14 + pad) {
         const d = Math.hypot(dx, dy + 12);
         if (!best || d < best.d) best = { id: t.id, d };
       }
@@ -494,7 +560,12 @@ class Game implements BattleHost, UIApi {
       this.doCast(p.x, p.y);
       return;
     }
-    const spot = this.nearestEmptySpot(p.x, p.y, 22);
+    // Touch / phone layouts use forgiving hit boxes so a finger never misses a stone spot or soldier.
+    const finger = e.pointerType !== 'mouse' || this.compact;
+    const spotR = finger ? 32 : 22;
+    const towerPad = finger ? 12 : 0;
+    const heroR = finger ? 30 : 22;
+    const spot = this.nearestEmptySpot(p.x, p.y, spotR);
     if (spot) {
       if (this.buildSpot === spot.index) this.closeRadial();
       else {
@@ -506,7 +577,7 @@ class Game implements BattleHost, UIApi {
       }
       return;
     }
-    const tw = this.nearestTower(p.x, p.y);
+    const tw = this.nearestTower(p.x, p.y, towerPad);
     if (tw) {
       if (this.selectedTower === tw.id) this.closeRadial();
       else {
@@ -519,7 +590,7 @@ class Game implements BattleHost, UIApi {
       return;
     }
     const hero = b.hero;
-    if (hero.alive && Math.hypot(p.x - hero.x, p.y - (hero.y - 6)) <= 22) {
+    if (hero.alive && Math.hypot(p.x - hero.x, p.y - (hero.y - 6)) <= heroR) {
       this.selectHero();
       return;
     }
@@ -628,9 +699,37 @@ class Game implements BattleHost, UIApi {
       pointer: this.pointerWorld,
       showDamage: this.save.settings.showDamage !== false,
       heroSelected: this.heroSelected,
+      guideSpot: this.guideSpotFor(b),
     };
     this.renderer.draw(view, dt);
     this.hud.update();
+  }
+
+  /** Stone spot the first-time tutorial points at (nearest to the first road), or null. */
+  private guideSpotFor(b: Battle): number | null {
+    if (this.over) return null;
+    const tut = b.level.id === 'l1' && !this.save.tutorialDone && b.waveIndex < 4;
+    if (!tut || b.towers.length >= 3) return null;
+    const path = b.paths[0];
+    if (!path) return null;
+    let target = path.pts[0];
+    const want = path.length * 0.32;
+    let acc = 0;
+    for (const s of path.segs) {
+      if (want <= acc + s.len) {
+        const t = s.len > 0 ? (want - acc) / s.len : 0;
+        target = { x: s.x1 + (s.x2 - s.x1) * t, y: s.y1 + (s.y2 - s.y1) * t };
+        break;
+      }
+      acc += s.len;
+    }
+    let best: { i: number; d: number } | null = null;
+    for (const sp of b.spots) {
+      if (sp.towerId != null) continue;
+      const d = Math.hypot(sp.x - target.x, sp.y - target.y);
+      if (!best || d < best.d) best = { i: sp.index, d };
+    }
+    return best ? best.i : null;
   }
 
   private consumeFx(fx: FxEvent[]): void {

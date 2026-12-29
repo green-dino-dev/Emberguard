@@ -84,12 +84,13 @@ async function stageBox(page) {
 
 async function spotClient(page, i) {
   const s = await page.evaluate((idx) => {
-    const sp = window.__EMBER__.battle?.spots?.[idx];
-    return sp ? { x: sp.x, y: sp.y } : null;
+    const g = window.__EMBER__;
+    const sp = g.battle?.spots?.[idx];
+    return sp ? { x: sp.x, y: sp.y, viewW: g.viewW ?? 960, offX: g.viewOffX ?? 0 } : null;
   }, i);
   if (!s) throw new Error('no battle spot ' + i);
   const r = await stageBox(page);
-  return { x: r.l + (s.x / 960) * r.w, y: r.t + ((s.y + 60) / 540) * r.h };
+  return { x: r.l + ((s.offX + s.x) / s.viewW) * r.w, y: r.t + ((s.y + 60) / 540) * r.h };
 }
 
 async function clickSpot(page, i) {
@@ -251,10 +252,14 @@ async function main() {
     await shot(page, '06-specialization.png');
     await page.evaluate(() => window.__EMBER__.closeRadial());
 
-    // 13 pause panel
+    // 13 pause panel (with the "which button does what" cheat-sheet expanded)
     await page.click('[data-testid="hud-pause"]');
     await page.waitForSelector('[data-testid="pause-overlay"]');
     await page.waitForTimeout(300);
+    if (await page.locator('.pause-legend summary').count()) {
+      await page.click('.pause-legend summary').catch(() => {});
+      await page.waitForTimeout(350);
+    }
     await shot(page, '13-pause-panel.png');
     await page.click('[data-testid="pause-resume"]').catch(() => {});
     await page.waitForTimeout(150);

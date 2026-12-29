@@ -89,7 +89,7 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   screen.append(embers);
 
   const content = h('div', { class: 'menu-content' });
-  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.0 正式版' }));
+  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.1 正式版' }));
   content.append(h('div', { class: 'menu-title', text: '烬火王庭' }));
   content.append(h('div', { class: 'menu-sub', text: 'THE LAST KINGDOM · 最后的王国' }));
   content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王座待守。统领最后的烬火骑士，在三条战线筑起防线，夺回被灰烬吞没的王国。' }));
@@ -133,7 +133,7 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   const heroImg = heroSprite();
   lineup.append(makeImg(heroImg, 3, '英雄亚瑟', -4), makeImg(towerSprite('archer', 4, null), 2, '弓箭塔', 0), makeImg(towerSprite('barracks', 4, 'templar'), 2, '圣殿骑士团', 0), makeImg(towerSprite('mage', 4, null), 2, '法师塔', 0), makeImg(towerSprite('artillery', 4, 'dragon'), 2, '巨龙火炮', 0), makeImg(enemySprite('ogre'), 2, '食人魔', 6), makeImg(enemySprite('boss1'), 1.8, '巨魔王', -4));
   screen.append(content, lineup);
-  screen.append(h('div', { class: 'menu-foot', text: '鼠标 / 键盘 / 触屏均可游玩 · 进度自动保存在本机 · 无需联网' }));
+  screen.append(h('div', { class: 'menu-foot', text: '手机请横屏游玩 · 触屏点按即可操作 · 进度自动保存在本机 · 无需联网' }));
   root.append(screen);
 }
 
@@ -194,6 +194,8 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   // ---- body
   const body = h('div', { class: 'map-body' });
   const list = h('div', { class: 'region-list' });
+  // the single "play this next" level gets a clear badge so new players always know where to tap
+  const recommended = LEVELS.find((l) => isRegionUnlocked(l.region, cleared) && isLevelUnlocked(l.id, cleared) && !save.levels[l.id]?.normal?.cleared) ?? null;
 
   for (const reg of REGIONS) {
     const unlocked = isRegionUnlocked(reg.id, cleared);
@@ -240,9 +242,10 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
         h('div', { class: 'level-name', text: lv.name }),
         h('div', { html: starsHtml(stars) }),
         h('div', { class: 'level-flags' }, [
-          h('span', { class: `flag${rec?.normal?.cleared ? ' on' : ''}`, text: '普' }),
-          h('span', { class: `flag hard${rec?.hard?.cleared ? ' on' : ''}`, text: '困' }),
+          h('span', { class: `flag${rec?.normal?.cleared ? ' on' : ''}`, text: '普', attrs: { title: '普通难度' } }),
+          h('span', { class: `flag hard${rec?.hard?.cleared ? ' on' : ''}`, text: '困', attrs: { title: '困难难度（通关普通后开放）' } }),
           rec?.hard?.cleared ? h('span', { class: 'flag hard on', text: '★' }) : null,
+          recommended && recommended.id === lv.id ? h('span', { class: 'next-badge', attrs: { title: '推荐下一战：从这里继续' }, text: '▶ 推荐' }) : null,
         ]),
       );
       card.append(portrait, info);
@@ -548,6 +551,12 @@ function settingsBody(api: UIApi): HTMLElement {
     mkSwitch('静音（关闭全部声音）', () => save.settings.muted, (v) => (save.settings.muted = v), 'set-mute'),
     mkSwitch('伤害与金币飘字', () => save.settings.showDamage !== false, (v) => (save.settings.showDamage = v), 'set-damage'),
   );
+  // fullscreen toggle (most useful on phones & tablets)
+  const fsRow = h('div', { class: 'set-row' }, [
+    h('label', { text: '全屏游玩（手机横屏更沉浸）' }),
+    h('button', { class: 'btn btn-sm btn-primary', text: '切换全屏', attrs: { 'data-testid': 'btn-fullscreen' }, on: { click: () => { api.toggleFullscreen(); } } }),
+  ]);
+  wrap.append(fsRow);
   const resetRow = h('div', { class: 'set-row', attrs: { style: 'border-bottom:none;margin-top:6px' } });
   const resetBtn = h('button', { class: 'btn btn-sm btn-danger', text: '重置全部存档', attrs: { 'data-testid': 'btn-reset' } });
   let armed = false;
@@ -575,7 +584,8 @@ function helpBody(): HTMLElement {
     sec('敌人与克制', ['<b>飞行</b>敌人无视士兵与火炮，用弓箭塔、法师塔或技能应对；<b>重甲</b>敌人需要法师塔或真实伤害。', '治疗者、萨满与首领需要优先集火；<b>符文石魔</b>双抗极高，靠英雄技能与集火磨平。']),
     sec('英雄亚瑟', ['点击地面即可指挥亚瑟移动，他会自动攻击附近的敌人并拦截地面敌人。', '<kbd>Q</kbd> 或点击英雄技能：<b>圣焰斩</b>（范围真实伤害 + 灼烧 + 回血）。阵亡后会在出发点复活。']),
     sec('全局技能', ['<kbd>W</kbd> <b>圣火援军</b>：召唤 3 名守卫拦截地面敌人 18 秒。', '<kbd>E</kbd> <b>陨星审判</b>：1.1 秒后陨星坠落，造成巨额范围伤害并眩晕。']),
-    sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>4</kbd> 选择塔 · <kbd>Esc</kbd> 取消/暂停。', '触屏：直接点按即可完成全部操作。']),
+    sec('手机游玩', ['<b>请横屏</b>：竖屏会显示旋转提示；手机横屏时战场会自动向两侧延展并铺满整个屏幕。进入战斗时会自动尝试全屏，也可在<b>暂停菜单</b>或<b>设置</b>里切换全屏。', '触屏：点<b>＋ 石台</b>建塔，点<b>防御塔</b>升级/专精/出售，点<b>地面</b>移动英雄，点右下角<b>技能</b>后再点战场施放；右上角是倍速、音效与暂停。']),
+    sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>4</kbd> 选择塔 · <kbd>Esc</kbd> 取消/暂停。', '手机与平板：直接点按即可完成全部操作。']),
     sec('波次与奖励', ['点击<b>提前开波</b>可立即召唤下一波，并按剩余准备时间获得额外金币（最多 +12）。', '通关获得<b>王国金币</b>与骑士经验；在科技树中永久强化防御塔、英雄与王国。']),
   );
   return grid;
@@ -590,7 +600,7 @@ function TOWERS_HELP(): string {
 function creditsBody(): HTMLElement {
   const wrap = h('div', { class: 'credits-body' });
   wrap.innerHTML = `
-    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.0</h4>
+    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.1</h4>
     <p>一款原创的网页像素塔防游戏：3 大区域、9 个关卡、4 种基础防御塔（16 种基础形态 + 8 种专精）、13 种普通敌人与 3 位首领、英雄亚瑟、2 个全局技能、科技树、成就与图鉴。</p>
     <h4>原创声明</h4>
     <p>世界观、剧情、角色、敌人、防御塔、关卡、数值与全部像素美术均由本项目原创；所有像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方美术或音频素材，也未使用任何商业作品的素材、名称或设定。</p>

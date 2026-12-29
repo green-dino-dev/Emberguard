@@ -1,7 +1,8 @@
 # 技术架构（ARCHITECTURE）
 
-> 版本：V1.0　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
+> 版本：V1.1　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
 > 运行时依赖：**零**（`package.json` 没有 `dependencies`，产物仅 HTML/CSS/JS 与两张静态资源）。
+> V1.1 变更概览：宽屏延展渲染（`viewW / offX`）、手机紧凑布局（`compact` / `ui-compact`）、`#modal-root` 承载暂停与结算面板、触屏全屏与横屏锁定。详见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ---
 
@@ -13,7 +14,7 @@
 
 1. **数值平衡必须可自动化验证**：任务书要求「可重复运行的战斗模拟测试」评估每座塔输出、每波总生命、精英生存时间、不同组合强度与容错率。Phaser 的场景/Arcade 物理/时间轴都绑定浏览器 `requestAnimationFrame` 与纹理系统，在 Node 中跑无头模拟需要大量桩代码且结果受帧时间影响。自研内核把战斗写成 `tick(dt)` 纯逻辑（不引用 DOM/Canvas），同一套代码既驱动浏览器实时战斗，也被 `tests/balance.test.ts` 在 Node 里直接调用，**测试跑的与玩家玩的是同一份逻辑**。
 2. **确定性**：内核使用可播种随机数（`src/core/combat.ts` 中的 `rng(seed)`，Mulberry32 变体），全部战斗逻辑按模拟时间推进；`tick(dt)` 的结果只取决于输入序列（建造动作、技能时机、固定步长）——同一计划两次模拟的生命、击杀与用时完全一致（有单元测试断言）。
-3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 199 KB（gzip 67 KB）+ CSS 38 KB（gzip 8.5 KB），首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
+3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 207.77 KB（gzip 70.15 KB）+ CSS 46.69 KB（gzip 10.37 KB）+ HTML 2.28 KB（gzip 1.07 KB），首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
 4. **像素渲染完全可控**：Phaser 的纹理过滤、相机缩放与像素对齐在高分屏上需要反复调参；自研渲染器统一 `imageSmoothingEnabled=false`、`Math.round` 对齐、逻辑坐标缩放，960×540 基准在任意视口下效果一致。
 5. **依赖风险**：Phaser 为单一大版本依赖，Canvas 2D 由浏览器原生提供；事件、HUD、弹窗使用 DOM 构建，天然支持无障碍焦点、文本选择与高 DPI 字体渲染。
 
@@ -21,7 +22,10 @@
 
 ### 1.2 其他决策
 - **DOM 负责界面、Canvas 只负责战场**：HUD、环形菜单、面板全部是 DOM，与 Canvas 共用 960×540 的逻辑坐标系；`#stage` 通过 `--k` 整体缩放。这样文本清晰、按钮热区可精确测量（E2E 直接读取 `getBoundingClientRect`），也避免 Canvas 内按钮在触屏上难命中。
-- **大型弹窗（科技树 / 图鉴 / 成就 / 设置 / 说明）渲染在 `#stage` 之外的 `#modal-root`**：按真实屏幕像素排版（`min(900px, 100%)` 宽、`max-height: 100%`、内部滚动），不受 `--k` 缩放影响——720p 桌面可完整显示 13 项科技与 16 项成就，小屏手机字号不缩水、可滚动查看；窄屏横屏（如 932×430）在弹窗内部滚动，安全区由 `env(safe-area-inset-*)` 内边距兜底。战斗内暂停与结算面板仍在舞台内，随舞台缩放。
+- **大型弹窗与战斗内弹窗全部渲染在 `#stage` 之外的 `#modal-root`**：科技树 / 图鉴 / 成就 / 设置 / 帮助 / 制作名单（V1.0 起）以及暂停面板、胜负结算面板（V1.1 起）都按真实屏幕像素排版，不受 `--k` 缩放影响——720p 桌面可完整显示 13 项科技与 16 项成就、手机字号不缩水；窄屏横屏（如 932×430）在弹窗内部滚动，安全区由 `env(safe-area-inset-*)` 内边距兜底。暂停与结算面板由 `BattleHud` 在 `dialogRoot`（`#modal-root`）中创建，`unmount()` 时清理。
+- **宽屏延展（V1.1）**：`#stage` 的逻辑宽度不再是固定 960，而是由 `Game.computeScale()` 计算 `viewW = max(960, round(vw / k))`（上限 1760），`k = min(vw/960, vh/540)` 保持不变，因此高度仍恰好铺满视口；多出的宽度 `viewW − 960` 均分为左右两侧的 `offX`。`Renderer.setViewport(viewW)` 重设 Canvas 宽度与离屏地形宽度，并在两侧绘制同主题地面 + 道具 + 渐变压暗；`Renderer.draw()` 将世界绘制平移 `offX`。CSS 通过 `--vw` 让 `#stage / #game / .hud` 铺满整个视口。**16:9 及更窄比例（桌面）`viewW` 恒为 960，行为与 V1.0 完全一致。**
+- **紧凑布局（V1.1）**：`compact = innerHeight <= 580`，由 `Game.computeScale()` 同步到 `html.ui-compact` 类，并与 CSS 的 `@media (max-height: 580px) and (orientation: landscape)`（阈值两处必须一致）配套，放大 HUD / 技能卡 / 环形菜单 / 菜单与地图的字号和按钮。
+- **全屏与横屏锁定（V1.1）**：`canAutoImmersive()` 判断 `(pointer: coarse)` 且非 `navigator.webdriver` 后，`enterImmersive()` 在进入关卡时尝试 `requestFullscreen({ navigationUI: 'hide' })` 与 `screen.orientation.lock('landscape')`，任何失败都静默忽略；`toggleFullscreen()` 供暂停面板与设置按钮调用。
 - **WebAudio 实时合成音效/配乐**：不引入任何音频文件，`AudioContext` 首次用户手势后解锁；支持静音与音乐/音效独立音量。
 - **存档采用「版本化 + 合并默认值 + 清洗」**：见 §6。
 - **测试钩子显式暴露**：`window.__EMBER__` 暴露 `Game` 的 `debugInfo()`、`fastForward()`、`autoFinish()`，仅用于自动化测试与调试，不改变正常玩法路径。
@@ -66,7 +70,7 @@ Emberguard/
 │   ├── render/
 │   │   ├── palette.ts          9 套主题色板
 │   │   ├── sprites.ts          程序化像素精灵（敌人/英雄/士兵/塔/道具/图标）与缓存
-│   │   └── renderer.ts         地形预渲染、实体排序绘制、特效、伤害数字、震屏
+│   │   └── renderer.ts         地形预渲染（含宽屏延展背景）、实体排序绘制、特效、伤害数字、震屏、引导石台高亮
 │   ├── ui/
 │   │   ├── dom.ts              el()/txt() 等原生 DOM 工具
 │   │   ├── api.ts              UIApi 接口（ui 与 Game 的解耦契约）
@@ -126,7 +130,8 @@ requestAnimationFrame(now)
 
 ## 5. 渲染与音频
 
-- **地形预渲染**：每关进入时把 30×15 瓦片地面、噪点、道路、水面底色渲染到离屏 Canvas，逐帧仅整体 `drawImage` + 动态水面/岩浆叠层，节省开销。
+- **地形预渲染**：每关进入时把 30×15 瓦片地面、噪点、道路、水面底色渲染到离屏 Canvas，逐帧仅整体 `drawImage` + 动态水面/岩浆叠层，节省开销。V1.1 起离屏画布宽度为 `viewW`，先以确定性随机数（`mulberry32(seed*131+17)`）在两侧 `offX` 条带铺同主题地面色块与道具，再 `translate(offX, 0)` 绘制原 960 宽地形，最后叠左右渐变压暗；`viewW` 变化时 `setViewport()` 置空 `terrain` 缓存触发重建。
+- **坐标体系（V1.1）**：世界坐标仍为 960×480（30×15 瓦片），屏幕逻辑坐标 = 世界坐标 + `(offX, 60)`。`Renderer.draw()` 首行 `ctx.translate(offX + round(shx), 60 + round(shy))`；叠层提示（`ViewState`）中的引导石台 `guideSpot` 由 `Game.guideSpotFor()` 计算（第 1 关未完成教学、前 4 波且塔数 < 3 时，取第一条路径 32% 处最近的空石台），渲染为脉冲金环 + 弹跳箭头。
 - **精灵缓存**：`sprites.ts` 用 `cache(key, draw)` 惰性生成并保存离屏 Canvas；敌人/塔/士兵/英雄按形态缓存。`spriteDataUrl` 将精灵导出为 dataURL 供 HTML 菜单直接展示（图鉴、科技树、成就）。
 - **特效队列**：内核 `emit()` 产生带位置/类型的事件，渲染器维护粒子数组（火花、烟、碎骨、治疗光、爆炸环）；淡出后回收。
 - **震屏**：仅 `meteor`、`explode`（大型）、Boss 重砸触发，幅度小且衰减快；设置可关。
@@ -149,8 +154,11 @@ requestAnimationFrame(now)
 - `Game` 是唯一状态所有者：`screen`（`menu` / `map` / `battle`）、`modal`、`battle`、`resultInfo`、`save`、`settings`。
 - `ui/api.ts` 定义 `UIApi`，`menus.ts` 与 `battleHud.ts` 只通过该接口读取状态与调用动作，防止界面层反向依赖控制器内部。
 - 界面以 `innerHTML` + `el()` 构建，每次打开/状态变化时重新渲染自身子树（无虚拟 DOM）；目标节点与输入元素（滑块）单独同步，避免拖动时重建。
-- 输入：`Game` 在 `window` 上监听 `keydown`（忽略输入框）；指针事件绑定在 `#game` Canvas 上，计算逻辑坐标后交给 `Battle` / `Renderer`。触屏使用 Pointer Events 统一处理，无需 hover。
-- 环形菜单/塔面板是 DOM 浮层，定位根据逻辑坐标换算为百分比，屏幕边缘自动翻转；`pointer-events` 设置保证不遮挡石台点击。
+- 输入：`Game` 在 `window` 上监听 `keydown`（忽略输入框）；指针事件绑定在 `#game` Canvas 上，按 `sx = ((clientX - rect.left) / rect.width) * viewW − offX`、`sy = ((clientY - rect.top) / rect.height) * 540 − 60` 换算为世界坐标，再交给 `Battle` / `Renderer`。触屏使用 Pointer Events 统一处理，无需 hover。`window.visualViewport` 的 `resize` 也会触发 `computeScale()`（手机地址栏收起/弹出时保持铺满）。
+- **触屏宽容命中（V1.1）**：`finger = pointerType !== 'mouse' || compact`。此时空石台命中半径 32（鼠标 22）、`nearestTower(x, y, pad)` 额外容差 12、英雄命中半径 30（鼠标 22），点地面移动英雄时避开石台命中圈，避免「想走位却弹菜单」或「想建塔却点空」。
+- **HUD 结构（V1.1）**：`BattleHud(layer, overlayLayer, dialogRoot?)`。`layer` 内是 HUD、英雄卡、技能坞、塔面板、环形菜单、教学条、空场提示条（`#hint-bar` 三步标签）；暂停与结算 overlay 追加到 `dialogRoot`（`#modal-root`），按真实像素排版。`#hint-bar` 设 `pointer-events: none`，位于英雄卡右缘与技能坞左缘之间。
+- 环形菜单/塔面板是 DOM 浮层，定位根据逻辑坐标换算为百分比（V1.1 起 X 坐标加 `offX`；环形半径紧凑模式 90 / 84、普通 62 / 58，分别对应 4 项建塔与 3 项英雄菜单；中心点钳制在 `[minX, maxX] × [minY, maxY]`：紧凑 `44 … min(920, 960+offX−40)` × `106 … 486`，普通 `40 … min(920, 960+offX−32)` × `90 … 500`），屏幕边缘自动翻转；`pointer-events` 设置保证不遮挡石台点击。
+- **全屏（V1.1）**：`enterImmersive()` 仅在粗指针且非自动化环境进入关卡时调用；`toggleFullscreen()` 通过 `UIApi` 暴露给暂停面板与设置弹窗；全屏状态变化不影响布局计算（`computeScale()` 跟随 `innerWidth/innerHeight`）。
 
 ## 8. 测试体系
 
@@ -158,7 +166,7 @@ requestAnimationFrame(now)
 | --- | --- | --- |
 | 单元 | `tests/core.test.ts`（31 项） | 伤害公式、RNG 确定性、路径几何、存档往返/损坏/迁移/清洗/兼容、星级与王国金币、解锁规则、科技前置与加成、内容完整性（塔、怪、关、英雄、技能、成就） |
 | 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、9 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
-| 端到端 | `e2e/game.spec.ts` | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、9 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔 |
+| 端到端 | `e2e/game.spec.ts`（15 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、9 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、手机横屏 932×430 宽屏铺满 + HUD 文字标签 + 空场提示条 + 暂停图例（V1.1 新增） |
 | 资源 | `scripts/gen-og.mjs`、`scripts/screenshots.mjs` | OG 分享卡与文档截图 |
 
 ## 9. 构建与部署
@@ -174,3 +182,5 @@ requestAnimationFrame(now)
 - 音频在首次用户交互前保持静音（浏览器自动播放策略），这是预期行为。
 - 存档仅在本机浏览器；清空站点数据或更换设备会丢失进度（无云存档，见后续计划）。
 - 游戏文本目前为简体中文硬编码，尚未接入 i18n 框架。
+- **全屏与横屏锁定依赖浏览器支持**：`requestFullscreen` 在 iOS Safari（iPhone 不支持元素全屏）与部分内置 WebView 中不可用，`screen.orientation.lock` 在 iOS Safari 不可用；这些情况下 `enterImmersive()` 静默忽略，页面回退为普通横屏布局，竖屏时仍由 `html.force-rotate` 显示「请横屏游玩」提示。
+- **宽屏延展上限 1760**：超宽屏（宽高比 > 1760/540 ≈ 3.26）时 `#stage` 不再继续延展，左右会各留一条窄边；这是为了避免战场过宽导致视野与操作距离失衡，属有意设计。

@@ -42,12 +42,12 @@ img { -webkit-user-drag: none; user-select: none; }
   overflow: hidden;
 }
 #stage {
-  position: relative; flex: none; width: 960px; height: 540px;
+  position: relative; flex: none; width: calc(var(--vw, 960) * 1px); height: 540px;
   transform: scale(var(--k, 1)); transform-origin: center center;
   background: #0e0a12; overflow: hidden;
   box-shadow: 0 0 0 2px #3a2a40, 0 18px 60px rgba(0, 0, 0, 0.7);
 }
-#game { position: absolute; left: 0; top: 0; width: 960px; height: 540px; image-rendering: pixelated; display: block; }
+#game { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 #ui { position: absolute; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 .ptr-none { pointer-events: none !important; }
@@ -323,12 +323,15 @@ html.force-rotate #rotate-hint { display: flex; }
 
 /* ================================================================= HUD ==== */
 .hud {
-  position: absolute; left: 0; top: 0; width: 960px; height: 60px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 8px;
+  position: absolute; left: 0; top: 0; width: 100%; height: 60px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 8px;
   background: linear-gradient(#2b1e35 0%, #1b1223 70%, #140d1b 100%); border-bottom: 2px solid #4a3656; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
 }
 .hud-left { display: flex; align-items: center; gap: 7px; width: 214px; flex: none; }
-.hud-btn { width: 44px; height: 44px; flex: none; border-radius: 9px; background: #33243f; border: 2px solid #5a4260; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; color: var(--parch); }
+.hud-btn { width: 46px; height: 48px; flex: none; border-radius: 9px; background: #33243f; border: 2px solid #5a4260; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; color: var(--parch); padding: 0; }
+.hud-btn .hb-ico { font-size: 19px; line-height: 22px; font-weight: 800; }
+.hud-btn .hb-lbl { font-size: 10.5px; line-height: 12px; font-weight: 700; color: var(--parch-dim); letter-spacing: 0.5px; }
 .hud-btn:hover { border-color: var(--gold); color: var(--gold-hi); }
+.hud-btn:hover .hb-lbl { color: var(--gold-hi); }
 .hud-btn.small { width: 40px; height: 40px; font-size: 15px; }
 .hud-title { min-width: 0; line-height: 1.15; }
 .hud-level { font-family: var(--font-title); font-size: 19px; font-weight: 900; letter-spacing: 2px; color: var(--gold-hi); white-space: nowrap; text-shadow: 0 1px 0 #000; }
@@ -386,8 +389,9 @@ html.force-rotate #rotate-hint { display: flex; }
 .skill-btn { position: relative; width: 58px; height: 66px; flex: none; border-radius: 10px; background: linear-gradient(#4a2c1e, #2a1812); border: 2px solid #c8823a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; overflow: hidden; }
 .skill-btn .sk-glyph { font-size: 24px; line-height: 1; filter: drop-shadow(0 0 6px rgba(255, 170, 60, 0.8)); }
 .skill-btn .sk-name { font-size: 11px; font-weight: 800; color: var(--gold-hi); }
+.skill-btn .sk-sub { font-size: 9.5px; line-height: 11px; font-weight: 700; color: #e8b98a; white-space: nowrap; }
 .skill-btn .sk-key { position: absolute; top: 2px; left: 4px; font-size: 10px; color: #ffe9a0; font-weight: 800; opacity: 0.9; }
-.skill-btn .cd-mask { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(8, 5, 12, 0.78); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; color: #fff; }
+.skill-btn .cd-mask { position: absolute; left: 0; right: 0; top: 0; bottom: 0; border-radius: 8px; background: rgba(8, 5, 12, 0.74); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; color: #fff; }
 .skill-btn.ready { animation: readyGlow 1.3s ease-in-out infinite alternate; }
 @keyframes readyGlow { from { box-shadow: 0 0 0 rgba(255, 170, 60, 0); } to { box-shadow: 0 0 14px rgba(255, 170, 60, 0.85); } }
 .skill-btn:disabled { filter: grayscale(0.7) brightness(0.75); }
@@ -396,8 +400,9 @@ html.force-rotate #rotate-hint { display: flex; }
 .gskill { position: relative; width: 68px; height: 80px; border-radius: 12px; background: linear-gradient(#2e2040, #1a1126); border: 2px solid #6a4f76; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; overflow: hidden; }
 .gskill .gsk-icon { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 26px; }
 .gskill .gsk-name { font-size: 11.5px; font-weight: 800; color: var(--parch); white-space: nowrap; }
+.gskill .gsk-sub { font-size: 9.5px; line-height: 11px; font-weight: 600; color: var(--parch-dim); white-space: nowrap; }
 .gskill .gsk-key { position: absolute; top: 3px; left: 5px; font-size: 10.5px; font-weight: 800; color: var(--gold-hi); background: rgba(16, 10, 22, 0.7); border-radius: 3px; padding: 0 3px; }
-.gskill .cd-mask { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(8, 5, 12, 0.8); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; color: #fff; }
+.gskill .cd-mask { position: absolute; left: 0; right: 0; top: 0; bottom: 0; border-radius: 10px; background: rgba(8, 5, 12, 0.74); display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; color: #fff; }
 .gskill.ready { border-color: #ffb84a; }
 .gskill.ready .gsk-icon { filter: drop-shadow(0 0 8px rgba(255, 170, 60, 0.95)); }
 .gskill.armed { border-color: #fff; background: linear-gradient(#6a3a1e, #3a1c12); animation: readyGlow 0.7s ease-in-out infinite alternate; }
@@ -502,4 +507,205 @@ html.force-rotate #rotate-hint { display: flex; }
 .layer > * { pointer-events: auto; }
 .radial .radial-item { pointer-events: auto; }
 .radial button { cursor: pointer; }
-.toasts, .banner, .next-wave, .boss-bar { pointer-events: none !important; }
+.toasts, .banner, .next-wave, .boss-bar, .hint-bar { pointer-events: none !important; }
+
+/* ============================================================ V1.1 UX ==== */
+/* idle helper strip: plain-language captions for the three core gestures */
+.hint-bar {
+  position: absolute; left: calc(50% + 76px); bottom: 10px; transform: translateX(-50%); z-index: 5;
+  display: flex; align-items: center; gap: 2px; padding: 5px 8px; white-space: nowrap;
+  background: rgba(16, 10, 22, 0.88); border: 1.5px solid #5a4260; border-radius: 18px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.hint-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--parch-dim); padding: 0 5px; }
+.hint-chip b { color: var(--gold-hi); font-size: 12.5px; background: rgba(242, 200, 75, 0.12); border: 1px solid rgba(242, 200, 75, 0.45); border-radius: 6px; padding: 1px 6px; }
+.hint-chip + .hint-chip { border-left: 1px solid #4a3656; }
+
+/* tutorial / step pulse */
+.hint-pulse { animation: hintPulse 0.9s ease-in-out infinite alternate !important; }
+@keyframes hintPulse {
+  from { outline: 3px solid rgba(255, 224, 138, 0.2); outline-offset: 2px; }
+  to { outline: 3px solid rgba(255, 224, 138, 1); outline-offset: 5px; }
+}
+
+/* "play this next" marker inside the level card's flag row */
+.next-badge {
+  display: inline-block; padding: 0 5px; font-size: 10px; font-weight: 800; line-height: 15px;
+  color: #2a1608; background: linear-gradient(#ffe08a, #f2a93b); border: 1px solid #fff0c0; border-radius: 3px;
+  white-space: nowrap; letter-spacing: 0.5px;
+}
+
+/* pause / result dialogs now live in #modal-root (real screen pixels, same as the other modals) */
+#modal-root .pause-panel, #modal-root .result-panel {
+  width: min(640px, 100%); max-width: 100%; max-height: 100%; overflow-y: auto;
+}
+.pause-legend { margin: 10px 0 0; text-align: left; background: #140d1a; border: 1.5px solid #4a3656; border-radius: 9px; padding: 0 10px; }
+.pause-legend summary { cursor: pointer; padding: 7px 2px; font-size: 13.5px; font-weight: 700; color: var(--gold-hi); list-style: none; display: flex; align-items: center; gap: 7px; }
+.pause-legend summary::-webkit-details-marker { display: none; }
+.pause-legend summary::before { content: '?'; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: linear-gradient(#ffe9a0, #f08a2e); color: #3a1808; font-weight: 900; font-size: 13px; }
+.pause-legend summary::after { content: '展开 ▾'; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--parch-dim); }
+.pause-legend[open] summary::after { content: '收起 ▴'; }
+.pause-legend[open] summary { border-bottom: 1px dashed #3f3048; margin-bottom: 6px; }
+.legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; padding-bottom: 8px; }
+.legend-item { display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.4; color: #c5b6a8; }
+.legend-item b { color: var(--gold-hi); font-size: 13px; }
+
+/* ------------------------------------------------ compact (phone) layout --- */
+/* Mirrors `compact = innerHeight <= 580` in main.ts (keep the two thresholds in sync).
+   Everything inside the 960×540 design box is scaled by ~0.72–0.8 on phones, so fonts,
+   touch circles and cards get ~25% bigger here to stay readable and easy to tap. */
+@media (max-height: 580px) and (orientation: landscape) {
+  /* --- HUD */
+  .hud { gap: 8px; padding: 0 8px; }
+  .hud-left { width: 240px; gap: 8px; }
+  .hud-level { font-size: 22px; letter-spacing: 2px; }
+  .hud-sub { font-size: 13.5px; max-width: 172px; }
+  .hud-btn { width: 54px; height: 52px; border-radius: 10px; }
+  .hud-btn .hb-ico { font-size: 22px; line-height: 25px; }
+  .hud-btn .hb-lbl { font-size: 12.5px; line-height: 14px; }
+  .pill { height: 42px; padding: 0 11px 0 8px; gap: 5px; font-size: 19px; }
+  .pill .ico { width: 22px; height: 22px; }
+  .pill.gold { min-width: 94px; }
+  .wave-box { width: 108px; }
+  .wave-label { font-size: 13.5px; }
+  .wave-bar { height: 9px; }
+  .call-btn { height: 46px; min-width: 136px; padding: 0 12px; font-size: 15.5px; }
+  .next-wave { top: 66px; font-size: 14px; padding: 4px 12px; gap: 6px; }
+  .next-wave b { font-size: 14.5px; }
+  .next-chip img { width: 26px; height: 26px; }
+  .boss-bar { top: 104px; width: 460px; }
+  .boss-bar .bb-name { font-size: 15px; }
+  .boss-bar .bb-track { height: 12px; }
+
+  /* --- hero + skills */
+  .hero-card { width: 336px; height: 100px; padding: 6px 8px; gap: 8px; bottom: 8px; left: 8px; }
+  .hero-portrait { width: 66px; height: 84px; }
+  .hero-portrait img { width: 58px; height: 58px; }
+  .hero-name { font-size: 14px; gap: 4px; }
+  .hero-name small { font-size: 12.5px; }
+  .hero-lv { font-size: 13px; padding: 0 6px; }
+  .hero-info { gap: 4px; }
+  .bar { height: 11px; }
+  .bar.xp { height: 6px; }
+  .hero-hp-text { font-size: 13px; }
+  .skill-btn { width: 74px; height: 88px; border-radius: 12px; }
+  .skill-btn .sk-glyph { font-size: 28px; }
+  .skill-btn .sk-name { font-size: 13.5px; }
+  .skill-btn .sk-sub { font-size: 10.5px; line-height: 12px; }
+  .skill-btn .sk-key { font-size: 11.5px; top: 3px; left: 5px; }
+  .gskill { width: 88px; height: 100px; border-radius: 14px; }
+  .gskill .gsk-icon { width: 48px; height: 46px; font-size: 32px; }
+  .gskill .gsk-name { font-size: 14px; }
+  .gskill .gsk-sub { font-size: 10.5px; line-height: 12px; }
+  .gskill .gsk-key { font-size: 12px; top: 4px; left: 6px; }
+  .gskill .cd-mask, .skill-btn .cd-mask { font-size: 20px; }
+  .hint-bar { bottom: 8px; padding: 6px 8px; gap: 0; }
+  .hint-chip { font-size: 14px; gap: 4px; padding: 0 5px; }
+  .hint-chip b { font-size: 14px; padding: 1px 6px; }
+
+  /* --- tower info card + tutorial */
+  .tower-card { left: 344px; width: 420px; padding: 8px 12px; font-size: 14px; bottom: 8px; }
+  .tower-card h4 { font-size: 17px; }
+  .tower-card h4 small { font-size: 13px; }
+  .tower-card .tc-stats { font-size: 14px; gap: 10px; }
+  .tower-card .tc-desc { font-size: 14px; line-height: 1.5; }
+  .tower-card .tc-next { font-size: 14px; }
+  .tutorial { bottom: 122px; width: 660px; padding: 10px 12px 10px 14px; gap: 10px; }
+  .tutorial .tut-icon { width: 38px; height: 38px; font-size: 21px; }
+  .tutorial .tut-text { font-size: 16px; line-height: 1.5; }
+  .tutorial .btn { height: 40px; font-size: 14.5px; padding: 0 12px; }
+  .toasts { top: 74px; }
+  .toast { font-size: 14.5px; }
+  .banner { top: 160px; }
+  .banner .bn-main { font-size: 48px; letter-spacing: 6px; }
+  .banner .bn-sub { font-size: 17px; }
+  .banner, .toast { padding: 6px 12px; }
+
+  /* --- radial menus: bigger touch circles */
+  .radial-item { width: 92px; }
+  .radial-btn { width: 70px; height: 70px; border-width: 3px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5), 0 0 0 2px rgba(16, 10, 22, 0.6); }
+  .radial-btn img { max-width: 54px; max-height: 48px; }
+  .radial-btn .rb-glyph { font-size: 30px; }
+  .radial-tag { font-size: 14.5px; padding: 1px 8px; bottom: -10px; gap: 4px; }
+  .radial-tag .ico { width: 14px; height: 14px; }
+  .radial-label { font-size: 14px; margin-top: 10px; text-shadow: 0 1px 2px #000, 0 0 4px #000, 0 0 8px #000; }
+
+  /* --- main menu */
+  .menu-content { padding-top: 20px; }
+  .menu-badge { font-size: 14.5px; padding: 3px 16px; }
+  .menu-title { font-size: 92px; margin-top: 10px; }
+  .menu-sub { font-size: 17px; margin-top: 6px; }
+  .menu-tag { font-size: 16.5px; margin-top: 10px; max-width: 700px; }
+  .menu-actions { margin-top: 16px; gap: 12px; }
+  .menu-actions .btn-lg { height: 58px; font-size: 23px; min-width: 236px; }
+  .menu-mini { margin-top: 10px; gap: 10px; }
+  .menu-mini .btn-sm { height: 42px; padding: 0 16px; font-size: 16px; }
+  .menu-stats { margin-top: 12px; }
+  .stat-chip { font-size: 15.5px; padding: 5px 13px; }
+  .stat-chip b { font-size: 16px; }
+  .menu-foot { font-size: 13px; bottom: 5px; }
+
+  /* --- world map */
+  .map-head { height: 64px; gap: 8px; padding: 0 10px; }
+  .map-head-title { font-size: 26px; }
+  .res-chip { font-size: 15.5px; padding: 5px 10px 5px 7px; }
+  .res-chip small { font-size: 13px; }
+  .res-chip .ico { width: 20px; height: 20px; }
+  .tab-btn { width: 62px; height: 52px; font-size: 13px; gap: 2px; border-radius: 9px; }
+  .tab-btn .tab-glyph { font-size: 19px; height: 21px; line-height: 21px; }
+  .map-body { padding: 8px 10px 10px; gap: 8px; }
+  .region-list { width: 600px; gap: 6px; }
+  .region-block { padding: 7px 9px 8px; }
+  .region-head { margin-bottom: 5px; gap: 7px; }
+  .region-name { font-size: 21px; }
+  .region-sub { font-size: 13.5px; }
+  .region-prog { font-size: 13.5px; }
+  .level-cards { gap: 7px; }
+  .level-card { height: 88px; padding: 6px 8px; gap: 7px; }
+  .level-portrait { width: 46px; height: 64px; }
+  .level-no { font-size: 12.5px; }
+  .level-name { font-size: 17px; }
+  .level-card .stars .star { width: 15px; height: 15px; }
+  .flag { font-size: 12px; line-height: 18px; padding: 0 5px; }
+  .next-badge { font-size: 11.5px; line-height: 18px; padding: 0 5px; }
+  .brief { padding: 9px 11px; overflow-y: auto; }
+  .brief-title { font-size: 27px; }
+  .brief-sub { font-size: 13.5px; }
+  .brief-desc { font-size: 15px; line-height: 1.5; margin: 6px 0 5px; }
+  .brief-tip { font-size: 14.5px; line-height: 1.45; padding: 5px 8px; margin-bottom: 5px; }
+  .brief-sec { font-size: 13px; margin: 3px 0; }
+  .enemy-chips { gap: 4px; margin-bottom: 5px; }
+  .echip { font-size: 13px; padding: 1px 6px 1px 2px; }
+  .echip img { width: 26px; height: 26px; }
+  .brief-meta { gap: 5px; margin-bottom: 5px; }
+  .meta-box { padding: 3px 5px; }
+  .meta-box b { font-size: 17px; }
+  .meta-box span { font-size: 12px; }
+  .diff-toggle { margin-bottom: 6px; gap: 6px; }
+  .diff-btn { height: 52px; font-size: 17px; }
+  .diff-btn small { font-size: 11.5px; white-space: nowrap; }
+  .brief-start { height: 58px; font-size: 23px; }
+  .brief-empty { font-size: 16px; }
+}
+
+/* short screens: keep pause / result panels fully visible without scrolling */
+@media (max-height: 500px) {
+  #modal-root .overlay { padding: 8px; }
+  .result-panel { padding: 10px 14px; }
+  .result-panel h2, .pause-panel h2 { font-size: 26px; letter-spacing: 5px; }
+  .result-panel .rs-sub { margin: 1px 0 2px; font-size: 13px; }
+  .result-stars { height: 36px; margin: 2px 0 4px; }
+  .star.big { width: 32px; height: 32px; }
+  .result-grid { margin: 4px 0; gap: 4px; }
+  .result-grid b { font-size: 15px; }
+  .result-grid span { font-size: 10px; }
+  .result-panel .reward-line { margin: 3px 0 5px; }
+  .reward-pill { font-size: 12.5px; padding: 3px 9px; }
+  .result-actions .btn { height: 38px; font-size: 15px; padding: 0 14px; }
+  .result-ach { margin: 2px 0 6px; }
+  .pause-panel { padding: 10px 14px; }
+  .pause-panel .pp-sub { margin: 2px 0 8px; }
+  .pause-grid { gap: 4px 12px; margin-bottom: 8px; }
+  .pause-actions .btn-lg { height: 42px; font-size: 17px; padding: 0 22px; }
+  .pause-actions .btn { height: 40px; font-size: 15px; }
+}
