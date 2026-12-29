@@ -308,15 +308,18 @@ export class Renderer {
     x.fillRect(0, 0, WORLD_W, WORLD_H);
     x.restore();
 
-    // 6. darken the outer edges so the eye stays on the playfield
+    // 6. gentle vignette on the outer edges so the eye stays on the playfield while the
+    //    wide-screen extension still reads as real terrain (not a black letterbox bar)
     if (offX > 0) {
       const gl = x.createLinearGradient(0, 0, offX, 0);
-      gl.addColorStop(0, 'rgba(8,5,12,0.66)');
+      gl.addColorStop(0, 'rgba(8,5,12,0.46)');
+      gl.addColorStop(0.55, 'rgba(8,5,12,0.10)');
       gl.addColorStop(1, 'rgba(8,5,12,0)');
       x.fillStyle = gl;
       x.fillRect(0, 0, offX, WORLD_H);
       const gr = x.createLinearGradient(this.viewW, 0, this.viewW - offX, 0);
-      gr.addColorStop(0, 'rgba(8,5,12,0.66)');
+      gr.addColorStop(0, 'rgba(8,5,12,0.46)');
+      gr.addColorStop(0.55, 'rgba(8,5,12,0.10)');
       gr.addColorStop(1, 'rgba(8,5,12,0)');
       x.fillStyle = gr;
       x.fillRect(this.viewW - offX, 0, offX, WORLD_H);
@@ -564,8 +567,9 @@ export class Renderer {
     } else this.shake = 0;
     ctx.translate(this.offX + Math.round(shx), HUD_H + Math.round(shy));
 
-    // terrain
-    ctx.drawImage(this.terrain!, 0, 0);
+    // terrain (the pre-rendered canvas already includes the offX side extensions, so its
+    // world origin sits at pixel offX → draw it at -offX in world space to line up with entities)
+    ctx.drawImage(this.terrain!, -this.offX, 0);
 
     // animated glints on water / lava
     const t = v.time;

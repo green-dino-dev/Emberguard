@@ -1132,6 +1132,26 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
     // touch targets: HUD button >= 38 css px tall, global skill >= 64 css px
     expect(geo.pauseBtn.h).toBeGreaterThanOrEqual(38);
     expect(geo.gskill.h).toBeGreaterThanOrEqual(64);
+    // the widened side bands are really painted with terrain (regression: the terrain canvas must
+    // be blitted at -offX so it lines up with the world and never leaves the clear-colour strip visible)
+    const sidePainted = await page.evaluate(() => {
+      const g = (window as any).__EMBER__;
+      const cv = document.getElementById('game') as HTMLCanvasElement;
+      const c = cv.getContext('2d')!;
+      const offX = g.viewOffX as number;
+      const bg = '14,10,18';
+      let painted = 0;
+      let total = 0;
+      for (const y of [70, 150, 240, 330, 420, 470]) {
+        for (const x of [2, Math.round(offX / 2), offX - 3, cv.width - offX + 3, cv.width - Math.round(offX / 2), cv.width - 3]) {
+          const d = c.getImageData(x, y, 1, 1).data;
+          total++;
+          if (`${d[0]},${d[1]},${d[2]}` !== bg) painted++;
+        }
+      }
+      return { painted, total };
+    });
+    expect(sidePainted.painted).toBeGreaterThanOrEqual(sidePainted.total - 2);
 
     // pause dialog is drawn in real screen pixels (readable on a phone), fits the viewport and explains every control
     await page.tap('[data-testid="hud-pause"]');

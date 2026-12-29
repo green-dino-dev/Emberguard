@@ -14,7 +14,7 @@
 
 1. **数值平衡必须可自动化验证**：任务书要求「可重复运行的战斗模拟测试」评估每座塔输出、每波总生命、精英生存时间、不同组合强度与容错率。Phaser 的场景/Arcade 物理/时间轴都绑定浏览器 `requestAnimationFrame` 与纹理系统，在 Node 中跑无头模拟需要大量桩代码且结果受帧时间影响。自研内核把战斗写成 `tick(dt)` 纯逻辑（不引用 DOM/Canvas），同一套代码既驱动浏览器实时战斗，也被 `tests/balance.test.ts` 在 Node 里直接调用，**测试跑的与玩家玩的是同一份逻辑**。
 2. **确定性**：内核使用可播种随机数（`src/core/combat.ts` 中的 `rng(seed)`，Mulberry32 变体），全部战斗逻辑按模拟时间推进；`tick(dt)` 的结果只取决于输入序列（建造动作、技能时机、固定步长）——同一计划两次模拟的生命、击杀与用时完全一致（有单元测试断言）。
-3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 207.77 KB（gzip 70.15 KB）+ CSS 46.69 KB（gzip 10.37 KB）+ HTML 2.28 KB（gzip 1.07 KB），首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
+3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 207.86 KB（gzip 70.16 KB）+ CSS 46.69 KB（gzip 10.37 KB）+ HTML 2.28 KB（gzip 1.07 KB），首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
 4. **像素渲染完全可控**：Phaser 的纹理过滤、相机缩放与像素对齐在高分屏上需要反复调参；自研渲染器统一 `imageSmoothingEnabled=false`、`Math.round` 对齐、逻辑坐标缩放，960×540 基准在任意视口下效果一致。
 5. **依赖风险**：Phaser 为单一大版本依赖，Canvas 2D 由浏览器原生提供；事件、HUD、弹窗使用 DOM 构建，天然支持无障碍焦点、文本选择与高 DPI 字体渲染。
 
@@ -23,7 +23,7 @@
 ### 1.2 其他决策
 - **DOM 负责界面、Canvas 只负责战场**：HUD、环形菜单、面板全部是 DOM，与 Canvas 共用 960×540 的逻辑坐标系；`#stage` 通过 `--k` 整体缩放。这样文本清晰、按钮热区可精确测量（E2E 直接读取 `getBoundingClientRect`），也避免 Canvas 内按钮在触屏上难命中。
 - **大型弹窗与战斗内弹窗全部渲染在 `#stage` 之外的 `#modal-root`**：科技树 / 图鉴 / 成就 / 设置 / 帮助 / 制作名单（V1.0 起）以及暂停面板、胜负结算面板（V1.1 起）都按真实屏幕像素排版，不受 `--k` 缩放影响——720p 桌面可完整显示 13 项科技与 16 项成就、手机字号不缩水；窄屏横屏（如 932×430）在弹窗内部滚动，安全区由 `env(safe-area-inset-*)` 内边距兜底。暂停与结算面板由 `BattleHud` 在 `dialogRoot`（`#modal-root`）中创建，`unmount()` 时清理。
-- **宽屏延展（V1.1）**：`#stage` 的逻辑宽度不再是固定 960，而是由 `Game.computeScale()` 计算 `viewW = max(960, round(vw / k))`（上限 1760），`k = min(vw/960, vh/540)` 保持不变，因此高度仍恰好铺满视口；多出的宽度 `viewW − 960` 均分为左右两侧的 `offX`。`Renderer.setViewport(viewW)` 重设 Canvas 宽度与离屏地形宽度，并在两侧绘制同主题地面 + 道具 + 渐变压暗；`Renderer.draw()` 将世界绘制平移 `offX`。CSS 通过 `--vw` 让 `#stage / #game / .hud` 铺满整个视口。**16:9 及更窄比例（桌面）`viewW` 恒为 960，行为与 V1.0 完全一致。**
+- **宽屏延展（V1.1）**：`#stage` 的逻辑宽度不再是固定 960，而是由 `Game.computeScale()` 计算 `viewW = max(960, round(vw / k))`（上限 1760），`k = min(vw/960, vh/540)` 保持不变，因此高度仍恰好铺满视口；多出的宽度 `viewW − 960` 均分为左右两侧的 `offX`。`Renderer.setViewport(viewW)` 重设 Canvas 宽度与离屏地形宽度，并在两侧绘制同主题地面 + 道具 + 柔化暗角（外缘 46% → 中段 10% → 内缘 0）；`Renderer.draw()` 将世界绘制平移 `offX`，并以 `drawImage(terrain, -offX, 0)` 对齐地形与实体。CSS 通过 `--vw` 让 `#stage / #game / .hud` 铺满整个视口。**16:9 及更窄比例（桌面）`viewW` 恒为 960，行为与 V1.0 完全一致。**
 - **紧凑布局（V1.1）**：`compact = innerHeight <= 580`，由 `Game.computeScale()` 同步到 `html.ui-compact` 类，并与 CSS 的 `@media (max-height: 580px) and (orientation: landscape)`（阈值两处必须一致）配套，放大 HUD / 技能卡 / 环形菜单 / 菜单与地图的字号和按钮。
 - **全屏与横屏锁定（V1.1）**：`canAutoImmersive()` 判断 `(pointer: coarse)` 且非 `navigator.webdriver` 后，`enterImmersive()` 在进入关卡时尝试 `requestFullscreen({ navigationUI: 'hide' })` 与 `screen.orientation.lock('landscape')`，任何失败都静默忽略；`toggleFullscreen()` 供暂停面板与设置按钮调用。
 - **WebAudio 实时合成音效/配乐**：不引入任何音频文件，`AudioContext` 首次用户手势后解锁；支持静音与音乐/音效独立音量。
@@ -131,7 +131,7 @@ requestAnimationFrame(now)
 ## 5. 渲染与音频
 
 - **地形预渲染**：每关进入时把 30×15 瓦片地面、噪点、道路、水面底色渲染到离屏 Canvas，逐帧仅整体 `drawImage` + 动态水面/岩浆叠层，节省开销。V1.1 起离屏画布宽度为 `viewW`，先以确定性随机数（`mulberry32(seed*131+17)`）在两侧 `offX` 条带铺同主题地面色块与道具，再 `translate(offX, 0)` 绘制原 960 宽地形，最后叠左右渐变压暗；`viewW` 变化时 `setViewport()` 置空 `terrain` 缓存触发重建。
-- **坐标体系（V1.1）**：世界坐标仍为 960×480（30×15 瓦片），屏幕逻辑坐标 = 世界坐标 + `(offX, 60)`。`Renderer.draw()` 首行 `ctx.translate(offX + round(shx), 60 + round(shy))`；叠层提示（`ViewState`）中的引导石台 `guideSpot` 由 `Game.guideSpotFor()` 计算（第 1 关未完成教学、前 4 波且塔数 < 3 时，取第一条路径 32% 处最近的空石台），渲染为脉冲金环 + 弹跳箭头。
+- **坐标体系（V1.1）**：世界坐标仍为 960×480（30×15 瓦片），屏幕逻辑坐标 = 世界坐标 + `(offX, 60)`。`Renderer.draw()` 首行 `ctx.translate(offX + round(shx), 60 + round(shy))`，随后 `ctx.drawImage(this.terrain, -offX, 0)`——地形离屏画布的像素 0 对应世界 `x = -offX`，因此必须画在 `-offX` 才能与实体、石台、道路对齐（V1.1 开发中曾误画在 `0`，导致左侧 `offX` 条带露出清屏色、地形与实体错位，已修复并由 E2E 用例 15 的画布像素断言守护）；叠层提示（`ViewState`）中的引导石台 `guideSpot` 由 `Game.guideSpotFor()` 计算（第 1 关未完成教学、前 4 波且塔数 < 3 时，取第一条路径 32% 处最近的空石台），渲染为脉冲金环 + 弹跳箭头。
 - **精灵缓存**：`sprites.ts` 用 `cache(key, draw)` 惰性生成并保存离屏 Canvas；敌人/塔/士兵/英雄按形态缓存。`spriteDataUrl` 将精灵导出为 dataURL 供 HTML 菜单直接展示（图鉴、科技树、成就）。
 - **特效队列**：内核 `emit()` 产生带位置/类型的事件，渲染器维护粒子数组（火花、烟、碎骨、治疗光、爆炸环）；淡出后回收。
 - **震屏**：仅 `meteor`、`explode`（大型）、Boss 重砸触发，幅度小且衰减快；设置可关。
