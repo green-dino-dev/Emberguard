@@ -5,9 +5,11 @@
 export type DamageType = 'physical' | 'magic' | 'true';
 export type TowerId = 'archer' | 'barracks' | 'mage' | 'artillery';
 export type TowerKind = TowerId;
-export type RegionId = 'verdant' | 'frostforge' | 'ember' | 'dragonpeak';
+export type RegionId = 'verdant' | 'frostforge' | 'ember' | 'dragonpeak' | 'crown' | 'longnight';
 export type Difficulty = 'normal' | 'hard';
-export type ThemeId = 'meadow' | 'autumn' | 'swamp' | 'snow' | 'forge' | 'ice' | 'ash' | 'lava' | 'citadel' | 'storm';
+export type ThemeId =
+  | 'meadow' | 'autumn' | 'swamp' | 'snow' | 'forge' | 'ice' | 'ash' | 'lava' | 'citadel' | 'storm'
+  | 'capital' | 'throne' | 'night';
 
 // ---------------------------------------------------------------- towers ----
 export interface SoldierDef {
@@ -119,7 +121,10 @@ export interface EnemyDef {
   lore: string;
   hint: string;
   /** glyph used for the codex / silhouette */
-  family: 'goblin' | 'beast' | 'orc' | 'ogre' | 'shaman' | 'healer' | 'bat' | 'skeleton' | 'axe' | 'golem' | 'cultist' | 'drake' | 'boss1' | 'boss2' | 'boss3' | 'boss4';
+  family:
+    | 'goblin' | 'beast' | 'orc' | 'ogre' | 'shaman' | 'healer' | 'bat' | 'skeleton' | 'axe' | 'golem' | 'cultist' | 'drake'
+    | 'oathbreaker' | 'inquisitor' | 'chaplain' | 'eclipse' | 'duskblade'
+    | 'boss1' | 'boss2' | 'boss3' | 'boss4' | 'boss5' | 'boss6';
   hp: number;
   speed: number;
   armor: number;
@@ -143,11 +148,21 @@ export interface EnemyDef {
 }
 
 // ---------------------------------------------------------------- skills ----
+/** how a hero's active skill resolves when cast (Q) */
+export type HeroSkillKind = 'slash' | 'volley' | 'nova' | 'sanctuary';
+export interface HeroAuraDef {
+  /** hp restored per pulse */
+  amount: number;
+  radius: number;
+  interval: number;
+}
 export interface HeroDef {
   id: string;
   name: string;
   title: string;
   desc: string;
+  /** one-line battlefield role shown on the roster card */
+  roleLabel: string;
   hp: number;
   dmg: number;
   armor: number;
@@ -157,14 +172,35 @@ export interface HeroDef {
   respawn: number;
   hpPerLevel: number;
   dmgPerLevel: number;
+  /** 'melee' heroes block ground enemies and swing in range; 'ranged' shoot projectiles */
+  attackType?: 'melee' | 'ranged';
+  damageType?: DamageType;
+  /** splash radius of ranged attacks (px) */
+  splash?: number;
+  /** ranged heroes can hit flying enemies unless set to false */
+  flyHit?: boolean;
+  projSpeed?: number;
   skillName: string;
   skillDesc: string;
+  skillKind?: HeroSkillKind;
+  skillType?: DamageType;
   skillRadius: number;
   skillMult: number;
+  /** stun (seconds) applied by the skill to every enemy in radius */
+  skillStun?: number;
   skillBurnDps: number;
   skillBurnDur: number;
   skillCooldown: number;
+  /** fraction of the hero's own max hp restored on cast */
   skillHealPct: number;
+  /** fraction of nearby soldiers' max hp restored on cast (sanctuary) */
+  skillAllyHealPct?: number;
+  /** periodic healing pulse for support heroes (soldiers inside radius) */
+  auraHeal?: HeroAuraDef;
+  /** hero joins the roster once every level of this region is cleared (null = from the start) */
+  unlockRegion?: RegionId | null;
+  unlockText: string;
+  accent: string;
 }
 
 export interface GlobalSkillDef {
@@ -237,15 +273,20 @@ export interface WaveDef {
   /** additional groups appended on hard difficulty */
   hardExtra?: SpawnGroup[];
 }
+/** a narrative beat — `who` omitted means narration */
+export interface StoryLine {
+  who?: string;
+  text: string;
+}
 export interface LevelDef {
   id: string;
-  index: number; // 0..11
+  index: number; // 0..17
   region: RegionId;
   name: string;
   subtitle: string;
   desc: string;
-  /** optional narrative beats (lines of narration / dialogue) shown in the briefing panel */
-  story?: string[];
+  /** optional narrative beats (dialogue / narration) shown in the briefing panel */
+  story?: StoryLine[];
   theme: ThemeId;
   map: MapDef;
   startGold: number;
@@ -302,12 +343,23 @@ export interface LevelRecord {
   bestLives: number;
   cleared: boolean;
 }
+export interface HeroProgress {
+  level: number;
+  xp: number;
+}
 export interface SaveData {
   version: number;
   levels: Record<string, { normal: LevelRecord | null; hard: LevelRecord | null }>;
   kingdomGold: number;
   tech: Record<string, number>;
-  hero: { level: number; xp: number };
+  /** mirror of the active hero's progression (kept for older callers & tests) */
+  hero: HeroProgress;
+  /** per-hero out-of-battle progression */
+  heroes: Record<string, HeroProgress>;
+  /** hero chosen for the next battle */
+  activeHero: string;
+  /** cutscene ids already watched */
+  seenStory: string[];
   achievements: Record<string, number>; // id -> unlocked timestamp (0 = locked)
   stats: {
     kills: number;
@@ -330,4 +382,26 @@ export interface SaveData {
   codex: string[];
   settings: { music: number; sfx: number; muted: boolean; speed: number; showDamage?: boolean };
   tutorialDone: boolean;
+}
+
+// ------------------------------------------------------- story & lorebook --
+export type LoreCategory = 'chapter' | 'world' | 'figure' | 'secret';
+export interface LoreEntry {
+  id: string;
+  cat: LoreCategory;
+  title: string;
+  subtitle?: string;
+  /** body copy; paragraphs separated by \n\n */
+  text: string;
+  /** requirement shown while locked */
+  how: string;
+  unlocked: (save: SaveData) => boolean;
+}
+export interface Cutscene {
+  id: string;
+  /** small chapter label above the title, e.g. "第二章" */
+  chapter: string;
+  title: string;
+  subtitle?: string;
+  lines: StoryLine[];
 }

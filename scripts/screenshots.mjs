@@ -34,9 +34,13 @@ async function setSave(page, patch) {
     if (p.tech) Object.assign(s.tech, p.tech);
     if (p.kingdomGold != null) s.kingdomGold = p.kingdomGold;
     if (p.hero) s.hero = p.hero;
+    if (p.heroes) s.heroes = p.heroes;
+    if (p.activeHero) s.activeHero = p.activeHero;
+    if (p.seenStory) s.seenStory = p.seenStory;
     if (p.codex) s.codex = p.codex;
     if (p.achievements) s.achievements = p.achievements;
     if (p.tutorialDone != null) s.tutorialDone = p.tutorialDone;
+    if (p.heroes) s.hero = s.heroes[s.activeHero || 'arthur'] || s.hero;
     s.settings = { ...s.settings, speed: 1 };
     localStorage.setItem('emberguard.save', JSON.stringify(s));
   }, patch);
@@ -45,6 +49,13 @@ async function setSave(page, patch) {
 }
 
 const rec = (stars, lives = 20) => ({ stars, bestLives: lives, cleared: true });
+
+const HEROES_DEMO = {
+  arthur: { level: 9, xp: 180 },
+  lyra: { level: 7, xp: 120 },
+  sera: { level: 6, xp: 80 },
+  livia: { level: 5, xp: 40 },
+};
 
 const DEMO_SAVE = {
   levels: {
@@ -59,14 +70,59 @@ const DEMO_SAVE = {
     l9: { normal: rec(2, 12), hard: null },
     l10: { normal: rec(2, 13), hard: null },
     l11: { normal: rec(1, 8), hard: null },
-    l12: { normal: null, hard: null },
+    l12: { normal: rec(2, 16), hard: null },
+    l13: { normal: rec(2, 16), hard: null },
+    l14: { normal: rec(1, 9), hard: null },
+    l15: { normal: rec(2, 14), hard: null },
+    l16: { normal: rec(2, 15), hard: null },
+    l17: { normal: rec(1, 11), hard: null },
+    l18: { normal: null, hard: null },
   },
   tech: { tw_dmg: 3, tw_range: 2, tw_barracks: 2, tw_discount: 1, tw_spec: 1, hero_might: 2, hero_vit: 2, sk_meteor: 1, sk_guardian: 1, kd_bounty: 2, kd_blessing: 1, kd_ward: 1 },
-  kingdomGold: 860,
-  hero: { level: 6, xp: 140 },
-  codex: ['goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake', 'boss1', 'boss2', 'boss3', 'boss4'],
-  achievements: { a_first_win: 1, a_perfect: 1, a_builder: 1, a_codex: 1, a_boss: 1, a_spec: 1, a_hard: 1, a_act1: 1, a_act2: 1, a_hero: 1, a_gold: 1 },
+  kingdomGold: 1460,
+  hero: { level: 9, xp: 180 },
+  heroes: HEROES_DEMO,
+  activeHero: 'arthur',
+  seenStory: ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6'],
+  codex: [
+    'goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem',
+    'skeleton', 'cultist', 'drake', 'boss1', 'boss2', 'boss3', 'boss4', 'oathbreaker', 'inquisitor',
+    'chaplain', 'eclipse', 'duskblade', 'boss5',
+  ],
+  achievements: {
+    a_first_win: 1, a_perfect: 1, a_builder: 1, a_codex: 1, a_boss: 1, a_spec: 1, a_hard: 1, a_act1: 1,
+    a_act2: 1, a_act3: 1, a_act4: 1, a_meteor: 1, a_guardian: 1, a_hero: 1, a_gold: 1, a_companions: 1,
+    a_lore: 1, a_act5: 1, a_veteran: 1, a_iron: 1,
+  },
   tutorialDone: true,
+};
+
+/** fresh-ish save used for the main-menu / portrait shots */
+const FRESH_SAVE = {
+  ...DEMO_SAVE,
+  levels: {},
+  tech: {},
+  kingdomGold: 0,
+  hero: { level: 1, xp: 0 },
+  heroes: { arthur: { level: 1, xp: 0 }, lyra: { level: 1, xp: 0 }, sera: { level: 1, xp: 0 }, livia: { level: 1, xp: 0 } },
+  activeHero: 'arthur',
+  seenStory: [],
+  codex: [],
+  achievements: {},
+};
+
+/** story-ready save: dragonpeak cleared, cs_act5 pending → map auto-opens the cutscene player */
+const STORY_SAVE = {
+  ...DEMO_SAVE,
+  levels: {
+    ...DEMO_SAVE.levels,
+    l13: { normal: null, hard: null },
+    l14: { normal: null, hard: null },
+    l15: { normal: null, hard: null },
+    l16: { normal: null, hard: null },
+    l17: { normal: null, hard: null },
+  },
+  seenStory: ['cs_act2', 'cs_act3', 'cs_act4'],
 };
 
 async function freshWithSave(page, patch) {
@@ -173,8 +229,8 @@ async function main() {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
-    // 01 main menu (fresh-ish save so the primary button reads “开始征战”)
-    await freshWithSave(page, { ...DEMO_SAVE, levels: {}, tech: {}, kingdomGold: 0, hero: { level: 1, xp: 0 }, codex: [], achievements: {} });
+    // 01 main menu (fresh save so the primary button reads “开始征战”)
+    await freshWithSave(page, FRESH_SAVE);
     await page.waitForTimeout(400);
     await shot(page, '01-main-menu.png');
 
@@ -204,6 +260,47 @@ async function main() {
     await shot(page, '12-achievements.png');
     await page.click('[data-testid="modal-close"]');
     await page.waitForTimeout(200);
+
+    // 20 hero roster (V1.3): four firekeepers, pick Lyra to show her sheet
+    await page.click('[data-testid="btn-heroes"]');
+    await page.waitForSelector('[data-testid="modal-heroes"]');
+    await page.waitForTimeout(250);
+    await page.click('[data-testid="hero-lyra"]').catch(() => {});
+    await page.waitForTimeout(300);
+    await shot(page, '20-hero-roster.png');
+    await page.click('[data-testid="modal-close"]');
+    await page.waitForTimeout(200);
+
+    // 21 world chronicle (V1.3): world tab, selected entry with full text + cutscene replay row
+    await page.click('[data-testid="btn-lore"]');
+    await page.waitForSelector('[data-testid="modal-lore"]');
+    await page.waitForTimeout(250);
+    await page.click('[data-testid="lore-tab-world"]').catch(() => {});
+    await page.waitForTimeout(200);
+    await page.click('[data-testid="lore-item-w_pact"]').catch(() => {});
+    await page.waitForTimeout(300);
+    await shot(page, '21-lore-book.png');
+    await page.click('[data-testid="modal-close"]');
+    await page.waitForTimeout(200);
+
+    // 22 chapter cutscene (V1.3): a story-ready save opens cs_act5 automatically on entering the map
+    await setSave(page, STORY_SAVE);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="story-stage"]');
+    await page.waitForTimeout(350);
+    await page.click('[data-testid="story-stage"]');
+    await page.waitForTimeout(150);
+    await page.click('[data-testid="story-stage"]');
+    await page.waitForTimeout(350);
+    await shot(page, '22-story-cutscene.png');
+    await page.click('[data-testid="story-skip"]').catch(() => {});
+    await page.waitForTimeout(250);
+
+    // back to the demo save for the battle shots
+    await setSave(page, DEMO_SAVE);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(300);
 
     // ---- battle l1: towers + live combat
     await page.click('[data-testid="level-l1"]');
@@ -359,6 +456,36 @@ async function main() {
     await page.waitForTimeout(300);
     await shot(page, '19-battle-l10-storm.png');
 
+    // ---- 23 Act V throne chamber (l15, throne theme)
+    await page.evaluate(() => window.__EMBER__.goScreen('menu'));
+    await page.waitForTimeout(200);
+    await setSave(page, DEMO_SAVE);
+    await openLevel(page, 'l15', 'normal');
+    await buildDefence(page, ['mage', 'barracks', 'archer', 'artillery', 'mage', 'barracks', 'archer', 'artillery']);
+    await setGold(page, 620);
+    await page.click('[data-testid="hud-call"]');
+    await fastForward(page, 22);
+    await page.mouse.move(640, 300);
+    await page.waitForTimeout(600);
+    await fastForward(page, 5);
+    await page.waitForTimeout(300);
+    await shot(page, '23-battle-l15-throne.png');
+
+    // ---- 24 Act VI beginning of the long night (l18, night theme)
+    await page.evaluate(() => window.__EMBER__.goScreen('menu'));
+    await page.waitForTimeout(200);
+    await setSave(page, DEMO_SAVE);
+    await openLevel(page, 'l18', 'normal');
+    await buildDefence(page, ['archer', 'barracks', 'mage', 'artillery', 'archer', 'mage', 'barracks', 'artillery']);
+    await setGold(page, 680);
+    await page.click('[data-testid="hud-call"]');
+    await fastForward(page, 22);
+    await page.mouse.move(640, 300);
+    await page.waitForTimeout(600);
+    await fastForward(page, 5);
+    await page.waitForTimeout(300);
+    await shot(page, '24-battle-l18-night.png');
+
     console.log('desktop console errors:', JSON.stringify(errors));
     await ctx.close();
   }
@@ -430,7 +557,7 @@ async function main() {
   {
     const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
-    await freshWithSave(page, { ...DEMO_SAVE, levels: {}, tech: {}, kingdomGold: 0, hero: { level: 1, xp: 0 }, codex: [], achievements: {} });
+    await freshWithSave(page, FRESH_SAVE);
     await page.waitForTimeout(500);
     await shot(page, '16-mobile-portrait-hint.png');
     await ctx.close();
@@ -438,7 +565,7 @@ async function main() {
   {
     const ctx = await browser.newContext({ viewport: { width: 768, height: 1024 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
-    await freshWithSave(page, { ...DEMO_SAVE, levels: {}, tech: {}, kingdomGold: 0, hero: { level: 1, xp: 0 }, codex: [], achievements: {} });
+    await freshWithSave(page, FRESH_SAVE);
     await page.waitForTimeout(500);
     await shot(page, '17-tablet-768x1024-hint.png');
     await ctx.close();

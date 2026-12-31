@@ -1,7 +1,9 @@
-import type { Difficulty, RegionId, SaveData } from '../core/types';
+import type { Difficulty, LoreCategory, RegionId, SaveData } from '../core/types';
 
 export type ScreenName = 'menu' | 'map' | 'battle';
-export type ModalKind = 'tech' | 'codex' | 'achievements' | 'settings' | 'help' | 'credits' | null;
+export type ModalKind =
+  | 'tech' | 'codex' | 'achievements' | 'heroes' | 'lore'
+  | 'settings' | 'help' | 'credits' | 'story' | null;
 
 export interface UIApi {
   save: SaveData;
@@ -10,6 +12,16 @@ export interface UIApi {
   mapDiff: Difficulty;
   mapRegion: RegionId | null;
   codexSel: string | null;
+  /** selected lore entry in the World Book */
+  loreSel: string | null;
+  /** active lore category tab */
+  loreCat: LoreCategory;
+  /** hero highlighted in the roster modal */
+  heroSel: string | null;
+  /** cutscene currently being played (modal === 'story') */
+  storyId: string | null;
+  /** cutscene line index */
+  storyLine: number;
   /** start a battle on a level */
   startLevel(levelId: string, difficulty: Difficulty): void;
   goScreen(s: ScreenName): void;
@@ -19,6 +31,14 @@ export interface UIApi {
   buyTech(id: string): void;
   applySettings(): void;
   resetSave(): void;
+  /** choose the hero that takes the field in the next battle */
+  selectHero(id: string): void;
+  /** replay (or start) a cutscene */
+  watchStory(id: string): void;
+  /** advance the current cutscene by one line (finishes on the last line) */
+  advanceStory(): void;
+  /** skip the current cutscene */
+  skipStory(): void;
   /** enter / leave fullscreen (phones: also tries to lock landscape) */
   toggleFullscreen(): void;
   play(name: 'click' | 'click2' | 'page' | 'unlock'): void;

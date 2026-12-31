@@ -534,6 +534,230 @@ function seedTone(): string {
   return '#3a1020';
 }
 
+// 40×40 canvas — Varro, the Uncrowned Bishop (无冕主教·瓦尔莫)
+function drawBoss5(a: Art): void {
+  const robe = '#f2eee4', robeHi = '#ffffff', robeDk = '#bfb7a2', robeSh = '#9a917c';
+  const crim = '#b0342e', crimHi = '#e8644e', crimDk = '#5e1a1e';
+  const pale = '#dfeaff', paleHi = '#ffffff', gold = C.gold, goldHi = C.goldHi, goldDk = C.goldDk;
+  // broken halo ring (crownless): a circle of pale-gold light with a gap at the top
+  for (let i = 0; i < 40; i++) {
+    const ang = -Math.PI / 3 + (i / 39) * Math.PI * 1.667;
+    const x = Math.round(20 + Math.cos(ang) * 10.5), y = Math.round(11 + Math.sin(ang) * 10.5);
+    a.p(i % 4 === 0 ? goldHi : goldDk, x, y);
+    if (i % 6 === 0) a.p(goldHi, Math.round(20 + Math.cos(ang) * 11.6), Math.round(11 + Math.sin(ang) * 11.6));
+  }
+  // long cape pooling behind
+  a.ell(robeDk, 20, 30, 14, 9); a.r(robeDk, 6, 22, 5, 15); a.r(robeDk, 30, 22, 5, 15);
+  a.r(robeSh, 5, 35, 8, 3); a.r(robeSh, 28, 35, 8, 3);
+  // crimson lining strips
+  a.r(crimDk, 7, 24, 2, 13); a.r(crim, 8, 25, 1, 11); a.r(crimDk, 31, 24, 2, 13); a.r(crim, 31, 25, 1, 11);
+  // outer robe flaring to the floor
+  for (let y = 15; y <= 37; y++) {
+    const t = (y - 15) / 22;
+    const hw = Math.round(5 + t * 9);
+    a.r(y < 30 ? robe : robeDk, 20 - hw, y, hw * 2 + 1, 1);
+  }
+  // shading folds
+  a.r(robeDk, 11, 20, 2, 14); a.r(robeDk, 27, 20, 2, 14); a.r(robeSh, 10, 31, 2, 6); a.r(robeSh, 28, 31, 2, 6);
+  a.r(robeHi, 15, 17, 2, 12); a.r(robeHi, 23, 18, 1, 8);
+  // gold hem
+  a.r(gold, 9, 36, 23, 1); a.r(goldHi, 14, 36, 6, 1); a.r(goldDk, 9, 37, 23, 1);
+  // tall collar rising behind shoulders
+  a.r(robeDk, 12, 13, 4, 6); a.r(robe, 12, 12, 4, 5); a.r(gold, 12, 12, 4, 1);
+  a.r(robeDk, 25, 13, 4, 6); a.r(robe, 25, 12, 4, 5); a.r(gold, 25, 12, 4, 1);
+  // crimson stole down the front with gold sigils
+  a.r(crimDk, 18, 17, 5, 19); a.r(crim, 19, 17, 3, 18); a.r(crimHi, 19, 18, 1, 9);
+  for (let i = 0; i < 5; i++) { a.p(gold, 20, 20 + i * 3); a.p(goldHi, 20, 20 + i * 3); }
+  a.r(gold, 18, 35, 5, 1); for (let x = 18; x <= 22; x += 2) a.p(goldDk, x, 37);
+  // upper arms: wide sleeves; right arm raised toward the pale light
+  a.r(robe, 8, 19, 6, 6); a.r(robeDk, 8, 23, 6, 2); a.r(gold, 8, 24, 6, 1);
+  a.r(robe, 26, 19, 6, 5); a.r(robeDk, 26, 22, 6, 2); a.r(gold, 26, 23, 6, 1); a.r(robeHi, 27, 19, 2, 3);
+  // right hand lifted: pale extinguishing flame
+  a.r('#e8d8c8', 31, 15, 3, 3); a.p(gold, 32, 15);
+  a.ell(pale, 33, 9, 3.2, 4.2); a.ell(paleHi, 33, 8, 1.8, 2.6); a.r(pale, 34, 5, 1, 3); a.p(paleHi, 32, 4);
+  a.p(pale, 30, 8); a.p(paleHi, 35, 10);
+  // left hand holding the extinguished lantern
+  a.r('#e8d8c8', 6, 20, 3, 3); a.r(goldDk, 6, 20, 3, 1);
+  a.r('#3a3440', 4, 23, 6, 1); a.r('#2a2430', 4, 24, 6, 6); a.r('#5a5468', 5, 25, 4, 4); a.r('#1e1a24', 6, 26, 2, 2); a.p('#8a8498', 5, 25);
+  // head: gaunt pale face
+  a.r('#e8d4c0', 17, 12, 6, 7); a.ell('#e8d4c0', 20, 13, 4, 4.4); a.r('#c9b29c', 22, 14, 1, 4); a.r('#c9b29c', 17, 12, 1, 5);
+  // closed serene eyes with a pale glow, thin smile
+  a.r('#8a7a6a', 18, 14, 2, 1); a.r('#8a7a6a', 21, 14, 1, 1); a.p(paleHi, 18, 13); a.p(pale, 22, 13);
+  a.r('#8a7a6a', 19, 16, 3, 1); a.p('#c9b29c', 21, 17);
+  // white mitre with gold band and a hollow crown mark
+  a.r(robe, 15, 7, 10, 6); a.r(robeHi, 16, 6, 4, 4); a.r(robeDk, 23, 8, 2, 5);
+  a.r(robe, 17, 3, 6, 5); a.r(robeHi, 18, 2, 3, 3); a.r(robeDk, 22, 4, 1, 4); a.p(gold, 20, 1);
+  a.r(gold, 15, 10, 10, 2); a.r(goldHi, 16, 10, 4, 1); a.p(crim, 20, 11); a.p(goldHi, 20, 8);
+  a.r('#3a3440', 19, 6, 2, 2); a.p(gold, 20, 5);
+  // drifting pale motes (the stolen fire)
+  a.p(pale, 12, 8); a.p(paleHi, 10, 14); a.p(pale, 36, 16); a.p(paleHi, 28, 6); a.p(goldHi, 24, 3);
+}
+
+// 44×44 canvas — Nox, the Ever-Night Shadow (永夜之影·诺克斯)
+function drawBoss6(a: Art): void {
+  const night = '#141832', nightMid = '#1e2548', nightHi = '#2a3360', rim = '#5a72b8', glow = '#9fe0ff', glowHi = '#ffffff';
+  const eclipse = '#080a16', star = '#dfeaff', pale = '#b8d4ff';
+  // trailing tendrils of living dark
+  a.ell(night, 22, 36, 15, 8);
+  a.ln(night, 12, 36, 5, 42, 3); a.ln(nightMid, 11, 36, 6, 41, 1); a.p(nightHi, 3, 42);
+  a.ln(night, 32, 36, 39, 42, 3); a.ln(nightMid, 33, 36, 38, 41, 1); a.p(nightHi, 41, 42);
+  a.ln(night, 22, 38, 22, 43, 3); a.ln(nightMid, 21, 38, 21, 42, 1);
+  a.ln(night, 15, 40, 10, 43, 2); a.ln(night, 29, 40, 34, 43, 2);
+  a.p(rim, 8, 43); a.p(rim, 36, 43); a.p(glow, 22, 42);
+  // huge cloaked torso
+  a.ell(nightHi, 22, 27, 13, 12); a.ell(nightMid, 22, 28, 12, 11); a.ell(night, 22, 30, 11, 10);
+  a.ell(nightMid, 12, 22, 6, 6); a.ell(nightMid, 32, 22, 6, 6);
+  // rim light along the cloak's left edge
+  a.ln(rim, 10, 22, 12, 34, 1); a.ln(rim, 13, 18, 10, 24, 1); a.p(glow, 12, 34);
+  // shadow crest spikes around the head (corona of night, top arc)
+  for (let i = 0; i < 11; i++) {
+    const ang = -Math.PI + 0.17 + (i / 10) * (Math.PI - 0.34);
+    const r1 = 9, r2 = 13 + (i % 3);
+    const x1 = Math.round(22 + Math.cos(ang) * r1), y1 = Math.round(15 + Math.sin(ang) * r1);
+    const x2 = Math.round(22 + Math.cos(ang) * r2), y2 = Math.round(15 + Math.sin(ang) * r2);
+    a.ln(nightMid, x1, y1, x2, y2, 2); a.p(rim, x2, y2);
+  }
+  // the eclipse orb head
+  a.circ(rim, 22, 15, 8); a.circ(nightHi, 22, 15, 7); a.circ(eclipse, 22, 15, 6);
+  // burning crescent rim on the left edge
+  for (let i = 0; i < 14; i++) {
+    const ang = Math.PI * 0.5 + (i / 13) * Math.PI;
+    a.p(glow, Math.round(22 + Math.cos(ang) * 6), Math.round(15 + Math.sin(ang) * 6));
+    a.p(glowHi, Math.round(21 + Math.cos(ang) * 5.2), Math.round(14 + Math.sin(ang) * 5.2));
+  }
+  // two cold eyes + slit
+  a.r(glow, 17, 14, 3, 2); a.r(glow, 24, 14, 3, 2); a.p(glowHi, 17, 14); a.p(glowHi, 24, 14);
+  a.r(nightHi, 21, 19, 3, 1);
+  // chest: a smaller eclipsed-flame sigil
+  a.circ(nightHi, 22, 29, 4); a.circ(eclipse, 22, 29, 3); a.p(glow, 20, 28); a.p(glowHi, 21, 26); a.p(pale, 24, 30);
+  // left arm sweeping low with long claws
+  a.ln(nightMid, 11, 23, 4, 28, 3); a.ln(nightHi, 11, 23, 5, 27, 1);
+  a.r(night, 2, 27, 4, 3); a.p(rim, 1, 28); a.ln(rim, 3, 30, 1, 34, 1); a.ln(rim, 4, 30, 4, 35, 1); a.ln(rim, 5, 30, 7, 33, 1);
+  // right arm raised, claws spread
+  a.ln(nightMid, 33, 22, 39, 17, 3); a.ln(nightHi, 33, 22, 38, 18, 1);
+  a.r(night, 38, 14, 4, 4); a.p(rim, 41, 14);
+  a.ln(rim, 39, 14, 37, 9, 1); a.ln(rim, 41, 13, 42, 8, 1); a.ln(rim, 42, 16, 43, 12, 1);
+  a.p(glow, 38, 8); a.p(glow, 43, 7);
+  // scattered cold stars & motes
+  a.p(star, 6, 8); a.p(glow, 9, 5); a.p(star, 36, 6); a.p(glow, 35, 3); a.p(pale, 3, 17); a.p(star, 40, 24); a.p(glow, 28, 2); a.p(star, 15, 3);
+}
+
+// ========================================================= V1.3 enemies ====
+// 28×28 — Oathbreaker knight (背誓骑士): broken plate, torn surcoat, notched greatsword
+function drawOathbreaker(a: Art): void {
+  const plate = '#5a5a6e', plateDk = '#34344a', plateHi = '#8a8aa6', rag = '#b0a898', ragDk = '#6a6258';
+  // tattered grey-white cape
+  a.ell(ragDk, 13, 18, 9, 8); a.r(rag, 6, 16, 4, 9); a.r(ragDk, 5, 24, 5, 3); a.p(rag, 4, 26); a.p(rag, 9, 25);
+  // legs
+  a.r(plateDk, 9, 21, 5, 5); a.r(plate, 9, 21, 2, 4); a.r(plateDk, 15, 21, 5, 5); a.r(plate, 15, 21, 2, 4);
+  a.r('#22223a', 8, 25, 6, 2); a.r('#22223a', 15, 25, 6, 2);
+  // tassets + cuirass
+  a.r(plateDk, 8, 18, 13, 4); a.r(plate, 9, 18, 4, 3); a.r(plateDk, 12, 19, 2, 3);
+  a.r(plate, 8, 11, 13, 8); a.r(plateHi, 9, 12, 3, 6); a.r(plateDk, 18, 12, 2, 7);
+  // broken oath sigil on chest (cracked crimson flame)
+  a.r(crimson, 13, 13, 2, 4); a.p(crimsonHi, 13, 13); a.ln('#1a1424', 12, 15, 16, 17, 1);
+  a.r(goldDk, 8, 17, 13, 1);
+  // pauldrons with spikes
+  a.ell(plateDk, 7, 13, 4, 3.2); a.ell(plate, 7, 12, 2.6, 2); a.p(steelHi, 4, 9); a.r(plateHi, 5, 10, 2, 1);
+  a.ell(plateDk, 21, 13, 4, 3.2); a.ell(plate, 21, 12, 2.6, 2); a.p(steelHi, 24, 9);
+  // great helm: visor slit glowing, cracked horn stub
+  a.ell(plate, 13, 8, 4.6, 4.6); a.r(plateHi, 11, 4, 3, 2); a.r(plateDk, 9, 8, 9, 2);
+  a.r('#120e18', 10, 8, 7, 1); a.p('#ff5a3a', 11, 8); a.p('#ff5a3a', 14, 8);
+  a.r(plateDk, 11, 11, 5, 1); a.p(plateDk, 12, 12); a.p(plateDk, 14, 12);
+  a.ln(plateHi, 9, 5, 6, 2, 1); a.p(plateHi, 5, 1);
+  // greatsword planted, blade notched with ember cracks
+  a.ln(steel, 23, 9, 24, 23, 2); a.ln(steelHi, 22, 10, 23, 21, 1); a.p('#1a1424', 24, 14); a.p('#1a1424', 25, 19);
+  a.p(ember, 23, 13); a.p(emberHi, 24, 17);
+  a.r(goldDk, 21, 22, 6, 1); a.r('#3a2a1c', 23, 23, 2, 3);
+  a.r(plate, 21, 19, 3, 3);
+  // left hand
+  a.r(plateDk, 5, 16, 2, 4);
+}
+
+// 24×24 — White-robed inquisitor (白袍审判官): pointed hood, gilded mask, flame-seal staff
+function drawInquisitor(a: Art): void {
+  const robe = '#f2eee2', robeHi = '#ffffff', robeDk = '#c4bca8', red = '#b83a3a', redHi = '#e0605a', redDk = '#6a1c22';
+  // staff with flame-seal (left)
+  a.r('#6a4a2c', 4, 4, 1, 18); a.r('#8a6238', 4, 4, 1, 5);
+  a.r(red, 2, 3, 4, 2); a.r(redHi, 3, 3, 2, 1); a.p(gold, 4, 2); a.p(redDk, 2, 5); a.p(redDk, 5, 5);
+  // robe
+  for (let y = 11; y <= 22; y++) { const hw = 3 + Math.floor((y - 11) * 0.4); a.r(robe, 12 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 9, 12, 2, 9); a.r(robeDk, 15, 12, 2, 9);
+  // red sash + gold seal
+  a.r(red, 7, 16, 11, 2); a.r(redHi, 8, 16, 5, 1); a.r(redDk, 7, 17, 11, 1); a.p(gold, 12, 17);
+  a.r(redDk, 6, 22, 13, 1);
+  // pointed hood, shadowed face, gilded mask
+  a.r(robe, 10, 3, 4, 3); a.r(robeDk, 12, 2, 2, 2); a.p(robeHi, 11, 3);
+  a.ell(robe, 12, 8, 4.2, 3.8); a.ell(robeDk, 11, 7, 2.6, 1.6);
+  a.ell('#1c1620', 12, 9, 2.6, 2.6);
+  a.r('#e8c060', 11, 8, 3, 2); a.p('#1c1620', 12, 9); a.p('#fff2c4', 13, 8);
+  // raised hand holding a sealed scroll
+  a.r(robe, 16, 13, 2, 3); a.r('#e8d0b0', 17, 15, 2, 2); a.r('#f4ead8', 18, 11, 2, 4); a.p(red, 18, 12); a.p(red, 19, 13);
+}
+
+// 24×24 — White-robed chaplain (白袍祭司): sun-disk halo, golden censer trailing smoke
+function drawChaplain(a: Art): void {
+  const robe = '#f4eedc', robeHi = '#ffffff', robeDk = '#c8bea4';
+  // sun-disk halo
+  ring(a, goldHi, 13, 4, 3.6, 1.4, 18); a.p(goldHi, 13, 1); a.p(gold, 9, 2); a.p(gold, 17, 2);
+  // censer staff (left)
+  a.r('#6a4a2c', 5, 5, 1, 18); a.p(goldHi, 5, 4);
+  a.r(gold, 3, 7, 5, 1); a.r(goldDk, 4, 8, 3, 3); a.r(gold, 4, 8, 1, 2); a.p('#ffe08a', 5, 12); a.p('#ffd76a', 4, 13); a.p('#ffe08a', 6, 14); a.p('#fff8e0', 5, 3);
+  // robe
+  for (let y = 12; y <= 22; y++) { const hw = 4 + Math.floor((y - 12) * 0.34); a.r(robe, 13 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 10, 13, 2, 8); a.r(robeDk, 16, 13, 2, 9);
+  a.r(gold, 8, 17, 11, 1); a.r(goldDk, 7, 22, 13, 1); a.r(gold, 12, 18, 2, 4); a.p(goldHi, 12, 19);
+  // hood + serene face
+  a.ell(robe, 13, 8, 4.2, 4); a.ell(robeHi, 11, 6, 2.4, 1.3);
+  a.ell('#f2d2ac', 13, 9, 2.6, 2.4);
+  a.r('#6a5a44', 12, 9, 1, 1); a.r('#6a5a44', 14, 9, 1, 1); a.p('#b87a6a', 13, 11);
+  a.r(gold, 10, 10, 1, 1); a.r(gold, 15, 10, 1, 1);
+  // blessing hand with a tiny spark
+  a.r(robe, 17, 14, 2, 3); a.r('#f2d2ac', 18, 17, 2, 2); a.p('#ffe08a', 19, 16); a.p('#fff8e0', 20, 15); a.p('#ffd76a', 19, 19);
+}
+
+// 26×20 — Eclipse shade (蚀影): a flying crescent of living night
+function drawEclipse(a: Art, frame: number): void {
+  const up = frame === 0;
+  const body = '#1c2038', bodyHi = '#3a4470', rim = '#8fd0ff', eye = '#d8f0ff';
+  // trailing shadow wisps
+  a.ln('#141830', 9, 13, 3, 16, 2); a.ln('#141830', 10, 15, 5, 19, 1); a.p('#2a3258', 2, 15);
+  // wings (shadowy crescents)
+  if (up) {
+    a.ell(bodyHi, 7, 6, 5, 3); a.ell(body, 6, 7, 4, 2.4); a.ln(rim, 3, 4, 8, 2, 1); a.p(rim, 2, 3);
+    a.ell(bodyHi, 19, 6, 5, 3); a.ell(body, 20, 7, 4, 2.4); a.ln(rim, 23, 4, 18, 2, 1); a.p(rim, 24, 3);
+  } else {
+    a.ell(bodyHi, 7, 13, 5, 3); a.ell(body, 7, 12, 4, 2.4); a.ln(bodyHi, 3, 15, 8, 11, 1);
+    a.ell(bodyHi, 19, 13, 5, 3); a.ell(body, 19, 12, 4, 2.4); a.ln(bodyHi, 23, 15, 18, 11, 1);
+  }
+  // core body — an eclipsed crescent
+  a.ell(body, 13, 10, 3.4, 4); a.ell(bodyHi, 13, 9, 2.2, 2.6);
+  a.ell('#0a0c18', 14, 9, 2, 2.2); a.ln(rim, 12, 6, 11, 12, 1);
+  // eyes
+  a.r(eye, 11, 9, 2, 1); a.r(eye, 14, 9, 1, 1); a.p(rim, 11, 9); a.p(rim, 14, 9);
+  // wisps below
+  a.r(bodyHi, 12, 14, 2, 2); a.p(body, 13, 17); a.p(rim, 13, 16);
+}
+
+// 24×24 — Duskblade assassin (暮刃刺客): lithe indigo leathers, twin dusk blades
+function drawDuskblade(a: Art): void {
+  const suit = '#2a2c4a', suitHi = '#4a5488', suitDk = '#181a30', scarf = '#6a3a8a', scarfHi = '#a86ad0', blade = '#9fe0ff', bladeHi = '#ffffff';
+  // scarf trailing left
+  a.r(scarf, 3, 8, 6, 2); a.r(scarfHi, 4, 8, 4, 1); a.r(scarf, 2, 10, 4, 1); a.p(scarfHi, 1, 11);
+  // legs in a crouch
+  a.r(suitDk, 8, 19, 3, 5); a.r(suit, 9, 19, 1, 4); a.r(suitDk, 14, 19, 3, 5); a.r(suit, 14, 19, 1, 4);
+  a.r('#101018', 7, 23, 4, 2); a.r('#101018', 14, 23, 5, 2);
+  // torso + belt
+  a.r(suit, 8, 13, 8, 7); a.r(suitHi, 9, 14, 2, 5); a.r(suitDk, 14, 14, 2, 6);
+  a.r(scarf, 8, 16, 8, 1); a.p(blade, 12, 18); a.r(suitDk, 8, 20, 8, 1);
+  // hood + mask
+  a.ell(suitDk, 12, 8, 4, 3.8); a.ell(suit, 11, 7, 3, 2.6); a.ell(suitHi, 10, 5, 1.8, 1);
+  a.r('#14141e', 10, 8, 6, 3); a.r('#b8f0ff', 14, 9, 2, 1); a.p(bladeHi, 14, 9);
+  // twin dusk blades
+  a.ln(blade, 19, 13, 23, 5, 1); a.ln(bladeHi, 20, 11, 22, 6, 1); a.p(blade, 18, 14); a.r(scarf, 17, 14, 2, 2);
+  a.ln(blade, 6, 15, 2, 9, 1); a.ln(bladeHi, 5, 13, 3, 10, 1); a.r(scarf, 5, 15, 2, 2);
+}
+
 // ================================================================== hero ====
 // 26×30 canvas
 function drawHero(a: Art): void {
@@ -570,6 +794,94 @@ function drawHero(a: Art): void {
   a.r(ember, 21, 2, 1, 15); a.r(emberHi, 22, 3, 1, 13); a.r('#ffd76a', 22, 4, 1, 12); a.p(emberHot, 22, 8); a.p(emberHot, 22, 12);
   a.p(fire, 20, 5); a.p(fire, 23, 9); a.p(fire, 21, 14); a.p(ember, 23, 3); a.p(ember, 20, 1);
   a.r(gold, 19, 17, 5, 2); a.r(goldHi, 20, 17, 2, 1); a.r(leatherDk, 22, 19, 2, 3); a.p(goldHi, 23, 22); a.p(gold, 21, 23);
+}
+
+// 26×30 — Lyra, the Windwhisper Ranger (莱拉·风语游侠)
+function drawLyra(a: Art): void {
+  const cloak = '#3c7a4a', cloakDk = '#244e34', cloakHi = '#62a860', leaf = '#8fd06a', leafHi = '#c8f0a0';
+  // cloak billowing behind
+  a.ell(cloakDk, 9, 20, 6, 8); a.r(cloak, 4, 14, 4, 11); a.r(cloakDk, 3, 24, 5, 3); a.r(cloakHi, 5, 15, 1, 7); a.p(leaf, 7, 27);
+  // quiver on back with leaf-fletched arrows
+  a.r('#6a4a2c', 6, 9, 3, 8); a.r('#8a6238', 7, 9, 1, 7);
+  a.r('#c9b48a', 6, 5, 1, 4); a.r('#c9b48a', 8, 4, 1, 5);
+  a.p(leafHi, 5, 4); a.p(leaf, 6, 5); a.p(leaf, 8, 3); a.p(leafHi, 9, 4); a.p(leaf, 7, 6);
+  // legs: dark leggings + leather boots
+  a.r('#3a4a3c', 8, 23, 4, 5); a.r('#3a4a3c', 13, 23, 4, 5);
+  a.r('#6a4a2c', 7, 27, 5, 3); a.r('#6a4a2c', 13, 27, 5, 3);
+  a.r('#3a2a1a', 7, 29, 5, 1); a.r('#3a2a1a', 13, 29, 5, 1);
+  // tunic: leaf green with cream trim
+  a.r(cloak, 8, 13, 9, 9); a.r(cloakHi, 9, 14, 2, 7); a.r(cloakDk, 15, 14, 2, 8);
+  a.r('#e8dcc0', 8, 17, 9, 1); a.r('#6a4a2c', 8, 21, 9, 2); a.r(gold, 12, 21, 2, 2); a.p(goldHi, 12, 21);
+  // shoulder cape
+  a.ell(cloakDk, 7, 14, 3, 2.4); a.ell(cloak, 7, 13, 2, 1.4); a.p(leafHi, 6, 13);
+  // hood, face, braid
+  a.ell(cloakDk, 12, 8, 4.4, 4.4); a.ell(cloak, 12, 7.4, 3.6, 3.6); a.ell(cloakHi, 10, 5, 2, 1.2);
+  a.ell('#f2c9a0', 13, 9, 2.8, 2.6); a.r('#f2c9a0', 13, 11, 2, 1);
+  a.r('#2a3a2a', 14, 9, 1, 1); a.r('#2a3a2a', 16, 9, 1, 1);
+  a.r('#b8c86a', 10, 10, 2, 2); a.r('#b8c86a', 9, 12, 2, 3); a.r('#8fa04a', 9, 15, 1, 2); a.p(gold, 9, 17);
+  // bow arm
+  a.r(cloak, 17, 15, 2, 3); a.r('#f2c9a0', 18, 17, 2, 2);
+  // longbow: curved yew arc + string
+  a.ln('#8a6238', 21, 6, 24, 11, 1); a.ln('#8a6238', 24, 11, 24, 17, 1); a.ln('#b88a50', 24, 17, 21, 22, 1);
+  a.ln('#c9b48a', 21, 6, 21, 22, 1);
+  // nocked arrow with leaf fletching
+  a.ln('#c9b48a', 17, 14, 24, 14, 1); a.p(leafHi, 24, 14); a.p(leafHi, 23, 13); a.p(leaf, 18, 13); a.p(leafHi, 18, 15);
+}
+
+// 26×30 — Sera, the Duskstar Mage (塞拉·暮星术士)
+function drawSera(a: Art): void {
+  const robe = '#4a3a7a', robeDk = '#2c2250', robeHi = '#7a68c0', star = '#bfe0ff', starHi = '#ffffff';
+  // astral sigil ring behind the head
+  ring(a, '#6a5ab0', 13, 6, 5.5, 1.6, 20);
+  // cloak wings
+  a.r(robeDk, 5, 13, 3, 11); a.r(robeDk, 18, 14, 3, 10);
+  // robe flaring to the feet
+  for (let y = 12; y <= 27; y++) { const hw = 4 + Math.floor((y - 12) * 0.36); a.r(robe, 12 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 9, 13, 2, 12); a.r(robeDk, 15, 14, 2, 12);
+  // star motes on robe
+  a.p(star, 9, 18); a.p(star, 14, 21); a.p(star, 11, 24); a.p(starHi, 15, 16);
+  // hem trim + sash
+  a.r(gold, 5, 25, 15, 1); a.r(goldDk, 6, 27, 13, 1);
+  a.r('#d8b84a', 8, 16, 9, 1); a.p(starHi, 12, 16);
+  // hood with crescent shadow
+  a.ell(robeDk, 12, 8, 4.6, 4.4); a.ell(robe, 12, 7, 3.6, 3.4); a.ell(robeHi, 10, 5, 2, 1.2);
+  a.ell('#1a1430', 12.5, 9, 2.6, 2.6); a.r(star, 12, 8, 1, 1); a.p(starHi, 13, 8);
+  a.p(starHi, 15, 5); a.p(star, 16, 6);
+  // silver hair strands
+  a.r('#d8d4f0', 8, 10, 1, 4); a.r('#d8d4f0', 15, 10, 1, 3);
+  // staff with twilight-star orb (right)
+  a.r('#6a4a2c', 20, 6, 1, 22); a.r('#8a6238', 20, 6, 1, 5);
+  a.circ('#2a2250', 21, 5, 3); a.circ(star, 21, 5, 2); a.p(starHi, 21, 4); a.p('#e8c84a', 22, 6);
+  a.p(star, 19, 2); a.p(starHi, 24, 3); a.p(star, 24, 7);
+  // left hand + spark
+  a.r(robe, 6, 16, 2, 3); a.r('#e8d8f0', 6, 19, 2, 2); a.p(starHi, 5, 18); a.p(star, 4, 20);
+}
+
+// 26×30 — Livia, the Lantern Keeper (莉薇娅·守灯人)
+function drawLivia(a: Art): void {
+  const robe = '#f0e8d4', robeHi = '#fffaf0', robeDk = '#c8bca0', shawl = '#e8a040', shawlDk = '#a8641e', shawlHi = '#ffd27a';
+  // back veil
+  a.r(robeDk, 5, 12, 3, 12); a.r(robeDk, 18, 13, 3, 11);
+  // robe
+  for (let y = 12; y <= 28; y++) { const hw = 4 + Math.floor((y - 12) * 0.32); a.r(robe, 12 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 9, 13, 2, 12); a.r(robeDk, 15, 14, 2, 12);
+  // shawl over the shoulders with gold band
+  a.r(shawl, 7, 12, 11, 3); a.r(shawlHi, 8, 12, 5, 1); a.r(shawlDk, 7, 14, 11, 1); a.p(gold, 12, 13);
+  // ember cross emblem + hem
+  a.r(gold, 5, 24, 15, 1); a.r('#e8a040', 12, 17, 1, 4); a.r('#e8a040', 10, 18, 5, 1); a.p('#ffd76a', 12, 18);
+  // hair + face
+  a.ell('#8a4a2c', 12, 8, 4.2, 4); a.ell('#b86a3a', 12, 7, 3.4, 3.2);
+  a.ell('#f6d0a8', 13, 9, 2.6, 2.4); a.r('#f6d0a8', 12, 11, 3, 1);
+  a.r('#3a2a1a', 14, 9, 1, 1); a.r('#3a2a1a', 16, 9, 1, 1); a.p('#d88a7a', 15, 11);
+  // headband + small flame mark
+  a.r(gold, 8, 5, 9, 1); a.p('#ffd76a', 12, 4);
+  // right arm holding the lantern staff
+  a.r(robe, 17, 14, 2, 3); a.r('#f6d0a8', 18, 17, 2, 2);
+  a.r('#6a4a2c', 22, 4, 1, 24); a.r('#8a6238', 22, 4, 1, 4);
+  // lantern hanging from the staff hook
+  a.p('#c9b48a', 21, 5); a.p('#c9b48a', 20, 6);
+  a.r('#8a5a2a', 18, 7, 4, 1); a.r('#ffb040', 18, 8, 4, 4); a.r('#fff2c4', 19, 9, 2, 2); a.r('#ffd76a', 18, 12, 4, 1);
+  a.p('#ffe08a', 17, 9); a.p('#ffe08a', 23, 10); a.p('#fff8e0', 20, 8); a.p('#ffd76a', 19, 13); a.p('#ffd76a', 21, 13);
 }
 
 // =============================================================== soldiers ====
@@ -720,9 +1032,17 @@ export function troopSprite(kind: 'barracks' | 'guardian', level: number, spec: 
 }
 
 // =========================================================== public API =====
-export function heroCanvas(): HTMLCanvasElement {
+const heroDrawers: Record<string, (a: Art) => void> = {
+  arthur: drawHero,
+  lyra: drawLyra,
+  sera: drawSera,
+  livia: drawLivia,
+};
+
+/** hero portrait / battlefield sprite; all four share the 26×30 canvas */
+export function heroCanvas(id = 'arthur'): HTMLCanvasElement {
   const a = new Art(26, 30);
-  drawHero(a);
+  (heroDrawers[id] ?? drawHero)(a);
   return a.finish();
 }
 
@@ -744,11 +1064,20 @@ const enemyDrawers: Record<string, (a: Art, frame: number) => void> = {
   boss2: (a) => drawBoss2(a),
   boss3: (a) => drawBoss3(a),
   boss4: (a) => drawBoss4(a),
+  // ---- V1.3: Crown & Conspiracy / Long Night ----
+  oathbreaker: (a) => drawOathbreaker(a),
+  inquisitor: (a) => drawInquisitor(a),
+  chaplain: (a) => drawChaplain(a),
+  eclipse: (a, f) => drawEclipse(a, f),
+  duskblade: (a) => drawDuskblade(a),
+  boss5: (a) => drawBoss5(a),
+  boss6: (a) => drawBoss6(a),
 };
 
 const ENEMY_SIZE: Record<string, [number, number]> = {
   bat: [26, 20], wolfrider: [30, 24], drake: [30, 26], golem: [28, 28],
   boss1: [36, 36], boss2: [36, 36], boss3: [36, 36], boss4: [40, 40],
+  oathbreaker: [28, 28], eclipse: [26, 20], boss5: [40, 40], boss6: [44, 44],
 };
 
 export function buildEnemySprite(id: string, frame = 0): HTMLCanvasElement {

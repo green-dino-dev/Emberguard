@@ -47,6 +47,7 @@ export type FxEvent =
   | { type: 'chain'; pts: { x: number; y: number }[] }
   | { type: 'arrowHit'; x: number; y: number }
   | { type: 'heroSkill'; x: number; y: number; r: number }
+  | { type: 'heroShot'; style: 'arrow' | 'orb' | 'star'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'heroLevelUp'; x: number; y: number; level: number }
   | { type: 'heroDown'; x: number; y: number }
   | { type: 'heroRevive'; x: number; y: number }
@@ -196,6 +197,8 @@ export interface HeroState {
   lastHurtAt: number;
   moving: boolean;
   stepTime: number;
+  /** periodic heal-aura timer (support heroes such as Livia) */
+  auraTimer: number;
 }
 
 export interface Projectile {
@@ -251,6 +254,8 @@ export interface BattleConfig {
   difficulty: Difficulty;
   tech?: Record<string, number>;
   heroMeta?: { level: number; xp: number };
+  /** which hero takes the field (defaults to arthur) */
+  heroId?: string;
   /** if false the first wave will not auto-start (used by tutorial / tests) */
   autoStart?: boolean;
   seed?: number;
@@ -375,7 +380,7 @@ export class Battle {
     this.meteorCd = mDef.startCooldown;
 
     // hero
-    const hDef = HERO_MAP.arthur;
+    const hDef = HERO_MAP[cfg.heroId ?? 'arthur'] ?? HERO_MAP.arthur;
     const meta = heroMetaBonus(cfg.heroMeta?.level ?? 1);
     const maxHp = Math.round((hDef.hp + meta.hp) * this.bonus.heroHpMult);
     const dmg = (hDef.dmg + meta.dmg) * this.bonus.heroDmgMult;
@@ -388,6 +393,7 @@ export class Battle {
       level: 1, xp: 0, xpNext: 60, alive: true, respawnTimer: 0,
       skillCd: 0, skillCdMax: hDef.skillCooldown, stunUntil: 0,
       blockedIds: [], kills: 0, hitFlash: 0, attackAnim: 0, skillAnim: 0, lastHurtAt: -99, moving: false, stepTime: 0,
+      auraTimer: 0,
     };
     if (cfg.autoStart === false) this.prepTimer = 9999;
   }
@@ -734,17 +740,31 @@ export class Battle {
     if (this.phase === 'victory' || this.phase === 'defeat') return false;
     const def = h.def;
     const radius = def.skillRadius;
+    const skillType = def.skillType ?? 'true';
     let hit = 0;
     for (const e of this.enemies) {
       if (!e.alive) continue;
       if (Math.hypot(e.x - h.x, e.y - h.y) <= radius) {
         const dmg = h.dmg * def.skillMult;
-        this.hurtEnemy(e, dmg, 'true', { kind: 'heroSkill' });
-        if (e.alive) this.applyBurn(e, def.skillBurnDps, def.skillBurnDur, 'heroSkill');
+        this.hurtEnemy(e, dmg, skillType, { kind: 'heroSkill' });
+        if (e.alive) {
+          if (def.skillStun && def.skillStun > 0) e.stunUntil = Math.max(e.stunUntil, this.time + def.skillStun);
+          if (def.skillBurnDps > 0 && def.skillBurnDur > 0) this.applyBurn(e, def.skillBurnDps, def.skillBurnDur, 'heroSkill');
+        }
         hit++;
       }
     }
+    // self heal (every hero recovers a share of max hp on cast)
     h.hp = Math.min(h.maxHp, h.hp + h.maxHp * def.skillHealPct);
+    // sanctuary (Livia): also mend every soldier inside the ring
+    if (def.skillAllyHealPct && def.skillAllyHealPct > 0) {
+      for (const s of this.soldiers) {
+        if (!s.alive || s.hp <= 0 || s.hp >= s.maxHp) continue;
+        if (Math.hypot(s.x - h.x, s.y - h.y) > radius) continue;
+        s.hp = Math.min(s.maxHp, s.hp + s.maxHp * def.skillAllyHealPct);
+        this.emit({ type: 'heal', x: s.x, y: s.y - 8 });
+      }
+    }
     h.skillCd = h.skillCdMax;
     h.skillAnim = 0.45;
     this.stats.heroSkillCasts += 1;
@@ -1231,10 +1251,12 @@ export class Battle {
         h.moveTargetY = null;
       }
     }
+    const def = h.def;
+    const ranged = def.attackType === 'ranged';
     if (arrived) {
       h.moving = false;
-      // block nearby unblocked ground enemies
-      if (h.blockedIds.length < HERO_BLOCK_MAX) {
+      // melee heroes block nearby unblocked ground enemies (rangers stand clear)
+      if (!ranged && h.blockedIds.length < HERO_BLOCK_MAX) {
         for (const e of this.enemies) {
           if (h.blockedIds.length >= HERO_BLOCK_MAX) break;
           if (!e.alive || e.flying || e.blockedByKind) continue;
@@ -1250,20 +1272,38 @@ export class Battle {
     this.releaseFarHeroBlocks();
     if (!h.alive) return;
 
+    // ---- support aura: periodic mend for nearby soldiers (Livia) ----
+    if (def.auraHeal) {
+      h.auraTimer -= dt;
+      if (h.auraTimer <= 0) {
+        h.auraTimer = def.auraHeal.interval;
+        const au = def.auraHeal;
+        for (const s of this.soldiers) {
+          if (!s.alive || s.hp <= 0 || s.hp >= s.maxHp) continue;
+          if (Math.hypot(s.x - h.x, s.y - h.y) > au.radius) continue;
+          s.hp = Math.min(s.maxHp, s.hp + au.amount);
+          this.emit({ type: 'heal', x: s.x, y: s.y - 8 });
+        }
+      }
+    }
+
     // ---- attack ----
     h.attackTimer -= dt;
     let target: Enemy | undefined;
-    for (const id of h.blockedIds) {
-      const e = this.enemyById(id);
-      if (e && e.alive) {
-        target = e;
-        break;
+    if (!ranged) {
+      for (const id of h.blockedIds) {
+        const e = this.enemyById(id);
+        if (e && e.alive) {
+          target = e;
+          break;
+        }
       }
     }
     if (!target) {
-      let bestD = h.range + 8;
+      let bestD = h.range + (ranged ? 0 : 8);
       for (const e of this.enemies) {
         if (!e.alive) continue;
+        if (ranged && e.flying && def.flyHit === false) continue;
         const d = Math.hypot(e.x - h.x, e.y - h.y);
         if (d < bestD) {
           bestD = d;
@@ -1275,9 +1315,28 @@ export class Battle {
       h.attackTimer = h.attackInterval;
       h.attackAnim = 0.28;
       h.facing = target.x >= h.x ? 1 : -1;
-      const dmg = h.dmg;
-      this.hurtEnemy(target, dmg, 'physical', { kind: 'hero' });
-      this.emit({ type: 'hit', kind: 'hero', x: (h.x + target.x) / 2, y: target.y - 10 });
+      const dtype = def.damageType ?? 'physical';
+      if (ranged) {
+        const style = def.id === 'lyra' ? 'arrow' : def.id === 'sera' ? 'orb' : 'star';
+        this.emit({ type: 'heroShot', style, x1: h.x, y1: h.y - 14, x2: target.x, y2: target.y - 10 });
+        this.hurtEnemy(target, h.dmg, dtype, { kind: 'hero' });
+        this.emit({ type: 'hit', kind: 'hero', x: target.x, y: target.y - 10 });
+        // splash (Sera's star-fall bursts on impact)
+        if (def.splash && def.splash > 0) {
+          const sx = target.x;
+          const sy = target.y;
+          for (const o of this.enemies) {
+            if (o === target || !o.alive) continue;
+            if (o.flying && def.flyHit === false) continue;
+            if (Math.hypot(o.x - sx, o.y - sy) <= def.splash) {
+              this.hurtEnemy(o, h.dmg * 0.5, dtype, { kind: 'hero' });
+            }
+          }
+        }
+      } else {
+        this.hurtEnemy(target, h.dmg, dtype, { kind: 'hero' });
+        this.emit({ type: 'hit', kind: 'hero', x: (h.x + target.x) / 2, y: target.y - 10 });
+      }
     }
   }
 

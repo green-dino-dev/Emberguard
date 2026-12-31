@@ -1,7 +1,7 @@
 import type { EnemyDef } from '../core/types';
 
 // ---------------------------------------------------------------------------
-// 13 regular enemies + 3 bosses = 16 entries
+// 18 regular enemies + 6 bosses = 24 entries
 // ---------------------------------------------------------------------------
 export const ENEMIES: EnemyDef[] = [
   {
@@ -139,6 +139,64 @@ export const ENEMIES: EnemyDef[] = [
     summon: { type: 'drake', count: 1, interval: 9, firstDelay: 5, maxTotal: 8 },
     enrage: true,
   },
+  {
+    id: 'oathbreaker', name: '背誓骑士', title: '白袍圣座的铁拳', family: 'oathbreaker',
+    desc: '立下血誓、背弃旧主的重甲骑士，护甲极高，受伤后愈战愈勇。',
+    lore: '他们曾是王都的近卫，在王冠与圣座之间选择了后者。白袍之下仍是王国的制式板甲，只是胸前的火徽被刮去，换成了圣座的无冠之眼。',
+    hint: '护甲 10、魔抗低。法师塔与灼烧是主力；他们生命过半后会狂暴，尽量在远处削减数量。',
+    hp: 560, speed: 38, armor: 10, mr: 0.15, dmg: 28, attackInterval: 1.45, gold: 34, region: 'crown', scale: 1.25, enrage: true,
+  },
+  {
+    id: 'inquisitor', name: '白袍审判官', title: '圣座的裁决之手', family: 'inquisitor',
+    desc: '在后方投掷圣焰裁决的审判官，远程攻击士兵与英雄，魔法抗性不俗。',
+    lore: '审判官们坚信「火只属于配得上它的人」。他们念着祷词把火凝成光矛，掷向一切被圣座判定为异端的人——包括归来的守誓骑士。',
+    hint: '远程魔法攻击且魔抗 40%。用弓箭塔或游侠物理输出尽快点杀。',
+    hp: 270, speed: 46, armor: 1, mr: 0.4, dmg: 10, attackInterval: 1.35, gold: 24, region: 'crown',
+    ranged: { range: 96, dmg: 22, interval: 1.6, projSpeed: 260, dmgType: 'magic' },
+  },
+  {
+    id: 'chaplain', name: '白袍祭司', title: '熄火弥撒的主祭', family: 'chaplain',
+    desc: '为周围友军持续恢复生命的白袍祭司，一次最多治疗 4 名友军。',
+    lore: '他们主持熄火弥撒，把「火会熄、王会朽」的教义唱得温柔而坚定。只要主祭还在吟唱，倒下的白袍就会一次次重新站起。',
+    hint: '治疗范围 82、最多 4 人。优先用陨星审判或刺客集火清除，再处理前排。',
+    hp: 320, speed: 42, armor: 2, mr: 0.45, dmg: 10, attackInterval: 1.5, gold: 28, region: 'crown',
+    heal: { amount: 34, radius: 82, interval: 2.0, maxTargets: 4 },
+  },
+  {
+    id: 'eclipse', name: '蚀影', title: '长夜的飞蛾', family: 'eclipse',
+    desc: '从熄火之阵中飞出的幽影，无视地形与阻拦，魔抗很高，直扑守备之火。',
+    lore: '它们是被抽走的火光在夜空里留下的影子。初火吞下越多的火，它们便越凝实、越饥饿。',
+    hint: '飞行且魔抗 50%。法师塔难以伤到它们，请用弓箭塔、游侠或物理技能应对。',
+    hp: 280, speed: 68, armor: 2, mr: 0.5, dmg: 18, attackInterval: 1.1, gold: 22, region: 'longnight', flying: true, scale: 1.15,
+  },
+  {
+    id: 'duskblade', name: '暮刃刺客', title: '长夜的影子', family: 'duskblade',
+    desc: '速度极快、攻击极高的幽影刺客，会疯狂撕咬拦住他们的士兵与英雄。',
+    lore: '长夜降临时，王都的影子学会了拿刀。它们循着活人的火光而来，动作快得像一声没来得及出口的惊呼。',
+    hint: '速度 96、伤害高但生命偏低。用冰控以外的控制与高爆发在接触前削减数量，不要只靠低级民兵硬挡。',
+    hp: 240, speed: 96, armor: 1, mr: 0.3, dmg: 30, attackInterval: 1.25, gold: 20, region: 'longnight',
+  },
+  {
+    id: 'boss5', name: '无冕主教·瓦尔莫', title: '圣座的无冠之王', family: 'boss5',
+    desc: '白金王都的摄政者、白袍圣座的最高主教，双抗极高。他以熄火弥撒召唤审判官，以圣焰震爆碾碎防线。',
+    lore: '他是初代盟约的守约祭司的末裔，也是二十年来王国一切灾祸的执笔者。他从不相信自己是在毁灭王国——他相信自己是在把火还给真正的神，然后成为唯一有资格执火的人。他的冠冕不在于头顶，而在于他握着整座王都的火。',
+    hint: '第五位首领：护甲 12、魔抗 50%，会召唤白袍审判官并在狂暴后加快攻势。用圣殿骑士拖住它，把陨星审判留给审判官群，再以真实伤害技能压低血线。',
+    hp: 26000, speed: 26, armor: 12, mr: 0.5, dmg: 130, attackInterval: 1.6, gold: 520, livesCost: 5, region: 'crown', boss: true, scale: 2.0,
+    slam: { radius: 80, dmg: 95, interval: 6.4, stun: 2.4, firstDelay: 5 },
+    summon: { type: 'inquisitor', count: 1, interval: 9, firstDelay: 4, maxTotal: 8 },
+    enrage: true,
+  },
+  {
+    id: 'boss6', name: '永夜之影·诺克斯', title: '初火在人间的倒影', family: 'boss6',
+    desc: '初火吞尽王国之火后投下的影子，双抗极高。它召唤蚀影、以夜之震爆眩晕一切，并随时间愈发狂暴。',
+    lore: '诺克斯不是神，也不是魔。它只是初火第一次照见人间时落在地上的那道影子——当王国把借来的火还给初火，影子便有了足够的分量，站起来，想把整个世界拉回没有光的寂静里。',
+    hint: '最终首领：护甲 14、魔抗 55%，会召唤蚀影并在半血后狂暴。物理与法术输出都要齐备，守住每一波蚀影，用圣域与圣火援军稳住阵线，再用陨星审判压低它的血线。',
+    hp: 30000, speed: 27, armor: 14, mr: 0.55, dmg: 150, attackInterval: 1.55, gold: 640, livesCost: 5, region: 'longnight', boss: true, scale: 2.1,
+    slam: { radius: 84, dmg: 110, interval: 6.0, stun: 2.6, firstDelay: 5 },
+    summon: { type: 'eclipse', count: 2, interval: 10, firstDelay: 5, maxTotal: 12 },
+    enrage: true,
+  },
+
 ];
 
 export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

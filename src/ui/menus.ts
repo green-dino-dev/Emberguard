@@ -5,12 +5,14 @@ import { REGIONS, REGION_MAP, calcStars, isLevelUnlocked, isRegionUnlocked, king
 import { ENEMIES, ENEMY_MAP } from '../data/enemies';
 import { TECHS, TECH_BRANCHES, TECH_MAP, techBonus, techCost, techLocked } from '../data/tech';
 import { ACHIEVEMENTS } from '../data/achievements';
-import { HERO_MAP, GLOBAL_SKILLS, heroXpToNext } from '../data/heroes';
+import { HERO_MAP, HEROES, GLOBAL_SKILLS, heroXpToNext, isHeroUnlocked, unlockedHeroCount } from '../data/heroes';
+import { LORE, LORE_MAP, LORE_CATEGORIES, loreProgress } from '../data/lore';
+import { CUTSCENES, CUTSCENE_MAP, speakerColor, speakerRole } from '../data/story';
 import { TOWER_MAP } from '../data/towers';
-import type { Difficulty, EnemyDef, LevelDef, SaveData } from '../core/types';
+import type { Difficulty, EnemyDef, HeroDef, LevelDef, SaveData } from '../core/types';
 import { h, clear, starsHtml, type Child } from './dom';
 import { enemySprite, heroSprite, propSprite, spriteDataUrl, towerSprite } from '../render/sprites';
-import type { UIApi } from './api';
+import type { ModalKind, UIApi } from './api';
 
 // ---------------------------------------------------------------- helpers ---
 export function clearedNormalSet(save: SaveData): Set<string> {
@@ -25,17 +27,27 @@ export function totalStars(save: SaveData, diff: Difficulty = 'normal'): number 
 const ACH_GLYPH: Record<string, string> = {
   flame: '火', shield: '盾', hammer: '锤', book: '典', skull: '骨', star: '星', sword: '剑', leaf: '叶',
   snow: '雪', crown: '冠', meteor: '陨', guardian: '卫', hero: '骑', soldier: '兵', coin: '金', crownstar: '辉',
+  companions: '伴', scroll: '卷', night: '夜', battle: '战',
 };
 const ENEMY_TAGS: { key: keyof EnemyDef; label: string }[] = [
   { key: 'boss', label: '首领' }, { key: 'flying', label: '飞行' }, { key: 'ranged', label: '远程' },
   { key: 'heal', label: '治疗' }, { key: 'summon', label: '召唤' }, { key: 'slam', label: '震地' }, { key: 'enrage', label: '狂暴' },
 ];
 
+const LEVEL_ART_IDS = [
+  'goblin', 'wolfrider', 'boss1',
+  'orc_armored', 'axethrower', 'boss2',
+  'cultist', 'drake', 'boss3',
+  'golem', 'drake', 'boss4',
+  'oathbreaker', 'inquisitor', 'boss5',
+  'duskblade', 'boss6', 'boss6',
+];
+
 function levelArt(level: LevelDef): string {
   const idx = LEVELS.indexOf(level);
-  const isBossLevel = idx % 3 === 2;
-  const ids = ['goblin', 'wolfrider', 'boss1', 'orc_armored', 'axethrower', 'boss2', 'cultist', 'drake', 'boss3', 'golem', 'drake', 'boss4'];
-  const spr = enemySprite(ids[idx] ?? 'goblin');
+  const id = LEVEL_ART_IDS[idx] ?? 'goblin';
+  const isBossLevel = id.startsWith('boss');
+  const spr = enemySprite(id);
   const scale = isBossLevel || spr.width > 24 ? 1 : 2;
   const c = document.createElement('canvas');
   c.width = spr.width * scale;
@@ -91,10 +103,11 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   screen.append(embers);
 
   const content = h('div', { class: 'menu-content' });
-  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.2 正式版' }));
+  const activeHeroDef = HERO_MAP[save.activeHero] ?? HERO_MAP.arthur;
+  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.3 正式版' }));
   content.append(h('div', { class: 'menu-title', text: '烬火王庭' }));
   content.append(h('div', { class: 'menu-sub', text: 'THE LAST KINGDOM · 最后的王国' }));
-  content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王座待守。统领最后的烬火骑士，在三条战线筑起防线，夺回被灰烬吞没的王国。' }));
+  content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王冠蒙尘。统领四位守火人，踏过六章征途——从麦浪边境到熄火长夜，揭开幕后二十年的阴谋，在黎明前守住最后一簇火。' }));
 
   const actions = h('div', { class: 'menu-actions' });
   const primary = h('button', {
@@ -123,17 +136,30 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   content.append(mini);
 
   const stats = h('div', { class: 'menu-stats' });
+  const heroProg = save.heroes[save.activeHero] ?? save.hero;
   stats.append(
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-star' }), ' 星辉 ', h('b', { text: `${stars}/${LEVELS.length * 3}` })]),
-    h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-sword' }), ' 骑士 ', h('b', { text: `Lv.${save.hero.level}` })]),
+    h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-sword' }), ` ${activeHeroDef.name.split('·')[0]} `, h('b', { text: `Lv.${heroProg.level}` })]),
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-coin' }), ' 王国金币 ', h('b', { text: `${save.kingdomGold}` })]),
+    h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-book' }), ' 编年史 ', h('b', { text: `${loreProgress(save).got}/${LORE.length}` })]),
   );
   content.append(stats);
 
   // character lineup strip
   const lineup = h('div', { class: 'menu-lineup' });
-  const heroImg = heroSprite();
-  lineup.append(makeImg(heroImg, 3, '英雄亚瑟', -4), makeImg(towerSprite('archer', 4, null), 2, '弓箭塔', 0), makeImg(towerSprite('barracks', 4, 'templar'), 2, '圣殿骑士团', 0), makeImg(towerSprite('mage', 4, null), 2, '法师塔', 0), makeImg(towerSprite('artillery', 4, 'dragon'), 2, '巨龙火炮', 0), makeImg(enemySprite('ogre'), 2, '食人魔', 6), makeImg(enemySprite('boss1'), 1.8, '巨魔王', -4));
+  const heroImg = heroSprite(save.activeHero);
+  lineup.append(
+    makeImg(heroImg, 3, activeHeroDef.name, -4),
+    makeImg(heroSprite('lyra'), 2.3, '莱拉·风语游侠', -2),
+    makeImg(heroSprite('sera'), 2.3, '塞拉·暮星术士', -2),
+    makeImg(heroSprite('livia'), 2.3, '莉薇娅·守灯人', -2),
+    makeImg(towerSprite('archer', 4, null), 2, '弓箭塔', 0),
+    makeImg(towerSprite('barracks', 4, 'templar'), 2, '圣殿骑士团', 0),
+    makeImg(towerSprite('mage', 4, null), 2, '法师塔', 0),
+    makeImg(towerSprite('artillery', 4, 'dragon'), 2, '巨龙火炮', 0),
+    makeImg(enemySprite('oathbreaker'), 1.7, '背誓骑士', 6),
+    makeImg(enemySprite('boss5'), 1.45, '无冕主教', -4),
+  );
   screen.append(content, lineup);
   screen.append(h('div', { class: 'menu-foot', text: '手机请横屏游玩 · 触屏点按即可操作 · 进度自动保存在本机 · 无需联网' }));
   root.append(screen);
@@ -165,13 +191,15 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
 
   // ---- header
   const head = h('div', { class: 'map-head' });
-  const heroDef = HERO_MAP.arthur;
-  const xpNext = heroXpToNext(save.hero.level);
+  const activeHeroId = HERO_MAP[save.activeHero] ? save.activeHero : 'arthur';
+  const heroDef = HERO_MAP[activeHeroId];
+  const heroProg = save.heroes[activeHeroId] ?? save.hero;
+  const xpNext = heroXpToNext(heroProg.level);
   head.append(h('div', { class: 'map-head-title', text: '世界地图' }));
   const res = h('div', { class: 'head-res' });
   res.append(
     h('div', { class: 'res-chip', attrs: { 'data-testid': 'res-gold' } }, [h('i', { class: 'ico ico-coin' }), h('b', { text: `${save.kingdomGold}` }), h('small', { text: '王国金币' })]),
-    h('div', { class: 'res-chip', attrs: { title: `${heroDef.name} · ${heroDef.title}` } }, [h('i', { class: 'ico ico-sword' }), h('b', { text: `Lv.${save.hero.level}` }), h('small', { text: `骑士经验 ${save.hero.xp}/${xpNext}` })]),
+    h('div', { class: 'res-chip', attrs: { title: `${heroDef.name} · ${heroDef.title}`, 'data-testid': 'res-hero' } }, [h('i', { class: 'ico ico-sword' }), h('b', { text: `Lv.${heroProg.level}` }), h('small', { text: `${heroDef.name.split('·')[0]}经验 ${heroProg.xp}/${xpNext}` })]),
     h('div', { class: 'res-chip' }, [h('i', { class: 'ico ico-star' }), h('b', { text: `${totalStars(save)}/${LEVELS.length * 3}` }), h('small', { text: '星辉' })]),
   );
   head.append(res);
@@ -185,7 +213,9 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   techBtn.firstChild!.textContent = '✦';
   hbtns.append(
     techBtn,
+    tab('骑', '英雄', () => api.openModal('heroes'), 'btn-heroes'),
     tab('▤', '图鉴', () => api.openModal('codex'), 'btn-codex'),
+    tab('卷', '编年史', () => api.openModal('lore'), 'btn-lore'),
     tab('★', '成就', () => api.openModal('achievements'), 'btn-achievements'),
     tab('⚙', '设置', () => api.openModal('settings'), 'btn-settings'),
     tab('⌂', '主菜单', () => api.goScreen('menu'), 'btn-menu'),
@@ -282,7 +312,14 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     );
     if (sel.story?.length) {
       brief.append(
-        h('div', { class: 'brief-story', attrs: { 'data-testid': 'brief-story' } }, sel.story.map((line) => h('p', { text: line }))),
+        h('div', { class: 'brief-story', attrs: { 'data-testid': 'brief-story' } }, sel.story.map((line) =>
+          line.who
+            ? h('p', { class: 'story-line has-who' }, [
+                h('b', { class: 'story-who', text: line.who, attrs: { style: `color:${speakerColor(line.who)}` } }),
+                h('span', { text: line.text }),
+              ])
+            : h('p', { class: 'story-line narr', text: line.text }),
+        )),
       );
     }
     brief.append(h('div', { class: 'brief-tip', text: `军师提示：${sel.tip}` }));
@@ -307,6 +344,21 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
       h('div', { class: 'meta-box' }, [h('b', { text: `${kingdomGoldReward(sel.index, diff, 3, !rec?.[diff]?.cleared)}` }), h('span', { text: '王国金币' })]),
     );
     brief.append(meta);
+
+    // active hero strip — the chosen hero takes the field for this battle
+    const heroRow = h('div', { class: 'brief-hero', attrs: { 'data-testid': 'brief-hero' } });
+    const hpImg = h('img', { attrs: { alt: heroDef.name } });
+    hpImg.src = spriteDataUrl(`hero:${activeHeroId}`, 2);
+    hpImg.style.imageRendering = 'pixelated';
+    heroRow.append(
+      hpImg,
+      h('div', { class: 'bh-info' }, [
+        h('b', { text: heroDef.name }),
+        h('small', { text: `${heroDef.roleLabel} · Lv.${heroProg.level} · ${heroDef.skillName}` }),
+      ]),
+      h('button', { class: 'btn btn-sm', text: '更换英雄', attrs: { 'data-testid': 'btn-pick-hero' }, on: { click: () => { api.play('page'); api.openModal('heroes'); } } }),
+    );
+    brief.append(heroRow);
 
     const toggle = h('div', { class: 'diff-toggle' });
     const normalBtn = h('button', {
@@ -335,7 +387,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
 }
 
 // ---------------------------------------------------------------- modals ----
-export function renderModal(root: HTMLElement, api: UIApi, kind: 'tech' | 'codex' | 'achievements' | 'settings' | 'help' | 'credits'): void {
+export function renderModal(root: HTMLElement, api: UIApi, kind: Exclude<ModalKind, null>): void {
   const save = api.save;
   const overlay = h('div', { class: 'overlay', attrs: { 'data-testid': `modal-${kind}` } });
   const close = () => { api.play('click2'); api.closeModal(); };
@@ -346,6 +398,19 @@ export function renderModal(root: HTMLElement, api: UIApi, kind: 'tech' | 'codex
     case 'tech':
       title = '王国科技树';
       body = techBody(api);
+      break;
+    case 'heroes':
+      title = '英雄名册';
+      body = heroesBody(api);
+      break;
+    case 'lore':
+      title = '世界编年史';
+      body = loreBody(api);
+      break;
+    case 'story':
+      title = '';
+      wide = false;
+      body = storyBody(api);
       break;
     case 'codex':
       title = '怪物图鉴';
@@ -370,16 +435,20 @@ export function renderModal(root: HTMLElement, api: UIApi, kind: 'tech' | 'codex
       body = creditsBody();
       break;
   }
-  const modal = h('div', { class: `modal${wide ? ' wide' : ''}` });
-  modal.append(
-    h('div', { class: 'modal-head' }, [
-      h('div', { class: 'modal-title', text: title }),
-      h('button', { class: 'modal-close', text: '✕', attrs: { 'aria-label': '关闭', 'data-testid': 'modal-close' }, on: { click: close } }),
-    ]),
-  );
-  const bodyWrap = h('div', { class: 'modal-body' });
-  bodyWrap.append(body);
-  modal.append(bodyWrap);
+  const modal = h('div', { class: `modal${wide ? ' wide' : ''}${kind === 'story' ? ' story-modal' : ''}` });
+  if (kind === 'story') {
+    modal.append(body);
+  } else {
+    modal.append(
+      h('div', { class: 'modal-head' }, [
+        h('div', { class: 'modal-title', text: title }),
+        h('button', { class: 'modal-close', text: '✕', attrs: { 'aria-label': '关闭', 'data-testid': 'modal-close' }, on: { click: close } }),
+      ]),
+    );
+    const bodyWrap = h('div', { class: 'modal-body' });
+    bodyWrap.append(body);
+    modal.append(bodyWrap);
+  }
   overlay.append(modal);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) close();
@@ -531,6 +600,215 @@ function achievementsBody(save: SaveData): HTMLElement {
   return wrap;
 }
 
+// ------------------------------------------------------------ hero roster ---
+function heroesBody(api: UIApi): HTMLElement {
+  const save = api.save;
+  const wrap = h('div', { class: 'hero-wrap' });
+  if (!api.heroSel || !HERO_MAP[api.heroSel]) api.heroSel = HERO_MAP[save.activeHero] ? save.activeHero : 'arthur';
+  wrap.append(h('div', {
+    class: 'brief-tip', attrs: { 'data-testid': 'hero-tip' },
+    text: `已招募 ${unlockedHeroCount(save)}/${HEROES.length} 位守火人。每位英雄有独立的等级、攻击方式与技能：近战英雄站在路上拦截敌人，远程英雄在后方输出、不阻挡敌人。点击「出战」即可在下一场战斗换上他。`,
+  }));
+  const grid = h('div', { class: 'hero-grid' });
+  for (const def of HEROES) {
+    const unlocked = isHeroUnlocked(save, def.id);
+    const prog = save.heroes[def.id] ?? { level: 1, xp: 0 };
+    const active = save.activeHero === def.id;
+    const nextXp = heroXpToNext(prog.level);
+    const card = h('div', {
+      class: `hero-roster${active ? ' active' : ''}${unlocked ? '' : ' locked'}${api.heroSel === def.id ? ' selected' : ''}`,
+      attrs: { 'data-testid': `hero-${def.id}`, style: `--hacc:${def.accent}` },
+      on: {
+        click: () => {
+          if (!unlocked || api.heroSel === def.id) return;
+          api.play('page');
+          api.heroSel = def.id;
+          api.rerender();
+        },
+      },
+    });
+    const img = h('img', { class: `hero-roster-art${unlocked ? '' : ' silhouette'}`, attrs: { alt: unlocked ? def.name : '未知守火人' } });
+    img.src = spriteDataUrl(`hero:${def.id}`, 3);
+    img.style.imageRendering = 'pixelated';
+    const head = h('div', { class: 'hero-roster-head' }, [
+      h('b', { text: unlocked ? def.name : '？？？' }),
+      h('small', { text: `${def.title} · ${def.roleLabel}` }),
+    ]);
+    if (active) head.append(h('span', { class: 'hero-flag', text: '出战中' }));
+    card.append(img, head);
+    if (!unlocked) {
+      card.append(h('p', { class: 'hero-roster-desc', text: '这位守火人尚未加入征途。' }));
+      card.append(h('div', { class: 'hero-roster-lock', attrs: { 'data-testid': `lock-${def.id}` }, text: `🔒 ${def.unlockText}` }));
+      card.append(h('button', { class: 'btn btn-sm hero-pick', text: '尚未招募', attrs: { 'data-testid': `pick-${def.id}`, disabled: 'disabled' } }));
+    } else {
+      card.append(h('p', { class: 'hero-roster-desc', text: def.desc }));
+      const lvRow = h('div', { class: 'hero-roster-lv' });
+      lvRow.append(
+        h('span', { text: `Lv.${prog.level}` }),
+        h('i', { class: 'hero-xp-bar' }, [h('b', { attrs: { style: `width:${Math.min(100, Math.round((prog.xp / nextXp) * 100))}%` } })]),
+        h('small', { text: `${prog.xp}/${nextXp} 经验` }),
+      );
+      card.append(lvRow);
+      const stats = h('div', { class: 'hero-roster-stats' });
+      const st = (k: string, v: string) => stats.append(h('span', {}, [k, h('b', { text: v })]));
+      st('生命', `${def.hp}`); st('攻击', `${def.dmg}`); st('护甲', `${def.armor}`); st('射程', `${def.range}`); st('攻速', `${def.attackInterval}s`);
+      card.append(stats);
+      card.append(h('div', { class: 'hero-roster-skill' }, [
+        h('b', { text: `${def.skillName}（Q）` }),
+        h('span', { text: def.skillDesc }),
+        h('small', { text: `冷却 ${def.skillCooldown} 秒` }),
+      ]));
+      const btn = h('button', {
+        class: `btn btn-sm hero-pick${active ? '' : ' btn-primary'}`,
+        text: active ? '✓ 已出战' : '出战',
+        attrs: active ? { 'data-testid': `active-${def.id}`, disabled: 'disabled' } : { 'data-testid': `pick-${def.id}` },
+        on: { click: (e) => { e.stopPropagation(); api.selectHero(def.id); } },
+      });
+      card.append(btn);
+    }
+    grid.append(card);
+  }
+  wrap.append(grid);
+  return wrap;
+}
+
+// ------------------------------------------------------------ world book ---
+function loreBody(api: UIApi): HTMLElement {
+  const save = api.save;
+  if (!LORE_CATEGORIES.some((c) => c.id === api.loreCat)) api.loreCat = 'chapter';
+  const wrap = h('div', { class: 'lore-wrap' });
+  const all = loreProgress(save);
+  const catDef = LORE_CATEGORIES.find((c) => c.id === api.loreCat) ?? LORE_CATEGORIES[0];
+  wrap.append(h('div', {
+    class: 'brief-tip', attrs: { 'data-testid': 'lore-progress' },
+    text: `世界编年史：已收集 ${all.got}/${all.total} 条 · ${catDef.desc}。走过更多战役、换一位英雄再战，缺失的篇章会逐步显形。`,
+  }));
+  const tabs = h('div', { class: 'lore-tabs' });
+  for (const c of LORE_CATEGORIES) {
+    const p = loreProgress(save, c.id);
+    tabs.append(h('button', {
+      class: `lore-tab${api.loreCat === c.id ? ' active' : ''}`,
+      attrs: { 'data-testid': `lore-tab-${c.id}` },
+      on: { click: () => { api.play('page'); api.loreCat = c.id; api.loreSel = null; api.rerender(); } },
+    }, [h('b', { text: `${c.glyph} ${c.name}` }), h('small', { text: `${p.got}/${p.total}` })]));
+  }
+  wrap.append(tabs);
+  const entries = LORE.filter((e) => e.cat === api.loreCat);
+  const cur = api.loreSel ? LORE_MAP[api.loreSel] : null;
+  if (!cur || cur.cat !== api.loreCat) {
+    const firstOpen = entries.find((e) => e.unlocked(save)) ?? entries[0];
+    api.loreSel = firstOpen?.id ?? null;
+  }
+  const list = h('div', { class: 'lore-list', attrs: { 'data-testid': 'lore-list' } });
+  for (const e of entries) {
+    const known = e.unlocked(save);
+    list.append(h('button', {
+      class: `lore-item${api.loreSel === e.id ? ' selected' : ''}${known ? '' : ' locked'}`,
+      attrs: { 'data-testid': `lore-item-${e.id}` },
+      on: { click: () => { api.play('click'); api.loreSel = e.id; api.rerender(); } },
+    }, [
+      h('b', { text: known ? e.title : '？？？' }),
+      h('small', { text: known ? (e.subtitle ?? '') : `🔒 ${e.how}` }),
+    ]));
+  }
+  const detail = h('div', { class: 'lore-detail', attrs: { 'data-testid': 'lore-detail' } });
+  const sel = api.loreSel ? LORE_MAP[api.loreSel] : null;
+  if (!sel) {
+    detail.append(h('div', { class: 'lore-empty', text: '暂无条目' }));
+  } else if (!sel.unlocked(save)) {
+    detail.append(
+      h('div', { class: 'lore-cat', text: `${catDef.name} · 未解锁` }),
+      h('h3', { text: '？？？' }),
+      h('div', { class: 'lore-sub', text: '尚未发现的历史' }),
+      h('p', { class: 'lore-text', text: '这一页还藏在王国的迷雾里。' }),
+      h('div', { class: 'lore-hint', attrs: { 'data-testid': 'lore-how' }, text: `解锁方式：${sel.how}` }),
+    );
+  } else {
+    detail.append(
+      h('div', { class: 'lore-cat', text: `${catDef.name} · 已收集` }),
+      h('h3', { text: sel.title }),
+      h('div', { class: 'lore-sub', text: sel.subtitle ?? '' }),
+      ...sel.text.split('\n\n').map((p) => h('p', { class: 'lore-text', text: p })),
+    );
+  }
+  wrap.append(h('div', { class: 'lore-cols' }, [list, detail]));
+  // chapter cutscene replay shelf
+  const replay = h('div', { class: 'story-replay' });
+  replay.append(h('div', { class: 'brief-sec', text: '章节过场回放' }));
+  const row = h('div', { class: 'story-replay-row' });
+  for (const c of CUTSCENES) {
+    const seen = save.seenStory.includes(c.id);
+    const open = seen || c.when(save);
+    row.append(h('button', {
+      class: `story-replay-btn${seen ? '' : open ? ' ready' : ' locked'}`,
+      attrs: { 'data-testid': `replay-${c.id}`, title: open ? `${c.chapter} · ${c.title}` : '继续推进征途后解锁' },
+      on: { click: () => { if (!open) { api.play('click2'); return; } api.play('page'); api.watchStory(c.id); } },
+    }, [
+      h('small', { text: c.chapter }),
+      h('b', { text: open ? c.title : '？？？' }),
+      h('i', { text: seen ? '重温' : open ? '新' : '🔒' }),
+    ]));
+  }
+  replay.append(row);
+  wrap.append(replay);
+  return wrap;
+}
+
+// ---------------------------------------------------------- story player ---
+function storyBody(api: UIApi): HTMLElement {
+  const c = (api.storyId && CUTSCENE_MAP[api.storyId]) || CUTSCENES[0];
+  const lines = c.lines;
+  const idx = Math.max(0, Math.min(lines.length - 1, api.storyLine));
+  const line = lines[idx];
+  const last = idx >= lines.length - 1;
+  const stage = h('div', {
+    class: 'story-stage',
+    attrs: { 'data-testid': 'story-stage', style: `--sacc:${line.who ? speakerColor(line.who) : '#ffd76a'}` },
+  });
+  stage.append(
+    h('div', { class: 'story-chapter', text: `${c.chapter}${c.subtitle ? ` · ${c.subtitle}` : ''}` }),
+    h('div', { class: 'story-title', text: c.title }),
+  );
+  if (idx > 0) {
+    const prev = h('div', { class: 'story-prev' });
+    for (let i = Math.max(0, idx - 2); i < idx; i++) {
+      const l = lines[i];
+      prev.append(h('p', {}, [
+        l.who ? h('b', { attrs: { style: `color:${speakerColor(l.who)}` }, text: `${l.who}：` }) : null,
+        l.text,
+      ]));
+    }
+    stage.append(prev);
+  }
+  const lineBox = h('div', { class: 'story-linebox', attrs: { 'data-testid': 'story-line' } });
+  if (line.who) {
+    const role = speakerRole(line.who);
+    lineBox.append(h('div', { class: 'story-speaker' }, [
+      h('b', { attrs: { style: `color:${speakerColor(line.who)}` }, text: line.who }),
+      role ? h('small', { text: role }) : null,
+    ]));
+  } else {
+    lineBox.append(h('div', { class: 'story-speaker narr' }, [h('b', { text: '旁白' })]));
+  }
+  lineBox.append(h('p', { class: 'story-text', text: line.text }));
+  stage.append(lineBox);
+  const dots = h('div', { class: 'story-dots' });
+  for (let i = 0; i < lines.length; i++) dots.append(h('i', { class: i === idx ? 'on' : i < idx ? 'done' : '' }));
+  const controls = h('div', { class: 'story-controls' });
+  controls.append(
+    h('span', { class: 'story-count', attrs: { 'data-testid': 'story-count' }, text: `${idx + 1} / ${lines.length}` }),
+    h('button', { class: 'btn btn-sm', text: '跳过', attrs: { 'data-testid': 'story-skip' }, on: { click: () => api.skipStory() } }),
+    h('button', { class: 'btn btn-primary', text: last ? '结束 · 合上这一页' : '下一句 ▸', attrs: { 'data-testid': 'story-next' }, on: { click: () => api.advanceStory() } }),
+  );
+  stage.append(dots, controls);
+  // tapping anywhere on the stage advances, like a visual novel
+  stage.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    api.advanceStory();
+  });
+  return stage;
+}
+
 function settingsBody(api: UIApi): HTMLElement {
   const save = api.save;
   const wrap = h('div', {});
@@ -581,19 +859,39 @@ function settingsBody(api: UIApi): HTMLElement {
   return wrap;
 }
 
+function heroHelpLine(def: HeroDef): string {
+  return `<b>${def.name}</b>（${def.roleLabel} · ${def.title}）：${def.desc} 技能 <b>${def.skillName}</b>（<kbd>Q</kbd>）——${def.skillDesc}`;
+}
+
 function helpBody(): HTMLElement {
   const grid = h('div', { class: 'help-grid' });
   const sec = (title: string, lines: string[]) => h('div', {}, [h('h4', { text: title }), ...lines.map((l) => h('div', { html: l }))]);
   grid.append(
-    sec('目标', ['敌人沿道路涌向<b>守备之火</b>，漏过会损失生命。守住全部波次即可获胜；生命归零则失败。', '生命越完整星级越高：全守住 ★★★，损失不超过 40% ★★。']),
+    sec('目标', [
+      '敌人沿道路涌向<b>守备之火</b>，漏过会损失生命。守住全部波次即可获胜；生命归零则失败。',
+      '全篇共 <b>6 大区域 · 18 个关卡</b>：从翠绿边境一路打到白金王都，最终在熄火长夜中迎战永夜之影，守住国王与最后一簇火。',
+      '生命越完整星级越高：全守住 ★★★，损失不超过 40% ★★。',
+    ]),
+    sec('四位守火人', [
+      '开局只有<b>亚瑟</b>；通关「翠绿边境」「霜铁要塞」「烬火王庭」后，<b>莱拉、塞拉、莉薇娅</b>会陆续加入。点击地图右上角「英雄」或简报里的「更换英雄」随时切换。',
+      '点击地面指挥英雄移动，英雄会自动攻击附近敌人。<b>近战</b>英雄会站在路上拦截地面敌人；<b>远程</b>英雄不阻挡敌人，但能射击飞行单位，并在更远处输出。',
+      `每位英雄独立升级（局外经验来自每场战斗，最高 Lv.12），并拥有各自的 <kbd>Q</kbd> 技能：<br>${HEROES.map(heroHelpLine).join('<br>')}`,
+    ]),
     sec('建造与升级', ['点击战场上的<b>圆形石台</b>，在环形菜单中选择防御塔（<kbd>1</kbd>~<kbd>4</kbd>）。', '点击已建成的塔可<b>升级</b>（4 级）、选择 2 条<b>专精</b>分支之一，或<b>出售</b>（返还 70%）。']),
     sec('四种防御塔', [TOWERS_HELP()]),
-    sec('敌人与克制', ['<b>飞行</b>敌人无视士兵与火炮，用弓箭塔、法师塔或技能应对；<b>重甲</b>敌人需要法师塔或真实伤害。', '治疗者、萨满与首领需要优先集火；<b>符文石魔</b>双抗极高，靠英雄技能与集火磨平。']),
-    sec('英雄亚瑟', ['点击地面即可指挥亚瑟移动，他会自动攻击附近的敌人并拦截地面敌人。', '<kbd>Q</kbd> 或点击英雄技能：<b>圣焰斩</b>（范围真实伤害 + 灼烧 + 回血）。阵亡后会在出发点复活。']),
+    sec('敌人与克制', [
+      '<b>飞行</b>敌人无视士兵与火炮，用弓箭塔、法师塔、远程英雄或技能应对；<b>重甲</b>敌人需要法师塔或真实伤害。',
+      '治疗者、萨满与首领需要优先集火；<b>符文石魔</b>双抗极高，靠英雄技能与集火磨平。',
+      '王都篇新增<b>背誓骑士</b>（重甲）、<b>白袍审判官</b>（远程）、<b>白袍祭司</b>（群体治疗）、<b>蚀影</b>（高速飞行）、<b>暮刃刺客</b>（高攻速）；终章首领<b>无冕主教</b>与<b>永夜之影</b>分阶段作战，注意保留爆发技能。',
+    ]),
     sec('全局技能', ['<kbd>W</kbd> <b>圣火援军</b>：召唤 3 名守卫拦截地面敌人 18 秒。', '<kbd>E</kbd> <b>陨星审判</b>：1.1 秒后陨星坠落，造成巨额范围伤害并眩晕。']),
+    sec('编年史与章节过场', [
+      '每通关一个关键关卡，都会解锁一段<b>章节过场</b>与《世界编年史》条目；过场可在「编年史」里回放。编年史共 30 条，分为章节 / 世界 / 人物 / 秘辛四卷。',
+      '未解锁的条目会显示解锁线索——探索不同关卡、换不同英雄出战，才能拼出完整的真相。',
+    ]),
     sec('手机游玩', ['<b>请横屏</b>：竖屏会显示旋转提示；手机横屏时战场会自动向两侧延展并铺满整个屏幕。进入战斗时会自动尝试全屏，也可在<b>暂停菜单</b>或<b>设置</b>里切换全屏。', '触屏：点<b>＋ 石台</b>建塔，点<b>防御塔</b>升级/专精/出售，点<b>地面</b>移动英雄，点右下角<b>技能</b>后再点战场施放；右上角是倍速、音效与暂停。']),
     sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>4</kbd> 选择塔 · <kbd>Esc</kbd> 取消/暂停。', '手机与平板：直接点按即可完成全部操作。']),
-    sec('波次与奖励', ['点击<b>提前开波</b>可立即召唤下一波，并按剩余准备时间获得额外金币（最多 +12）。', '通关获得<b>王国金币</b>与骑士经验；在科技树中永久强化防御塔、英雄与王国。']),
+    sec('波次与奖励', ['点击<b>提前开波</b>可立即召唤下一波，并按剩余准备时间获得额外金币（最多 +12）。', '通关获得<b>王国金币</b>与当前出战英雄的经验；在科技树中永久强化防御塔、英雄与王国。']),
   );
   return grid;
 }
@@ -607,14 +905,15 @@ function TOWERS_HELP(): string {
 function creditsBody(): HTMLElement {
   const wrap = h('div', { class: 'credits-body' });
   wrap.innerHTML = `
-    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.2</h4>
-    <p>一款原创的网页像素塔防游戏：4 大区域、12 个关卡、4 种基础防御塔（16 种基础形态 + 8 种专精）、13 种普通敌人与 4 位首领、英雄亚瑟、2 个全局技能、科技树、17 项成就与图鉴。</p>
+    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.3</h4>
+    <p>一款原创的网页像素塔防游戏：6 大区域、18 个关卡、4 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助）、4 种基础防御塔（16 种基础形态 + 8 种专精）、18 种普通敌人与 6 位首领、2 个全局技能、科技树、24 项成就、24 张怪物图鉴、30 条世界编年史与 6 段章节过场。</p>
+    <p>故事从麦浪边境的翠绿边境开始，穿过霜铁要塞与灰烬王庭，越过龙脊天险，最终回到白金王都——在那里，守誓骑士亚瑟要揭开一场写了二十年的阴谋，并在熄火长夜降临时，守住国王与最后一簇火。</p>
     <h4>原创声明</h4>
     <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；游戏内的像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单与分享封面所用的主视觉插画为本项目委托 AI 生成、再经人工挑选与合成，仅用于封面与宣传展示。</p>
     <h4>技术栈</h4>
     <p>TypeScript · Vite · 自研确定性战斗内核（Canvas 2D 渲染 + WebAudio 合成）· LocalStorage 存档 · GitHub Pages / GitHub Actions 自动部署。</p>
     <h4>操作</h4>
-    <p>鼠标、键盘与触屏均可游玩；推荐横屏。进度自动保存在本机浏览器。</p>
+    <p>鼠标、键盘与触屏均可游玩；推荐横屏。进度自动保存在本机浏览器，旧版本存档会自动迁移。</p>
   `;
   return wrap;
 }

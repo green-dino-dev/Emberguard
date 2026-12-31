@@ -2,7 +2,7 @@
 // Emberguard — single-file offline build (for publisher / rating hand-off)
 //
 // Usage:  node scripts/build-offline.mjs
-// Output: dist-offline/emberguard-v1.2-offline.html
+// Output: dist-offline/emberguard-v1.3-offline.html
 //
 // Produces ONE self-contained HTML file (JS + CSS + key art inlined as data
 // URLs). Double-click to play in Chrome / Edge / Firefox — no server, no
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TMP = path.join(ROOT, 'dist-offline');
-const OUT_HTML = path.join(TMP, 'emberguard-v1.2-offline.html');
+const OUT_HTML = path.join(TMP, 'emberguard-v1.3-offline.html');
 
 // 1) relative-base production build
 fs.rmSync(TMP, { recursive: true, force: true });

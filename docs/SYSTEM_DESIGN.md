@@ -1,8 +1,50 @@
 # 系统设计（SYSTEM_DESIGN）
 
-> 版本：V1.1　|　实现入口：`src/game/battle.ts`（战斗）、`src/main.ts`（流程 / 视口 / 输入 / 全屏）、`src/ui/*`（交互）
+> 版本：V1.3　|　实现入口：`src/game/battle.ts`（战斗）、`src/main.ts`（流程 / 视口 / 输入 / 全屏 / 过场调度）、`src/ui/*`（交互）
 > 本文档描述每个系统的状态、规则、数据流与边界条件；与代码一一对应，便于后续维护与扩展。
-> V1.1 主要新增：宽屏延展视口（`viewW / offX`）、紧凑手机布局（`compact`）、触屏宽容命中、全屏与横屏锁定、引导高亮 / 提示条 / 按钮图例 / 推荐徽章。详见 §10 与 §13。
+> V1.3 主要新增：多英雄名册与出战切换（§6）、世界编年史（§9.3）、章节过场状态机（§9.4）、存档 v2 迁移（§14）。详见顶部 V1.3 段。
+
+---
+
+## V1.3 更新（2026-12-31）· 多英雄、编年史、章节过场与存档 v2
+
+### 1. 数据与类型
+- `HeroDef` 扩展：`roleLabel / desc / attackType('melee'|'ranged') / damageType / flyHit? / projSpeed? / splash? / skillKind('slash'|'volley'|'nova'|'sanctuary') / skillStun? / skillHealPct / skillAllyHealPct? / auraHeal? / unlockRegion / unlockText / accent`；`HEROES` 由 1 位扩为 4 位（`arthur / lyra / sera / livia`），`HERO_MAP` 索引。
+- `isHeroUnlocked(save, heroId)`：无 `unlockRegion` 恒真；否则要求该区域全部关卡普通通关（`verdant → lyra`、`frostforge → sera`、`ember → livia`）。
+- `ThemeId` 增 `capital / throne / night`；`RegionId` 增 `crown / longnight`；`LEVELS` 扩为 18（`l13 白垩长桥`、`l14 圣焰大教堂`、`l15 王座之间`、`l16 熄火之阵`、`l17 观星高塔`、`l18 初火之座`）。
+- `src/data/lore.ts`：`LORE: LoreEntry[]`（30 条，`cat: 'chapter'|'world'|'figure'|'secret'`，`unlocked(save)` 谓词）；`LORE_CATEGORIES`、`isLoreUnlocked`、`loreProgress`、`unlockedLore`。
+- `src/data/story.ts`：`CUTSCENES: Cutscene[]`（6 段，`id / chapter / subtitle / title / trigger / lines`，`lines: { who?: string; text: string }[]`）；`SPEAKERS` 说话人配色与身份；`speakerColor / speakerRole`；`eligibleCutscenes(save)`、`isCutsceneUnlocked`、`markCutsceneSeen`、`pendingCutscene`。
+
+### 2. 多英雄规则（`battle.ts` / `main.ts`）
+- `new Battle({ level, difficulty, tech, heroId, heroMeta })`：未传 `heroId` 默认 `arthur`；英雄基础属性来自 `HeroDef`，局外加成 `heroMeta.level / xp` 与科技（不灭意志、圣焰之刃）叠加。
+- 每英雄独立局外进度：`save.heroes[id] = { level, xp }`（上限 12）；`save.activeHero` 为出战英雄；`save.hero` 始终镜像 `save.heroes[activeHero]`（兼容旧读取方）。
+- 攻击：
+  - 近战 `arthur`：`range` 内优先路径最靠前敌人，按间隔造成物理伤害；
+  - 远程（`lyra / sera / livia`）：生成 `heroShot` 投射物（按 `heroId` 选择箭矢 / 法球 / 星光样式），**不进入阻挡/阻挡列表**，不阻挡地面敌人；`sera` 命中造成 `splash` 范围伤害；`flyHit` 允许攻击飞行单位；
+  - `livia` 被动 `auraHeal`：每 `interval` 秒治疗 `radius` 内生命比例最低的受伤士兵 `amount` 点。
+- 主动技能（Q，`useHeroSkill`）：`slash`（亚瑟，真实伤害 + 点燃 + 自疗）、`volley`（莱拉，物理群伤 + 眩晕）、`nova`（塞拉，魔法群伤 + 眩晕 + 点燃）、`sanctuary`（莉薇娅，魔法群伤 + 治疗范围内士兵 + 自疗）；冷却各自独立，不共享。
+- 英雄切换：`Game.selectHero(id)` 校验 `HERO_MAP[id]` 与 `isHeroUnlocked` → `setActiveHero(save, id)` → 写存档并重绘；战场 `startLevel` 用 `save.activeHero` 创建战斗；结算 `addHeroXp(save, xp, battle.hero.def.id)` 只记给本场出战英雄。
+- 战斗事件文案（阵亡 / 复活 / 升级等 toast）使用当前 `battle.hero.def.name`。
+
+### 3. 编年史与过场（`main.ts` / `menus.ts`）
+- `Game.modal` 增 `'heroes' | 'lore' | 'story'`；`UIApi` 增 `loreSel / loreCat / heroSel / storyId / storyLine` 与 `selectHero(id) / watchStory(id) / advanceStory() / skipStory()`。
+- 过场状态机：`goScreen('map')` 末尾调用 `maybePlayPendingStory()`——若 `screen==='map'`、无弹窗且 `pendingCutscene(save)` 返回一段未看且已触发的过场，则设 `storyId`、`storyLine=0`、`modal='story'` 并打开播放器。
+- `advanceStory()`：`storyLine < lines.length−1` 时 +1 并播放 `page` 音效；到达末行时播放 `unlock` 并 `finishStory()`。
+- `skipStory()`：直接 `finishStory()`（无 `storyId` 时仅关弹窗）。
+- `finishStory()`：`markCutsceneSeen(save, storyId)` + 写档；若为连播（`storyAuto`）且仍有其他待播过场则自动播下一段，否则关弹窗；回放（`watchStory`）不会重复删除或改写 `seenStory`（去重）。
+- `Esc`：过场弹窗中先 `skipStory()` 再处理其他；`closeModal()` 对 `'story'` 等价于跳过。
+
+### 4. 存档 v2（`src/core/save.ts`）
+- `CURRENT_VERSION = 2`。`defaultSave()` 新增 `heroes`（四英雄 `{level:1,xp:0}`）、`activeHero: 'arthur'`、`seenStory: []`。
+- `migrateSave` 新增 v1 → v2 步骤：旧 `hero` 写入 `heroes.arthur`；`activeHero` 缺省 `'arthur'`；`seenStory` 缺省 `[]`；旧的 `heroLevel` 扁平字段也兼容迁入。
+- 清洗：`heroes` 按 `HEROES` 重建，等级 `clamp(1,12)`、`xp ≥ 0` 取整；`activeHero` 非法或未解锁时回退 `'arthur'`；v2 存档中顶层 `hero` 若被改动则以它覆盖 `heroes[activeHero]`（往返一致）；`seenStory` 去重且过滤非字符串；最后把 `hero` 同步为 `heroes[activeHero]`。
+- 写档：`addHeroXp(save, xp, heroId?)` 只更新 `save.heroes[heroId]`（默认 `activeHero`）并在其为当前英雄时同步 `save.hero`；`setActiveHero(save, heroId)` 切换并同步镜像。
+
+### 5. 界面新增
+- 英雄名册弹窗：4 张 `.hero-roster`（头像 `spriteDataUrl('hero:'+id, 3)`、名称 / 称号 / 定位、简介、等级与经验条、五项属性、技能名与说明 / 冷却、出战 / 尚未招募按钮）；锁定英雄显示 `.silhouette` 与 `🔒 unlockText`。
+- 编年史弹窗：顶部 `lore-progress`；4 个分类页签（含 `got/total`）；左侧条目列表（未解锁显示「？？？」+ 解锁线索）；右侧详情（分类、标题、副标题、分段正文或线索）；底部 6 个过场回放按钮（已看 / 已触发可点，否则锁定）。
+- 过场播放器：`.story-stage`（`--sacc` 随说话人配色）、章节与副标题、标题、前两句字幕、当前台词框（说话人 + 身份 / 旁白）、进度点、`story-count` 与「跳过 / 下一句（末行：结束 · 合上这一页）」。
+- 简报面板：`.brief-hero` 当前英雄（头像、名称、技能）与 `btn-pick-hero`「更换英雄」。
 
 ---
 
@@ -31,7 +73,7 @@
                                                       └─ 失败 ─▶ 结算（重试/地图）
 ```
 
-- `Game.screen`：`'menu' | 'map' | 'battle'`；`Game.modal`：`'tech' | 'codex' | 'achievements' | 'settings' | 'help' | 'credits' | null`。
+- `Game.screen`：`'menu' | 'map' | 'battle'`；`Game.modal`：`'tech' | 'heroes' | 'codex' | 'lore' | 'achievements' | 'settings' | 'help' | 'credits' | 'story' | null`。进入地图且无弹窗时，若有待播章节过场（`pendingCutscene(save)`）则自动打开 `'story'` 播放器。
 - `Battle.phase`：`'prep' | 'wave' | 'victory' | 'defeat'`。
 - 进入战斗：`startLevel(levelId, difficulty)` → 校验解锁与**困难难度门槛**（请求 `hard` 但该关普通未通关时自动回退 `normal`）→ 创建 `Battle(level, diff, save)` → 挂载 HUD 与渲染器 → 播放开场提示与（如为 l1 且未完成教学）教学浮条 → 若为触屏真实用户环境则 `enterImmersive()` 尝试全屏并锁定横屏（V1.1）。
 - 离开战斗：结算或暂停面板中返回地图；销毁 HUD、弹窗（`#modal-root`）与渲染器，保存存档。
@@ -114,15 +156,19 @@ HUD 顶部胶囊显示下一波（或当前准备波）的敌人图标与数量�
   - 首领死亡发放 `gold`、记入 `bossesSlain`；首领出场时发出 `bossEnter` 事件（横幅 + 入场音效）。
 - **状态**：`burn`（灼烧，刷新不叠加；首领吃满时长）、`stun`（眩晕，覆盖取最长）、受击闪白（`hitFlash`）、治疗光效。
 
-## 6. 英雄系统
+## 6. 英雄系统（V1.3：四位守火人）
 
-- 局内属性：`maxHp = round((340 + 9×(局外等级−1)) × (1+0.12×不灭意志))`；`dmg = (26 + 1.5×(局外等级−1)) × (1+0.10×圣焰之刃)`。
-- 移动：玩家点击地面设置目标点，英雄以 `speed=98` 直线移动（不阻挡敌人，不受地形阻挡）；到点停下。触屏点按同样生效（V1.1：触屏/紧凑下英雄自身命中半径 30，点英雄卡或点英雄本体都会选中；其余位置点按即移动）。
-- 自动攻击：`range=40` 内**路径进度最靠前**（最接近终点）的地面或空中敌人，每 `0.9s` 造成 `dmg` 物理伤害。
+- 每位英雄的开局属性（`battle.ts` 创建英雄时）：`maxHp = round((def.hp + meta.hp) × heroHpMult)`，`dmg = (def.dmg + meta.dmg) × heroDmgMult`；`meta = heroMetaBonus(heroMeta.level)`（局外等级每级 +9 生命 / +1.5 攻击），`heroHpMult / heroDmgMult` 来自科技「不灭意志」「圣焰之刃」。局内升级时 `maxHp += def.hpPerLevel`、`dmg += def.dmgPerLevel`。
+- 移动：玩家点击地面设置目标点，英雄以各自 `def.speed` 直线移动（不阻挡敌人，不受地形阻挡）；到点停下。触屏点按同样生效（触屏/紧凑下英雄自身命中半径 30，点英雄卡或点英雄本体都会选中；其余位置点按即移动）。
+- 自动攻击：
+  - `attackType === 'melee'`（亚瑟）：`range` 内路径进度最靠前的敌人，按 `attackInterval` 造成物理伤害；
+  - `attackType === 'ranged'`（莱拉 / 塞拉 / 莉薇娅）：以 `projSpeed` 发射 `heroShot` 投射物（按 `heroId` 选择样式），可命中飞行单位（`flyHit`），**不阻挡、不参与地面阻挡**；塞拉命中时对 `splash` 半径内敌人造成溅射；
+  - 莉薇娅 `auraHeal`：每 `interval` 秒治疗 `radius` 内生命比例最低的受伤士兵 `amount` 点。
 - 经验与升级：对敌造成伤害与击杀获得经验；`xpNext = 60 + 40×(等级−1)`，局内最高 10 级；升级提升生命上限与攻击并回满生命。
-- 技能「圣焰斩」（快捷键 Q / 点击头像按钮）：冷却 22 秒；对半径 84 内所有敌人造成 `dmg × 2.6` **真实伤害**并点燃（18/秒 × 3 秒），同时回复 `18%` 最大生命；释放即进入冷却（无需命中目标）。
-- 阵亡：生命归零 → `alive=false`、`respawnTimer=12`；12 秒后在出生点后方圣火满血复活（若战斗已结束则不复活）。
-- 局外成长：结算按 `heroXpReward(victory, difficulty, levelIndex)` 发放经验到 `save.hero.xp`；`heroXpToNext(lv)=140+(lv−1)×90`，上限 12 级；每级 +9 生命 +1.5 攻击。
+- 主动技能（Q）：`skillKind` 分四种——`slash`（亚瑟：半径 84，`dmg×2.6` 真实伤害 + 点燃 18/秒×3 秒 + 回复 18% 最大生命，冷却 22 秒）、`volley`（莱拉：半径 118，`dmg×2.0` 物理伤害 + 眩晕 1 秒，含飞行，回复 10%，冷却 20 秒）、`nova`（塞拉：半径 108，`dmg×3.0` 魔法伤害 + 眩晕 1.6 秒 + 点燃 22/秒×3 秒，回复 12%，冷却 24 秒）、`sanctuary`（莉薇娅：半径 132，`dmg×1.8` 魔法伤害 + 治疗范围内士兵 35% 最大生命 + 回复自身 30%，冷却 26 秒）；释放即进入冷却（无需命中目标）。
+- 阵亡：生命归零 → `alive=false`、`respawnTimer=def.respawn`（11–13 秒）；在出生点后方圣火满血复活（若战斗已结束则不复活）。
+- 局外成长：结算按 `heroXpReward(victory, difficulty, levelIndex)` 发放经验到**当前出战英雄** `save.heroes[battle.hero.def.id]`（`addHeroXp(save, xp, id)`）；`heroXpToNext(lv)=140+(lv−1)×90`，上限 12 级；每级 +9 生命 +1.5 攻击；`save.hero` 始终镜像 `save.heroes[save.activeHero]`。
+- 切换与解锁：`isHeroUnlocked(save, id)` 按区域通关判定（亚瑟初始；莱拉＝翠绿边境；塞拉＝霜铁要塞；莉薇娅＝烬火王庭）；`setActiveHero(save, id)` 切换当前英雄并同步镜像，未解锁 / 不存在的英雄不可选中。
 
 ## 7. 全局技能
 
@@ -143,21 +189,24 @@ HUD 顶部胶囊显示下一波（或当前准备波）的敌人图标与数量�
 1. 计算星级、是否首次通关（该难度此前未 `cleared`）。
 2. 更新 `save.levels[id][diff]`：`cleared`、`bestStars=max`、`bestLives=max`、`plays++`；胜利时 `wins++`，三星 `perfectClears++`，困难 `hardClears++`。
 3. 发放**王国金币**（仅胜利时发放，公式 `kingdomGoldReward(levelIndex, diff, stars, firstClear) = round((22 + 关卡序号×6 + 星级×8 + 困难(26 + 序号×4)) × (首次通关 ? 1.6 : 1))`）。
-4. 发放**英雄经验**：胜利 `40 + 关卡序号×12 + 困难 25 + 星级×12`；失败 `8 + min(20, floor(击杀数 / 30))`。
+4. 发放**英雄经验**：胜利 `40 + 关卡序号×12 + 困难 25 + 星级×12`；失败 `8 + min(20, floor(击杀数 / 30))`；由 `addHeroXp(save, xp, battle.hero.def.id)` 记入当前出战英雄的 `save.heroes[id]`，并同步 `save.hero` 镜像；结算面板显示该英雄名称与经验增量。
 5. 更新 `stats`（kills、goldEarned、soldierKills、heroKills、heroSkillKills、meteorsCast、guardianCasts、bestMeteorHits、bossesSlain 等）与 `codex`（合并本场 `battle.discovered`，敌人首次生成时即被记录）。
 6. `evaluateAchievements(save, summary)` 返回本次新解锁成就并发放奖励金币。
 7. `writeSave(save)` 落盘；展示结算面板（胜利/失败配色、统计明细、新成就、下一关/重试/地图）。
 
 ### 8.3 解锁
-- 关卡：区域内顺序解锁；区域首关要求上一区域 3 关普通全通。
+- 关卡：区域内顺序解锁；区域首关要求上一区域 3 关普通全通（`verdant → frostforge → ember → dragonpeak → crown → longnight`）。
+- 英雄：区域全部普通通关后解锁对应英雄（见 §6；`isHeroUnlocked`），名册实时显示已招募数量与解锁条件。
 - 困难难度：该关 `normal.cleared === true` 才可进入（界面锁定 + 逻辑回退双保险）。
 - 世界地图读取存档实时刷新：锁定关卡显示锁标，未解锁区域灰化并显示「通关上一章解锁」，困难按钮在未满足条件时显示「🔒 通关普通难度后开放」。
 
-## 9. 科技、成就与图鉴
+## 9. 科技、成就、图鉴与编年史
 
 - **科技树**：12 项（防御塔分支 5 项、英雄与技能分支 4 项、王国分支 3 项），分支 `tower / hero / kingdom`；`techCost` 给下一级价格，`techLocked` 检查前置；购买时校验等级上限、前置与王国金币，扣款、`tech[id]++`、`applyTech()` 写入当前存档并保存；不涉及战斗内即时生效以外的逻辑（科技只在下一场战斗/下一次读档应用，进入战斗时已应用）。
-- **成就**：17 项定义 `check(save, last?)` 与 `progress`；`evaluateAchievements` 只对尚未解锁项判定，解锁即写入时间戳并加王国金币；结算后与打开成就页时均可触发检查。
-- **图鉴**：`save.codex` 存敌人 id；`Battle` 在敌人首次生成时加入 `seen`，结算时合并入 `save.codex`；图鉴页展示未解锁剪影与已解锁详情。
+- **成就**：24 项（V1.3 新增 `a_companions / a_hero_max / a_lore / a_act5 / a_act6 / a_veteran / a_iron`；`a_allstar` 改为 54 星；`a_codex` 收录 18 种）；每项含 `check(save, last?)` 与 `progress`；`evaluateAchievements` 只对尚未解锁项判定，解锁即写入时间戳并加王国金币；结算后与打开成就页时均可触发检查。
+- **图鉴**：24 条（18 常规 + 6 首领）；`save.codex` 存敌人 id；`Battle` 在敌人首次生成时加入 `seen`，结算时合并入 `save.codex`；图鉴页展示未解锁剪影与已解锁详情。
+- **世界编年史（V1.3）**：30 条 / 4 分类；`loreProgress(save)` 返回 `{ got, total, byCat }`，`unlockedLore(save)` 返回已解锁条目；未解锁条目显示「？？？」与 `how` 线索，解锁显示标题、副标题与分段正文（按 `\n\n` 切段）。打开编年史、通关或招募后实时重算，不需要额外存档字段（完全由 `save` 派生）。
+- **章节过场（V1.3）**：`eligibleCutscenes(save)` 按区域通关进度与 `seenStory` 计算「已触发」过场；`pendingCutscene(save)` 返回第一条已触发且未看过的过场（无则 `null`）；`markCutsceneSeen(save, id)` 去重写入 `save.seenStory`；回放入口只对 `isCutsceneUnlocked` 为真的过场开放。
 
 ## 10. 教学、引导与「一眼看懂」提示（V1.1 强化）
 
@@ -166,7 +215,7 @@ HUD 顶部胶囊显示下一波（或当前准备波）的敌人图标与数量�
   2. 塔 1–2 座（`pulse: ''`）：「再建 1~2 座塔：**剑士兵营**（80 金）会派出士兵阻挡地面敌人，**法师塔**（100 金）克制重甲敌人。」
   3. 准备阶段 / 待开波（`waveIndex < 0`，`pulse: 'call'`）：「防线已就绪！点上方 **「提前开波」** 可立刻召唤敌人，并按剩余倒计时奖励额外金币（最多 +12）。」
   4. 前两波（`waveIndex < 2`，`pulse: 'heroSkill'`）：「点击 **战场地面** 即可指挥英雄亚瑟移动；点左下角 **「圣焰斩」**（Q）造成范围真实伤害并回复生命。」
-  5. 之后（`pulse: 'guardian'`）：「右下角两个全局技能：**圣火援军**（W）空投 3 名守卫拦路，**陨星审判**（E）范围伤害 + 眩晕。点击已建的塔可升级、专精（4 级）或出售。」
+  5. 之后（`pulse: 'guardian'`）：「左下角两个全局技能：**圣火援军**（W）空投 3 名守卫拦路，**陨星审判**（E）范围伤害 + 眩晕。点击已建的塔可升级、专精（4 级）或出售。」
 - **引导石台高亮**：`Game.guideSpotFor(b)` 在 `l1 && !save.tutorialDone && waveIndex < 4 && towers.length < 3` 时，取第一条路径 32% 处最近的空石台索引（否则 `null`），随 `ViewState.guideSpot` 交给渲染器；渲染器在该石台画脉冲金环（半径 `17 + sin(t×5)×2.4`）与上下弹跳箭头，建满 3 座塔或进入第 4 波后消失。
 - **空场提示条 `#hint-bar`**：当 `!over && !paused && idle（无菜单选中）&& (waveIndex < 2 || !save.tutorialDone)` 时显示三枚步骤标签「点 **＋ 石台** 建防御塔」「点 **塔** 升级 · 专精 · 出售」「点 **地面** 指挥英雄」；`pointer-events: none`，居中偏右位于英雄卡右缘与技能坞左缘之间，紧凑布局下贴底、教学浮条在其上方。
 - **按钮自解释**：HUD 四键为「图标 + 中文标签」（☰ 菜单 / x1 倍速 / ♪ 音效 / ⏸ 暂停）；英雄技能副标题「灼烧回血」；全局技能副标题「召唤守卫」「范围眩晕」，待施放时改为「点击战场施放」；冷却遮罩覆盖整张技能卡。

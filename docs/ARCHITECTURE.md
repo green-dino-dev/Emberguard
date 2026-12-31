@@ -1,10 +1,48 @@
 # 技术架构（ARCHITECTURE）
 
-> 版本：V1.1　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
+> 版本：V1.3　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
 > 运行时依赖：**零**（`package.json` 没有 `dependencies`，产物仅 HTML/CSS/JS 与两张静态资源）。
-> V1.1 变更概览：宽屏延展渲染（`viewW / offX`）、手机紧凑布局（`compact` / `ui-compact`）、`#modal-root` 承载暂停与结算面板、触屏全屏与横屏锁定。详见 [`CHANGELOG.md`](CHANGELOG.md)。
+> V1.3 变更概览：六章 18 关、四位可选英雄、世界编年史（30 条）、章节过场（6 段）、`CURRENT_VERSION = 2`（含 v1→v2 迁移）。详见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ---
+
+## V1.3 更新（2026-12-31）· 六章史诗、多英雄、编年史与过场
+
+> 版本：V1.3.0。存档结构 `CURRENT_VERSION = 2`：`hero` 迁入 `heroes.arthur`，新增 `heroes / activeHero / seenStory`；V1.0–V1.2 旧档自动迁移，无需手动处理。
+
+### 新增 / 重写模块
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/data/lore.ts`（新） | 30 条世界编年史（chapter 6 / world 8 / figure 8 / secret 8），每条含 `how` 线索与 `unlocked(save)` 谓词；导出 `LORE_CATEGORIES / LORE_MAP / isLoreUnlocked / loreProgress / unlockedLore` |
+| `src/data/story.ts`（新） | 6 段章节过场（`cs_act2…cs_act6 / cs_finale`）、`SPEAKERS` 人物配色与身份、`speakerColor / speakerRole`、`eligibleCutscenes / isCutsceneUnlocked / markCutsceneSeen / pendingCutscene` |
+| `tests/heroes.test.ts`（新） | 7 项英雄机制测试：四英雄生成属性与技能冷却、技能自疗与范围伤害、远程弹道样式与不阻挡、塞拉溅射、莉薇娅光环治疗、四英雄均可通关 l1 |
+| `src/data/heroes.ts` | 由单英雄扩为 `HEROES`（arthur / lyra / sera / livia）+ `HERO_MAP`、`isHeroUnlocked`、`unlockedHeroCount`、`heroMetaBonus`；`HeroDef` 增 `roleLabel / desc / attackType / damageType / flyHit / projSpeed / splash / skillKind / skillStun / skillHealPct / skillAllyHealPct / auraHeal / unlockRegion / unlockText / accent` |
+| `src/data/enemies.ts` | 24 条：新增 `oathbreaker / inquisitor / chaplain / eclipse / duskblade` 与 `boss5 无冕主教·瓦尔莫`、`boss6 永夜之影·诺克斯` |
+| `src/data/waves.ts` | `LEVELS` 扩为 18 关（新增 `l13–l18`、`story` 对白、`rewardBase/Step`、`LATE_HP`）；`REGION_ORDER` 增 `crown / longnight` |
+| `src/data/regions.ts` | 6 区域（新增 `crown 白金王都`、`longnight 熄火长夜`）与解锁链 `verdant → frostforge → ember → dragonpeak → crown → longnight` |
+| `src/data/maps.ts` | 新增 `m13–m18`（`capital / throne / night` 主题，路径、建塔点、道具） |
+| `src/data/achievements.ts` | 24 项（+7：`a_companions / a_hero_max / a_lore / a_act5 / a_act6 / a_veteran / a_iron`；`a_allstar` 改 54 星；`a_codex` 改 18 种） |
+| `src/game/battle.ts` | 多英雄：`heroId` + `heroMeta` 入参、远程 `heroShot`（不阻挡、`flyHit`、溅射）、`auraHeal`、四种 `skillKind`；英雄事件按 `def.name` 输出 |
+| `src/core/save.ts` | `CURRENT_VERSION = 2`；`defaultSave` 增 `heroes / activeHero / seenStory`；`migrateSave` 增 v1→v2 步骤；`addHeroXp(save, xp, heroId?)`、`setActiveHero(save, id)` |
+| `src/core/types.ts` | `RegionId` / `ThemeId` 扩展；`HeroDef` 新字段；`SaveData` 新字段；`LoreEntry / LoreCategory / Cutscene / CutsceneLine` |
+| `src/render/palette.ts` / `actors.ts` | 新主题 `capital / throne / night`；新英雄立绘 `drawLyra / drawSera / drawLivia`、新敌精灵 `drawOathbreaker / drawInquisitor / drawChaplain / drawEclipse / drawDuskblade / drawBoss5 / drawBoss6`（`ENEMY_SIZE` 增补） |
+| `src/ui/menus.ts` | 新增 `heroesBody / loreBody / storyBody` 三种模态；V1.3 主菜单 / 地图头部（7 入口）/ 简报（`brief-hero` 换英雄）/ 帮助 / 制作名单 |
+| `src/ui/battleHud.ts` | `BattleHost.selectHero` → `toggleHeroSelect()`（与英雄名册 `selectHero(id)` 区分） |
+| `src/main.ts` | `selectHero(id) / watchStory(id) / advanceStory() / skipStory() / finishStory() / maybePlayPendingStory()`；`startLevel` 用 `save.activeHero`；`finishBattle` 按出战英雄记经验；`consumeFx` 动态英雄名；`debugInfo` 增加 `id / activeHero / storyId / storyLine` |
+| `src/style.css` | 英雄名册、编年史、过场播放器三套样式 + 紧凑高度适配；`.ico-book`；地图头部 7 键与资源条压缩 |
+
+### 过场调度要点
+
+- `pendingCutscene(save)` 是纯函数：按区域推进顺序返回「已触发且未在 `seenStory` 中」的第一段过场。
+- `goScreen('map')` 末尾调用 `maybePlayPendingStory()`；`finishStory()` 写 `seenStory` 后，若本次是自动播放（`storyAuto`）且仍有待播过场则链式继续，否则关闭弹窗。
+- 回放（`watchStory`）走同一播放器，但不改变自动连播语义；`Esc` 与 `closeModal()` 在 `modal==='story'` 时等价于跳过。
+
+### 测试与文档
+
+- `tests/core.test.ts` 31 → 36 项；`tests/heroes.test.ts` 新增 7 项；`tests/balance.test.ts` 仍 11 项但矩阵扩至 18 关；`e2e/game.spec.ts` 16 → 18 项（新增英雄名册 / 切换 / 实玩与过场 / 编年史断言，18 关双难度通跑）。
+- 文档：README、CHANGELOG、GAME_DESIGN、WORLD_LORE、ART_DIRECTION、SYSTEM_DESIGN、BALANCE、ARCHITECTURE、DEVELOPMENT_PLAN、TEST_REPORT 全部同步到 V1.3；截图新增 20–24。
+
 
 ## V1.2 更新（2026-12-30）· 美术重制 + 第四章「龙脊天险」
 
@@ -53,7 +91,7 @@
 
 1. **数值平衡必须可自动化验证**：任务书要求「可重复运行的战斗模拟测试」评估每座塔输出、每波总生命、精英生存时间、不同组合强度与容错率。Phaser 的场景/Arcade 物理/时间轴都绑定浏览器 `requestAnimationFrame` 与纹理系统，在 Node 中跑无头模拟需要大量桩代码且结果受帧时间影响。自研内核把战斗写成 `tick(dt)` 纯逻辑（不引用 DOM/Canvas），同一套代码既驱动浏览器实时战斗，也被 `tests/balance.test.ts` 在 Node 里直接调用，**测试跑的与玩家玩的是同一份逻辑**。
 2. **确定性**：内核使用可播种随机数（`src/core/combat.ts` 中的 `rng(seed)`，Mulberry32 变体），全部战斗逻辑按模拟时间推进；`tick(dt)` 的结果只取决于输入序列（建造动作、技能时机、固定步长）——同一计划两次模拟的生命、击杀与用时完全一致（有单元测试断言）。
-3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 207.86 KB（gzip 70.16 KB）+ CSS 46.69 KB（gzip 10.37 KB）+ HTML 2.28 KB（gzip 1.07 KB），首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
+3. **产物极小、加载极快**：零运行时依赖，生产包 JS 约 328 KB（gzip 111 KB）+ CSS 约 56 KB（gzip 12 KB）+ HTML 约 2.3 KB，首屏无任何图片/音频请求，弱网与低端手机也能快速进入。
 4. **像素渲染完全可控**：Phaser 的纹理过滤、相机缩放与像素对齐在高分屏上需要反复调参；自研渲染器统一 `imageSmoothingEnabled=false`、`Math.round` 对齐、逻辑坐标缩放，960×540 基准在任意视口下效果一致。
 5. **依赖风险**：Phaser 为单一大版本依赖，Canvas 2D 由浏览器原生提供；事件、HUD、弹窗使用 DOM 构建，天然支持无障碍焦点、文本选择与高 DPI 字体渲染。
 
@@ -93,13 +131,15 @@ Emberguard/
 │   │   └── save.ts             存档读写、迁移、清洗、默认值
 │   ├── data/                   纯数据（设计即数据）
 │   │   ├── towers.ts           4 塔 × 4 级 + 8 专精 + getTowerStats
-│   │   ├── enemies.ts          13 常规 + 3 首领
-│   │   ├── maps.ts             12 张地图：路径点、建塔点、道具、水域、主题
-│   │   ├── waves.ts            12 关波次脚本、关卡元数据、困难加成、波次总生命、剧情对白
-│   │   ├── heroes.ts           英雄亚瑟、全局技能、局外成长公式
+│   │   ├── enemies.ts          18 常规 + 6 首领（24 条）
+│   │   ├── maps.ts             18 张地图（m1–m18）：路径点、建塔点、道具、水域、主题
+│   │   ├── waves.ts            18 关波次脚本、关卡元数据、困难加成、波次总生命、剧情对白
+│   │   ├── heroes.ts           四位守火人与解锁、全局技能、局外成长公式
+   │   ├── lore.ts             世界编年史 30 条（4 分类）与解锁谓词
+   │   ├── story.ts            章节过场 6 段、说话人表与待播调度
 │   │   ├── tech.ts             12 项科技与加成聚合
-│   │   ├── achievements.ts     17 项成就与一次性发奖
-│   │   └── regions.ts          4 区域、星级、王国金币、解锁规则
+│   │   ├── achievements.ts     24 项成就与一次性发奖
+│   │   └── regions.ts          6 区域、星级、王国金币、解锁规则
 │   ├── game/
 │   │   └── battle.ts           ★ 确定性战斗内核（约 1880 行）：波次、敌人、塔、士兵、
 │   │                             投射物、英雄、技能、Boss 机制、胜负判定、Fx 事件
@@ -107,20 +147,21 @@ Emberguard/
 │   │   ├── autoPlayer.ts       脚本化「会玩的玩家」：按计划建造/升级/专精，按启发式放技能与移动英雄
 │   │   └── plans.ts            每关的均衡建塔计划（balancedPlan）
 │   ├── render/
-│   │   ├── palette.ts          9 套主题色板
+│   │   ├── palette.ts          13 套主题色板
 │   │   ├── sprites.ts          程序化像素精灵（敌人/英雄/士兵/塔/道具/图标）与缓存
 │   │   └── renderer.ts         地形预渲染（含宽屏延展背景）、实体排序绘制、特效、伤害数字、震屏、引导石台高亮
 │   ├── ui/
 │   │   ├── dom.ts              el()/txt() 等原生 DOM 工具
 │   │   ├── api.ts              UIApi 接口（ui 与 Game 的解耦契约）
-│   │   ├── menus.ts            主菜单、世界地图、科技树、图鉴、成就、设置、帮助、制作名单
+│   │   ├── menus.ts            主菜单、世界地图、科技树、英雄名册、图鉴、编年史、过场播放器、成就、设置、帮助、制作名单
 │   │   └── battleHud.ts        战斗 HUD、环形菜单、塔面板、暂停、结算、教学
 │   ├── audio/audio.ts          WebAudio 合成音效与四主题循环配乐
 │   ├── style.css               全部界面样式（逻辑 960×540 + 响应式缩放 + 安全区）
 │   └── main.ts                 Game 控制器：状态机、输入、循环、结算、存档、测试钩子
 ├── tests/
-│   ├── core.test.ts            31 项单元测试（公式、路径、存档、解锁、内容完整性…）
-│   └── balance.test.ts         11 项平衡/可通关性模拟测试（输出数值表供 BALANCE.md 引用）
+│   ├── core.test.ts            36 项单元测试（公式、路径、存档 v2 迁移、英雄解锁、编年史与过场、内容完整性…）
+│   ├── heroes.test.ts          7 项英雄机制测试（四英雄属性 / 技能 / 弹道 / 溅射 / 光环）
+│   └── balance.test.ts         11 项平衡/可通关性模拟测试（18 关矩阵，输出数值表供 BALANCE.md 引用）
 ├── e2e/game.spec.ts            Playwright 全流程端到端测试
 ├── docs/                       9 份文档 + screenshots/
 └── .github/workflows/deploy.yml GitHub Pages 自动部署
@@ -178,9 +219,9 @@ requestAnimationFrame(now)
 
 ## 6. 存档与兼容策略
 
-- 键：`localStorage['emberguard.save']`；当前 `CURRENT_VERSION = 1`。
-- 结构（`SaveData`）：`version`、`levels{ [id]: { normal: LevelRecord|null, hard: LevelRecord|null } }`、`kingdomGold`、`tech{12}`、`hero{level,xp}`、`achievements{}`、`stats{17 项}`、`codex[]`、`settings{music,sfx,muted,speed}`、`tutorialDone`。
-- 加载流程 `loadSave()`：读原始 JSON → `migrate()`（`version` 缺失或 0 的旧结构升级到 1）→ `mergeDefaults(defaultSave(), raw)` → `sanitize()`（类型错误回退默认、数值夹取、未知字段保留、关卡 `null` 槽位保留）→ 返回。
+- 键：`localStorage['emberguard.save']`；当前 `CURRENT_VERSION = 2`。
+- 结构（`SaveData`）：`version`（2）、`levels{ [id]: { normal: LevelRecord|null, hard: LevelRecord|null } }`（18 关）、`kingdomGold`、`tech{12}`、`heroes{4 位: {level,xp}}`、`activeHero`、`seenStory[]`、`hero{level,xp}`（活跃英雄镜像）、`achievements{}`、`stats{17 项}`、`codex[]`（24 条）、`settings{music,sfx,muted,speed}`、`tutorialDone`。
+- 加载流程 `loadSave()`：读原始 JSON → `migrateSave()`（`version` 缺失或 0 的旧结构先归一到 1；v1→v2：`hero` 迁入 `heroes.arthur`，补 `activeHero`、`seenStory`）→ `mergeDefaults(defaultSave(), raw)` → 清洗（类型回退默认、数值夹取、未知字段保留、关卡 `null` 槽位保留、`heroes` 按 `HEROES` 重建、`activeHero` 未解锁回退 `arthur`、`seenStory` 去重）→ 返回。
 - **不破坏旧存档的更新规则**（面向后续版本）：
   1. 只增字段、不删不改已有字段含义；新字段必须为旧存档给出默认值（写进 `defaultSave()`）。
   2. 若必须改变结构/含义，把 `CURRENT_VERSION` +1，并在 `migrate()` 末尾追加 `if (s.version === k) { …; s.version = k + 1; }` 的逐步迁移，禁止跳版本改写。
@@ -203,9 +244,10 @@ requestAnimationFrame(now)
 
 | 层级 | 文件 | 覆盖 |
 | --- | --- | --- |
-| 单元 | `tests/core.test.ts`（31 项） | 伤害公式、RNG 确定性、路径几何、存档往返/损坏/迁移/清洗/兼容、星级与王国金币、解锁规则、科技前置与加成、内容完整性（塔、怪、关、英雄、技能、成就） |
-| 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、12 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
-| 端到端 | `e2e/game.spec.ts`（16 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、12 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、手机横屏 932×430 宽屏铺满 + HUD 文字标签 + 空场提示条 + 暂停图例（V1.1 新增）、塔卡即点即清与技能键位置回归（V1.2 新增） |
+| 单元 | `tests/core.test.ts`（36 项） | 伤害公式、RNG 确定性、路径几何、存档往返/损坏/v1→v2 迁移/清洗/兼容、星级与王国金币、解锁规则（6 区域 + 英雄解锁链）、科技前置与加成、内容完整性（塔、24 敌、18 关、4 英雄、24 成就、30 编年史、6 过场触发与去重） |
+| 英雄 | `tests/heroes.test.ts`（7 项） | 四英雄属性与技能冷却、技能自疗 / 范围伤害、远程弹道样式且不阻挡、塞拉溅射、莉薇娅光环治疗、四英雄均可用均衡计划通关 l1 |
+| 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、18 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
+| 端到端 | `e2e/game.spec.ts`（18 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/英雄名册/编年史/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、英雄切换实玩与经验归属（V1.3 新增）、章节过场自动触发/逐句/跳过/回放（V1.3 新增）、18 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、932×430 宽屏铺满 + 7 入口地图头部无溢出 + 暂停图例、塔卡即点即清与技能键位置回归 |
 | 资源 | `scripts/gen-og.mjs`、`scripts/screenshots.mjs` | OG 分享卡与文档截图 |
 
 ## 9. 构建与部署

@@ -23,8 +23,8 @@ export function enemySprite(id: string): HTMLCanvasElement {
   return cache(`enemy:${id}`, () => buildEnemySprite(id, 0));
 }
 
-export function heroSprite(): HTMLCanvasElement {
-  return cache('hero', () => heroCanvas());
+export function heroSprite(id = 'arthur'): HTMLCanvasElement {
+  return cache(`hero:${id}`, () => heroCanvas(id));
 }
 
 export function soldierSprite(kind: 'barracks' | 'guardian', level: number, spec: string | null): HTMLCanvasElement {
@@ -347,6 +347,38 @@ function propPaint(kind: string): HTMLCanvasElement {
       a.p('#4f8a4a', 10, 25).p('#5f9a55', 11, 26).p('#4f8a4a', 18, 17).p('#6faa5f', 19, 18).p('#5f9a55', 17, 26);
       break;
     }
+    case 'obelisk': {
+      // royal obelisk of the white city: marble shaft, gilded pyramidion, lit sigil
+      ground(9, 'rgba(20,18,26,0.3)');
+      a.r('#6f6a76', 6, 26, 16, 4).r('#a9a4b0', 7, 26, 14, 3).r('#e8e2d4', 7, 26, 14, 1).r('#8a8592', 7, 29, 14, 1);
+      a.r('#8a8592', 9, 24, 10, 3).r('#cfc9bc', 10, 24, 8, 2);
+      // tapering shaft
+      for (let i = 0; i < 16; i++) {
+        const hw = 4 - Math.floor(i / 5);
+        a.r(i < 2 ? '#d8d2c4' : '#e8e2d4', 14 - hw, 23 - i, hw * 2, 1);
+        a.r('#b9b3a6', 14 + hw - 2, 23 - i, 2, 1);
+        a.r('#fbf7ea', 14 - hw, 23 - i, 1, 1);
+      }
+      // gilded cap
+      a.r(gold, 12, 4, 4, 3).r(goldHi, 12, 4, 2, 2).p(goldHi, 14, 2).p(gold, 14, 3); a.p(crimson, 14, 5);
+      // glowing sun sigil
+      a.r(emberHot, 14, 12, 1, 5).r(ember, 12, 14, 5, 1).r(gold, 11, 13, 1, 1).r(gold, 16, 13, 1, 1).p(emberHi, 14, 14);
+      a.p(ember, 10, 20).p(emberHi, 18, 19).p(gold, 8, 16);
+      break;
+    }
+    case 'crystal': {
+      // great dusk-crystal cluster of the long night, cold light trapped inside
+      ground(10, 'rgba(6,10,24,0.42)');
+      const cDk = '#2a3a78', cMid = '#4a68c0', cHi = '#9fd0ff', cGlow = '#e8f6ff';
+      a.ln(cDk, 14, 29, 9, 10, 3); a.r(cMid, 8, 11, 2, 17); a.r(cHi, 8, 12, 1, 12);
+      a.ln(cDk, 15, 29, 21, 8, 3); a.r(cMid, 20, 9, 2, 19); a.r(cHi, 20, 10, 1, 13);
+      a.ln(cDk, 14, 28, 14, 4, 3); a.r(cMid, 12, 5, 4, 23); a.r(cHi, 13, 4, 2, 21); a.r(cGlow, 13, 6, 1, 10);
+      a.ln(cDk, 12, 28, 5, 18, 2); a.r(cMid, 5, 19, 2, 9); a.r(cHi, 5, 20, 1, 6);
+      a.ln(cDk, 17, 28, 23, 20, 2); a.r(cMid, 22, 21, 2, 7); a.r(cHi, 22, 22, 1, 4);
+      a.p(cGlow, 13, 9).p(cGlow, 20, 13).p(cGlow, 8, 15).p(cGlow, 14, 20).p(cHi, 21, 23).p(cHi, 5, 24);
+      a.r('#1a2244', 8, 28, 12, 2).r('#2a3a78', 9, 28, 10, 1);
+      break;
+    }
     default: {
       // generic waystone
       ground(7, 'rgba(8,8,10,0.3)');
@@ -376,6 +408,7 @@ export function spriteDataUrl(key: string, scale = 3, bg?: string, pad = 0): str
   let src: HTMLCanvasElement;
   if (key.startsWith('enemy:')) src = enemySprite(key.slice(6));
   else if (key === 'hero') src = heroSprite();
+  else if (key.startsWith('hero:')) src = heroSprite(key.slice(5));
   else if (key.startsWith('soldier:')) {
     const [, kind, a, b] = key.split(':');
     src = soldierSprite(kind as 'barracks' | 'guardian', Number(a) || 1, b && b !== 'null' ? b : null);

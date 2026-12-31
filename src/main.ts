@@ -5,11 +5,13 @@
 // ============================================================================
 import './style.css';
 import { HUD_H, VIEW_H, VIEW_W, WORLD_H } from './core/constants';
-import { addHeroXp, loadSave, resetSave, writeSave } from './core/save';
-import type { Difficulty, SaveData, TowerId } from './core/types';
+import { addHeroXp, loadSave, resetSave, setActiveHero, writeSave } from './core/save';
+import type { Difficulty, LoreCategory, SaveData, TowerId } from './core/types';
 import { Battle, type FxEvent } from './game/battle';
 import { LEVELS, LEVEL_MAP } from './data/waves';
 import { ENEMY_MAP } from './data/enemies';
+import { HERO_MAP, isHeroUnlocked } from './data/heroes';
+import { CUTSCENE_MAP, markCutsceneSeen, pendingCutscene } from './data/story';
 import { kingdomGoldReward, isLevelUnlocked } from './data/regions';
 import { TECH_MAP, techCost, techLocked } from './data/tech';
 import { ACHIEVEMENT_MAP, evaluateAchievements, type BattleSummary } from './data/achievements';
@@ -34,6 +36,11 @@ class Game implements BattleHost, UIApi {
   mapDiff: Difficulty = 'normal';
   mapRegion = null as UIApi['mapRegion'];
   codexSel: string | null = null;
+  loreSel: string | null = null;
+  loreCat: LoreCategory = 'chapter';
+  heroSel: string | null = null;
+  storyId: string | null = null;
+  storyLine = 0;
 
   // --- BattleHost state
   battle!: Battle;
@@ -68,6 +75,8 @@ class Game implements BattleHost, UIApi {
   private resultInfo: ResultInfo | null = null;
   private activeLevelId: string | null = null;
   private activeDiff: Difficulty = 'normal';
+  /** true when the current cutscene was auto-triggered by story progress (chains into the next pending one) */
+  private storyAuto = false;
   private saveDirty = false;
   private lastAutoSave = 0;
 
@@ -223,6 +232,9 @@ class Game implements BattleHost, UIApi {
     }
     this.screen = s;
     this.modal = null;
+    this.storyId = null;
+    this.storyLine = 0;
+    this.storyAuto = false;
     this.clearOverlays();
     this.targeting = null;
     this.buildSpot = null;
@@ -232,6 +244,8 @@ class Game implements BattleHost, UIApi {
     audio.setMusicTheme(s === 'map' ? 'map' : s === 'battle' ? 'battle' : 'menu');
     audio.startMusic(s === 'map' ? 'map' : s === 'battle' ? 'battle' : 'menu');
     this.renderScreen();
+    // chapter-transition cutscenes fire the first time the map is entered after a region is cleared
+    if (s === 'map') this.maybePlayPendingStory();
   }
 
   rerender(): void {
@@ -254,8 +268,105 @@ class Game implements BattleHost, UIApi {
   }
 
   closeModal(): void {
+    // closing a cutscene by ✕ / backdrop / Esc counts as skipping it
+    if (this.modal === 'story') {
+      this.skipStory();
+      return;
+    }
     this.modal = null;
     this.clearOverlays();
+  }
+
+  // --------------------------------------------------------- heroes & story --
+  selectHero(id: string): void {
+    if (!HERO_MAP[id] || !isHeroUnlocked(this.save, id)) {
+      audio.play('click2');
+      return;
+    }
+    if (this.save.activeHero === id) {
+      audio.play('click2');
+      return;
+    }
+    if (!setActiveHero(this.save, id)) {
+      audio.play('click2');
+      return;
+    }
+    this.heroSel = id;
+    audio.play('click');
+    this.markDirty();
+    this.rerender();
+  }
+
+  watchStory(id: string): void {
+    const c = CUTSCENE_MAP[id];
+    if (!c) return;
+    this.storyId = id;
+    this.storyLine = 0;
+    this.storyAuto = false;
+    this.modal = 'story';
+    this.renderModal();
+  }
+
+  advanceStory(): void {
+    const c = this.storyId ? CUTSCENE_MAP[this.storyId] : null;
+    if (!c) {
+      this.closeModal();
+      return;
+    }
+    if (this.storyLine < c.lines.length - 1) {
+      this.storyLine += 1;
+      audio.play('page');
+      this.renderModal();
+    } else {
+      audio.play('unlock');
+      this.finishStory();
+    }
+  }
+
+  skipStory(): void {
+    if (!this.storyId) {
+      this.modal = null;
+      this.clearOverlays();
+      return;
+    }
+    audio.play('click2');
+    this.finishStory();
+  }
+
+  private finishStory(): void {
+    const wasAuto = this.storyAuto;
+    if (this.storyId) {
+      markCutsceneSeen(this.save, this.storyId);
+      this.markDirty();
+    }
+    this.storyId = null;
+    this.storyLine = 0;
+    this.storyAuto = false;
+    if (wasAuto) {
+      const next = pendingCutscene(this.save);
+      if (next && this.screen !== 'battle') {
+        this.storyId = next.id;
+        this.storyLine = 0;
+        this.storyAuto = true;
+        this.modal = 'story';
+        this.renderModal();
+        return;
+      }
+    }
+    this.modal = null;
+    this.clearOverlays();
+  }
+
+  private maybePlayPendingStory(): void {
+    if (this.screen !== 'map' || this.modal) return;
+    const next = pendingCutscene(this.save);
+    if (!next) return;
+    this.storyId = next.id;
+    this.storyLine = 0;
+    this.storyAuto = true;
+    this.modal = 'story';
+    this.renderModal();
+    audio.play('page');
   }
 
   private renderModal(): void {
@@ -301,6 +412,12 @@ class Game implements BattleHost, UIApi {
     audio.play('click');
     this.modal = null;
     this.mapLevel = null;
+    this.loreSel = null;
+    this.loreCat = 'chapter';
+    this.heroSel = null;
+    this.storyId = null;
+    this.storyLine = 0;
+    this.storyAuto = false;
     this.screen = 'menu';
     this.clearOverlays();
     audio.setMusicTheme('menu');
@@ -332,11 +449,14 @@ class Game implements BattleHost, UIApi {
     this.resultShown = false;
     this.resultInfo = null;
     const speed = SPEEDS.includes(this.save.settings.speed) ? this.save.settings.speed : 1;
+    const heroId = HERO_MAP[this.save.activeHero] ? this.save.activeHero : 'arthur';
+    const heroProg = this.save.heroes[heroId] ?? this.save.hero;
     this.battle = new Battle({
       level,
       difficulty,
       tech: { ...this.save.tech },
-      heroMeta: { level: this.save.hero.level, xp: this.save.hero.xp },
+      heroId,
+      heroMeta: { level: heroProg.level, xp: heroProg.xp },
     });
     this.battle.speed = speed;
     clear(this.screenLayer);
@@ -421,7 +541,7 @@ class Game implements BattleHost, UIApi {
     if (this.battle.castHeroSkill()) audio.play('heroSkill');
   }
 
-  selectHero(): void {
+  toggleHeroSelect(): void {
     if (this.over || this.paused) return;
     this.heroSelected = !this.heroSelected;
     this.buildSpot = null;
@@ -608,7 +728,7 @@ class Game implements BattleHost, UIApi {
     }
     const hero = b.hero;
     if (hero.alive && Math.hypot(p.x - hero.x, p.y - (hero.y - 6)) <= heroR) {
-      this.selectHero();
+      this.toggleHeroSelect();
       return;
     }
     // click on open ground → move hero (and dismiss menus + tower card immediately)
@@ -629,6 +749,11 @@ class Game implements BattleHost, UIApi {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.code === 'Escape') {
+      if (this.modal === 'story') {
+        this.skipStory();
+        e.preventDefault();
+        return;
+      }
       if (this.modal) {
         this.closeModal();
         e.preventDefault();
@@ -799,10 +924,10 @@ class Game implements BattleHost, UIApi {
           audio.play('levelup');
           break;
         case 'heroDown':
-          hud.toast('亚瑟倒下了！稍后将在出发点重新集结');
+          hud.toast(`${this.battle?.hero.def.name ?? '英雄'}倒下了！稍后将在出发点重新集结`);
           break;
         case 'heroRevive':
-          hud.toast('亚瑟重新投入战斗！');
+          hud.toast(`${this.battle?.hero.def.name ?? '英雄'}重新投入战斗！`);
           break;
         case 'guardian':
           audio.play('guardian');
@@ -879,9 +1004,12 @@ class Game implements BattleHost, UIApi {
     if (victory) kingdomGold = kingdomGoldReward(lv.index, diff, stars, firstClear);
     save.kingdomGold += kingdomGold;
     const heroXp = victory ? 40 + lv.index * 12 + (diff === 'hard' ? 25 : 0) + stars * 12 : 8 + Math.min(20, Math.floor(b.stats.kills / 30));
-    const heroLevelBefore = save.hero.level;
-    addHeroXp(save, heroXp);
-    const heroLevelAfter = save.hero.level;
+    const heroId = b.hero.def.id;
+    const heroDef = HERO_MAP[heroId] ?? HERO_MAP.arthur;
+    const heroBefore = save.heroes[heroId] ?? { level: 1, xp: 0 };
+    const heroLevelBefore = heroBefore.level;
+    addHeroXp(save, heroXp, heroId);
+    const heroLevelAfter = (save.heroes[heroId] ?? heroBefore).level;
 
     // ---- achievements
     const summary: BattleSummary = {
@@ -903,7 +1031,7 @@ class Game implements BattleHost, UIApi {
 
     const info: ResultInfo = {
       victory, stars, levelName: lv.name, subtitle: lv.subtitle, difficulty: diff, stats: b.stats,
-      lives: b.lives, maxLives: b.maxLives, time: b.time, kingdomGold, heroXp, heroLevelBefore, heroLevelAfter,
+      lives: b.lives, maxLives: b.maxLives, time: b.time, kingdomGold, heroXp, heroName: heroDef.name, heroLevelBefore, heroLevelAfter,
       newAchievements: newAch.map((id) => ({ name: ACHIEVEMENT_MAP[id].name, desc: ACHIEVEMENT_MAP[id].desc, reward: ACHIEVEMENT_MAP[id].reward })),
       nextLevelId, firstClear,
     };
@@ -982,7 +1110,10 @@ class Game implements BattleHost, UIApi {
       gold: b ? Math.floor(b.gold) : 0,
       towers: b?.towers.length ?? 0,
       enemies: b?.enemies.filter((e) => e.alive).length ?? 0,
-      hero: b ? { x: b.hero.x, y: b.hero.y, hp: b.hero.hp, alive: b.hero.alive, level: b.hero.level } : null,
+      hero: b ? { id: b.hero.def.id, x: b.hero.x, y: b.hero.y, hp: b.hero.hp, alive: b.hero.alive, level: b.hero.level } : null,
+      activeHero: this.save.activeHero,
+      storyId: this.storyId,
+      storyLine: this.storyLine,
       paused: this.paused,
       over: this.over,
     };

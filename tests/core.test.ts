@@ -9,13 +9,16 @@ import {
   defaultSave,
   loadSave,
   migrateSave,
+  setActiveHero,
   writeSave,
   type StorageLike,
 } from '../src/core/save';
 import type { EnemyDef, SaveData } from '../src/core/types';
 import { ACHIEVEMENTS, ACHIEVEMENT_MAP, evaluateAchievements, type BattleSummary } from '../src/data/achievements';
 import { BOSS_ENEMIES, ENEMIES, ENEMY_MAP, REGULAR_ENEMIES } from '../src/data/enemies';
-import { GLOBAL_SKILLS, HEROES, HERO_MAX_META_LEVEL, heroMetaBonus, heroXpToNext } from '../src/data/heroes';
+import { GLOBAL_SKILLS, HEROES, HERO_MAX_META_LEVEL, HERO_MAP, heroMetaBonus, heroXpToNext, isHeroUnlocked, unlockedHeroCount } from '../src/data/heroes';
+import { LORE, LORE_CATEGORIES, loreProgress, unlockedLore } from '../src/data/lore';
+import { CUTSCENES, SPEAKERS, eligibleCutscenes, markCutsceneSeen, pendingCutscene } from '../src/data/story';
 import { REGIONS, calcStars, isLevelUnlocked, isRegionUnlocked, kingdomGoldReward } from '../src/data/regions';
 import { TECHS, TECH_MAP, techBonus, techCost, techLocked } from '../src/data/tech';
 import { TOWERS, TOWER_MAP, getTowerStats } from '../src/data/towers';
@@ -121,8 +124,73 @@ describe('save system', () => {
     expect(Object.keys(s.levels).sort()).toEqual(LEVELS.map((l) => l.id).sort());
     expect(Object.keys(s.tech).sort()).toEqual(Object.keys(TECH_MAP).sort());
     expect(s.hero).toEqual({ level: 1, xp: 0 });
+    expect(s.heroes).toEqual({
+      arthur: { level: 1, xp: 0 }, lyra: { level: 1, xp: 0 }, sera: { level: 1, xp: 0 }, livia: { level: 1, xp: 0 },
+    });
+    expect(s.activeHero).toBe('arthur');
+    expect(s.seenStory).toEqual([]);
+    expect(CURRENT_VERSION).toBe(2);
     expect(s.kingdomGold).toBe(0);
     expect(s.tutorialDone).toBe(false);
+  });
+
+  it('migrates v1 saves into the v2 multi-hero shape without losing progress', () => {
+    const s = migrateSave({
+      version: 1, kingdomGold: 120, hero: { level: 5, xp: 40 },
+      levels: { l1: { normal: { stars: 3, bestLives: 20, cleared: true } } },
+    });
+    expect(s.version).toBe(2);
+    expect(s.heroes.arthur).toEqual({ level: 5, xp: 40 });
+    expect(s.hero).toEqual({ level: 5, xp: 40 });
+    expect(s.activeHero).toBe('arthur');
+    expect(s.heroes.lyra).toEqual({ level: 1, xp: 0 });
+    expect(s.heroes.sera).toEqual({ level: 1, xp: 0 });
+    expect(s.heroes.livia).toEqual({ level: 1, xp: 0 });
+    expect(s.seenStory).toEqual([]);
+    expect(s.kingdomGold).toBe(120);
+    expect(s.levels.l1.normal?.cleared).toBe(true);
+  });
+
+  it('tracks per-hero progression and the active hero', () => {
+    const s = defaultSave();
+    expect(setActiveHero(s, 'lyra')).toBe(true);
+    expect(s.activeHero).toBe('lyra');
+    expect(s.hero).toEqual({ level: 1, xp: 0 });
+    addHeroXp(s, heroXpToNext(1) + 5, 'lyra');
+    expect(s.heroes.lyra).toEqual({ level: 2, xp: 5 });
+    expect(s.hero).toEqual({ level: 2, xp: 5 });
+    expect(s.heroes.arthur).toEqual({ level: 1, xp: 0 });
+    // xp for a non-active hero never leaks into the active hero's mirror
+    addHeroXp(s, 100, 'arthur');
+    expect(s.heroes.arthur).toEqual({ level: 1, xp: 100 });
+    expect(s.heroes.lyra).toEqual({ level: 2, xp: 5 });
+    expect(s.hero).toEqual({ level: 2, xp: 5 });
+    expect(setActiveHero(s, 'nobody')).toBe(false);
+    expect(s.activeHero).toBe('lyra');
+    // seenStory is sanitised to a unique string list on load
+    s.seenStory = ['cs_act2', 'cs_act2', 42 as unknown as string, 'cs_finale'];
+    const back = migrateSave(JSON.parse(JSON.stringify(s)));
+    expect(back.seenStory).toEqual(['cs_act2', 'cs_finale']);
+  });
+
+  it('unlocks the optional heroes by clearing their home region', () => {
+    const s = defaultSave();
+    expect(isHeroUnlocked(s, 'arthur')).toBe(true);
+    expect(isHeroUnlocked(s, 'lyra')).toBe(false);
+    expect(isHeroUnlocked(s, 'sera')).toBe(false);
+    expect(isHeroUnlocked(s, 'livia')).toBe(false);
+    expect(unlockedHeroCount(s)).toBe(1);
+    for (const id of ['l1', 'l2', 'l3']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(isHeroUnlocked(s, 'lyra')).toBe(true);
+    expect(unlockedHeroCount(s)).toBe(2);
+    expect(isHeroUnlocked(s, 'sera')).toBe(false);
+    for (const id of ['l4', 'l5', 'l6']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(isHeroUnlocked(s, 'sera')).toBe(true);
+    expect(unlockedHeroCount(s)).toBe(3);
+    for (const id of ['l7', 'l8', 'l9']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(isHeroUnlocked(s, 'livia')).toBe(true);
+    expect(unlockedHeroCount(s)).toBe(4);
+    expect(isHeroUnlocked(s, 'ghost')).toBe(false);
   });
 
   it('round-trips cleared level records through writeSave/loadSave (regression)', () => {
@@ -250,8 +318,22 @@ describe('progression rules', () => {
   });
 
   it('region metadata covers all levels', () => {
-    expect(REGIONS.length).toBe(4);
-    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak']);
+    expect(REGIONS.length).toBe(6);
+    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight']);
+    const all = new Set(LEVELS.map((l) => l.id));
+    for (const reg of REGIONS) {
+      expect(reg.unlockAfter === null || all.has(LEVELS.find((l) => l.region === reg.unlockAfter)!.id)).toBe(true);
+    }
+    const firstNine = new Set(['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9']);
+    const firstTwelve = new Set([...firstNine, 'l10', 'l11', 'l12']);
+    const firstFifteen = new Set([...firstTwelve, 'l13', 'l14', 'l15']);
+    expect(isRegionUnlocked('crown', firstTwelve)).toBe(true);
+    expect(isRegionUnlocked('longnight', firstTwelve)).toBe(false);
+    expect(isRegionUnlocked('longnight', firstFifteen)).toBe(true);
+    expect(isLevelUnlocked('l13', firstTwelve)).toBe(true);
+    expect(isLevelUnlocked('l16', firstFifteen)).toBe(true);
+    expect(isLevelUnlocked('l16', firstTwelve)).toBe(false);
+    for (const l of LEVELS) expect(isLevelUnlocked(l.id, all)).toBe(true);
   });
 });
 
@@ -328,10 +410,14 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(TOWER_MAP.archer.name).toBeTruthy();
   });
 
-  it('has at least 12 regular enemies + 4 bosses covering every required archetype', () => {
-    expect(REGULAR_ENEMIES.length).toBeGreaterThanOrEqual(12);
-    expect(BOSS_ENEMIES.length).toBe(4);
-    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 4);
+  it('has at least 18 regular enemies + 6 bosses covering every required archetype', () => {
+    expect(REGULAR_ENEMIES.length).toBeGreaterThanOrEqual(18);
+    expect(BOSS_ENEMIES.length).toBe(6);
+    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 6);
+    expect(ENEMIES.length).toBe(24);
+    for (const id of ['oathbreaker', 'inquisitor', 'chaplain', 'eclipse', 'duskblade', 'boss5', 'boss6']) {
+      expect(ENEMY_MAP[id], `missing ${id}`).toBeTruthy();
+    }
     const all: EnemyDef[] = ENEMIES;
     // melee, ranged, flying, healer, armoured, fast, elite
     expect(all.some((e) => !e.ranged && !e.flying && e.family === 'orc')).toBe(true);
@@ -357,33 +443,42 @@ describe('content integrity (V1.0 checklist)', () => {
     for (const e of ENEMIES) expect(e.id).toMatch(/^[a-z_0-9]+$/);
   });
 
-  it('has 4 regions, 12 levels with 10-15 waves each, multi-path maps and enough build spots', () => {
-    expect(LEVELS.length).toBe(12);
-    expect(REGIONS.length).toBe(4);
+  it('has 6 regions, 18 levels with 8-15 waves each, multi-path maps and enough build spots', () => {
+    expect(LEVELS.length).toBe(18);
+    expect(REGIONS.length).toBe(6);
     for (const reg of REGIONS) expect(LEVELS.filter((l) => l.region === reg.id).length).toBe(3);
+    expect(LEVELS.map((l) => l.index)).toEqual(LEVELS.map((_, i) => i));
     let multiPath = 0;
     let bossWaves = 0;
+    let bossLevels = 0;
+    let storyLevels = 0;
     for (const l of LEVELS) {
       expect(l.waves.length).toBeGreaterThanOrEqual(8);
       expect(l.waves.length).toBeLessThanOrEqual(15);
       expect(l.map.spots.length).toBeGreaterThanOrEqual(12);
       expect(l.map.paths.length).toBeGreaterThanOrEqual(1);
       if (l.map.paths.length >= 2) multiPath++;
+      if (l.story?.length) storyLevels++;
       expect(l.lives).toBeGreaterThan(0);
       expect(l.startGold).toBeGreaterThan(0);
       // boss wave at the end
       const last = l.waves[l.waves.length - 1];
       const hasBoss = last.groups.some((g) => ENEMY_MAP[g.type]?.boss);
-      if (hasBoss) bossWaves++;
+      if (hasBoss) { bossWaves++; bossLevels++; }
       // every spawn type exists
       for (const w of l.waves) for (const g of w.groups) {
         expect(ENEMY_MAP[g.type], `${l.id} uses ${g.type}`).toBeTruthy();
         expect(g.count).toBeGreaterThan(0);
       }
     }
-    expect(multiPath).toBeGreaterThanOrEqual(3);
-    expect(bossWaves).toBeGreaterThanOrEqual(3);
+    expect(multiPath).toBeGreaterThanOrEqual(6);
+    expect(bossWaves).toBeGreaterThanOrEqual(6);
+    expect(bossLevels).toBeGreaterThanOrEqual(6);
+    expect(storyLevels).toBeGreaterThanOrEqual(9);
     expect(LEVEL_MAP.l1.waves.length).toBeGreaterThanOrEqual(10);
+    // finale fields the end boss in two consecutive waves
+    const finaleBosses = LEVEL_MAP.l18.waves.filter((wv) => wv.groups.some((g) => g.type === 'boss6')).length;
+    expect(finaleBosses).toBe(2);
   });
 
   it('hard mode adds pressure without breaking wave previews', () => {
@@ -404,12 +499,39 @@ describe('content integrity (V1.0 checklist)', () => {
   });
 
   it('hero roster and global skills match the design', () => {
-    expect(HEROES.length).toBe(1);
-    const h = HEROES[0];
-    expect(h.id).toBe('arthur');
-    expect(h.skillName).toBe('圣焰斩');
-    expect(h.skillRadius).toBeGreaterThan(0);
-    expect(h.respawn).toBeGreaterThan(0);
+    expect(HEROES.map((h) => h.id)).toEqual(['arthur', 'lyra', 'sera', 'livia']);
+    const [arthur, lyra, sera, livia] = HEROES;
+    expect(arthur.skillName).toBe('圣焰斩');
+    expect(arthur.attackType).toBe('melee');
+    expect(arthur.damageType).toBe('physical');
+    expect(arthur.skillType).toBe('true');
+    expect(lyra.attackType).toBe('ranged');
+    expect(lyra.flyHit).toBe(true);
+    expect(lyra.skillStun).toBeGreaterThan(0);
+    expect(sera.attackType).toBe('ranged');
+    expect(sera.damageType).toBe('magic');
+    expect(sera.splash).toBeGreaterThan(0);
+    expect(livia.attackType).toBe('ranged');
+    expect(livia.skillAllyHealPct).toBeGreaterThan(0);
+    expect(livia.auraHeal?.amount).toBeGreaterThan(0);
+    expect(arthur.unlockRegion).toBeNull();
+    expect(lyra.unlockRegion).toBe('verdant');
+    expect(sera.unlockRegion).toBe('frostforge');
+    expect(livia.unlockRegion).toBe('ember');
+    expect(Object.keys(HERO_MAP).sort()).toEqual(['arthur', 'livia', 'lyra', 'sera']);
+    for (const h of HEROES) {
+      expect(h.skillRadius).toBeGreaterThan(0);
+      expect(h.respawn).toBeGreaterThan(0);
+      expect(h.skillCooldown).toBeGreaterThan(0);
+      expect(h.skillMult).toBeGreaterThan(0);
+      expect(h.hp).toBeGreaterThan(0);
+      expect(h.dmg).toBeGreaterThan(0);
+      expect(h.roleLabel.length).toBeGreaterThan(0);
+      expect(h.unlockText.length).toBeGreaterThan(0);
+      expect(h.skillDesc.length).toBeGreaterThan(10);
+    }
+    // ranged heroes never block the road; only the melee knight does
+    expect(HEROES.filter((h) => h.attackType === 'melee').map((h) => h.id)).toEqual(['arthur']);
     expect(GLOBAL_SKILLS.map((s) => s.id)).toEqual(['guardian', 'meteor']);
     for (const s of GLOBAL_SKILLS) {
       expect(s.cooldown).toBeGreaterThan(0);
@@ -418,10 +540,68 @@ describe('content integrity (V1.0 checklist)', () => {
     }
   });
 
-  it('has 17 achievements with positive rewards', () => {
-    expect(ACHIEVEMENTS.length).toBe(17);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(17);
+  it('has 24 achievements with positive rewards', () => {
+    expect(ACHIEVEMENTS.length).toBe(24);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(24);
     for (const a of ACHIEVEMENTS) expect(a.reward).toBeGreaterThan(0);
+    for (const id of ['a_companions', 'a_hero_max', 'a_lore', 'a_act5', 'a_act6', 'a_veteran', 'a_iron']) {
+      expect(ACHIEVEMENT_MAP[id], `missing achievement ${id}`).toBeTruthy();
+    }
+  });
+
+  it('collects the 30-entry world chronicle across four sections as the campaign advances', () => {
+    expect(LORE.length).toBe(30);
+    expect(LORE_CATEGORIES.map((c) => c.id)).toEqual(['chapter', 'world', 'figure', 'secret']);
+    expect(new Set(LORE.map((e) => e.id)).size).toBe(30);
+    for (const c of LORE_CATEGORIES) {
+      expect(LORE.filter((e) => e.cat === c.id).length).toBeGreaterThanOrEqual(6);
+      expect(c.name.length).toBeGreaterThan(0);
+    }
+    for (const e of LORE) {
+      expect(e.title.length).toBeGreaterThan(0);
+      expect(e.text.length).toBeGreaterThan(20);
+      expect(e.how.length).toBeGreaterThan(0);
+    }
+    const s = defaultSave();
+    // 初火 and 亚瑟 are known from the very first launch
+    expect(unlockedLore(s).map((e) => e.id).sort()).toEqual(['f_arthur', 'w_firstflame']);
+    expect(loreProgress(s).got).toBe(2);
+    s.levels.l1.normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(loreProgress(s).got).toBe(3);
+    for (const l of LEVELS) s.levels[l.id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(loreProgress(s).got).toBe(30);
+    for (const c of LORE_CATEGORIES) {
+      const p = loreProgress(s, c.id);
+      expect(p.got).toBe(p.total);
+    }
+  });
+
+  it('triggers chapter cutscenes once when a region is cleared', () => {
+    expect(CUTSCENES.length).toBe(6);
+    expect(CUTSCENES.map((c) => c.id)).toEqual(['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale']);
+    for (const c of CUTSCENES) {
+      expect(c.lines.length).toBeGreaterThanOrEqual(6);
+      expect(c.title.length).toBeGreaterThan(0);
+      for (const line of c.lines) {
+        expect(line.text.length).toBeGreaterThan(0);
+        if (line.who) expect(SPEAKERS[line.who], `${c.id} speaker ${line.who}`).toBeTruthy();
+      }
+    }
+    const s = defaultSave();
+    expect(eligibleCutscenes(s)).toEqual([]);
+    expect(pendingCutscene(s)).toBeNull();
+    for (const id of ['l1', 'l2', 'l3']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(eligibleCutscenes(s).map((c) => c.id)).toEqual(['cs_act2']);
+    const c = pendingCutscene(s)!;
+    expect(c.id).toBe('cs_act2');
+    markCutsceneSeen(s, c.id);
+    expect(pendingCutscene(s)).toBeNull();
+    // marking twice never duplicates the record
+    markCutsceneSeen(s, c.id);
+    expect(s.seenStory.filter((x) => x === c.id).length).toBe(1);
+    // clearing everything makes every chapter cutscene eligible, in story order
+    for (const l of LEVELS) s.levels[l.id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(eligibleCutscenes(s).map((x) => x.id)).toEqual(['cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale']);
   });
 
   it('evaluates achievements once and grants rewards', () => {

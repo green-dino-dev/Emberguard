@@ -46,13 +46,30 @@ const DEMO_SAVE = {
     l9: { normal: rec(2, 12), hard: null },
     l10: { normal: rec(2, 13), hard: null },
     l11: { normal: rec(1, 8), hard: null },
-    l12: { normal: null, hard: null },
+    l12: { normal: rec(2, 16), hard: null },
+    l13: { normal: rec(2, 16), hard: null },
+    l14: { normal: rec(1, 9), hard: null },
+    l15: { normal: rec(2, 14), hard: null },
+    l16: { normal: rec(2, 15), hard: null },
+    l17: { normal: rec(1, 11), hard: null },
+    l18: { normal: null, hard: null },
   },
   tech: { tw_dmg: 3, tw_range: 2, tw_barracks: 2, tw_discount: 1, tw_spec: 1, hero_might: 2, hero_vit: 2, sk_meteor: 1, sk_guardian: 1, kd_bounty: 2, kd_blessing: 1, kd_ward: 1 },
-  kingdomGold: 860,
-  hero: { level: 6, xp: 140 },
-  codex: ['goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake', 'boss1', 'boss2', 'boss3', 'boss4'],
-  achievements: { a_first_win: 1, a_perfect: 1, a_builder: 1, a_codex: 1, a_boss: 1, a_spec: 1, a_hard: 1, a_act1: 1, a_act2: 1, a_hero: 1, a_gold: 1 },
+  kingdomGold: 1460,
+  hero: { level: 9, xp: 180 },
+  heroes: { arthur: { level: 9, xp: 180 }, lyra: { level: 7, xp: 120 }, sera: { level: 6, xp: 80 }, livia: { level: 5, xp: 40 } },
+  activeHero: 'arthur',
+  seenStory: ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6'],
+  codex: [
+    'goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem',
+    'skeleton', 'cultist', 'drake', 'boss1', 'boss2', 'boss3', 'boss4', 'oathbreaker', 'inquisitor',
+    'chaplain', 'eclipse', 'duskblade', 'boss5',
+  ],
+  achievements: {
+    a_first_win: 1, a_perfect: 1, a_builder: 1, a_codex: 1, a_boss: 1, a_spec: 1, a_hard: 1, a_act1: 1,
+    a_act2: 1, a_act3: 1, a_act4: 1, a_meteor: 1, a_guardian: 1, a_hero: 1, a_gold: 1, a_companions: 1,
+    a_lore: 1, a_act5: 1, a_veteran: 1, a_iron: 1,
+  },
   tutorialDone: true,
 };
 
@@ -123,8 +140,12 @@ async function main() {
   await page.hover('[data-testid="level-l6"]');
   await wait(page, 650);
   await page.hover('[data-testid="level-l10"]');
-  await wait(page, 700);
-  await page.hover('[data-testid="level-l12"]');
+  await wait(page, 650);
+  await page.hover('[data-testid="level-l13"]');
+  await wait(page, 650);
+  await page.hover('[data-testid="level-l15"]');
+  await wait(page, 650);
+  await page.hover('[data-testid="level-l18"]');
   await wait(page, 800);
   await page.click('[data-testid="level-l10"]');
   await wait(page, 2400); // briefing with story lines

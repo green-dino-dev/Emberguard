@@ -83,6 +83,24 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     tint: '#d4dcff', foliageA: '#33465a', foliageB: '#58708a', rock: '#646e86', rockLight: '#98a3bc',
     accent: '#9ad8ff', glow: '#d2f0ff', waterKind: 'ice',
   },
+  capital: {
+    ground: '#b9b3a6', groundAlt: '#c9c3b4', groundDark: '#9a9486', speck: '#f4ead8',
+    path: '#e6dcc8', pathAlt: '#d9cdb6', pathEdge: '#a3947a', pathEdgeDark: '#6d6250',
+    tint: '#fff4d8', foliageA: '#6f7a6a', foliageB: '#e8dcc0', rock: '#8e8a80', rockLight: '#cfc9bc',
+    accent: '#f2c84b', glow: '#ffe08a', waterKind: 'water',
+  },
+  throne: {
+    ground: '#3a2c3c', groundAlt: '#463646', groundDark: '#261c28', speck: '#8a6a78',
+    path: '#c9b8a8', pathAlt: '#b8a696', pathEdge: '#7a6458', pathEdgeDark: '#4e3e38',
+    tint: '#ffb890', foliageA: '#5a2f3a', foliageB: '#c8423a', rock: '#5a4a58', rockLight: '#8e7a88',
+    accent: '#f2c84b', glow: '#ffd76a', waterKind: 'lava',
+  },
+  night: {
+    ground: '#1e2238', groundAlt: '#262b46', groundDark: '#131626', speck: '#8fd0ff',
+    path: '#4a5478', pathAlt: '#3e4868', pathEdge: '#2a3250', pathEdgeDark: '#181d32',
+    tint: '#b8ccff', foliageA: '#1c2a44', foliageB: '#3d5a8a', rock: '#2c3654', rockLight: '#5a6a96',
+    accent: '#ffd76a', glow: '#9fe0ff', waterKind: 'ice',
+  },
 };
 
 export const UI_COLORS = {

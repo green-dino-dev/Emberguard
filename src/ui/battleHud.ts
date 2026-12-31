@@ -32,7 +32,7 @@ export interface BattleHost {
   callWave(): void;
   armSkill(id: 'guardian' | 'meteor'): void;
   castHeroSkill(): void;
-  selectHero(): void;
+  toggleHeroSelect(): void;
   closeRadial(): void;
   togglePause(): void;
   cycleSpeed(): void;
@@ -56,6 +56,8 @@ export interface ResultInfo {
   time: number;
   kingdomGold: number;
   heroXp: number;
+  /** display name of the hero who earned the xp */
+  heroName: string;
   heroLevelBefore: number;
   heroLevelAfter: number;
   newAchievements: { name: string; desc: string; reward: number }[];
@@ -124,6 +126,7 @@ export class BattleHud {
   mount(host: BattleHost): void {
     this.host = host;
     this.mounted = true;
+    this.heroImgUrl = heroSprite(host.battle.hero.def.id).toDataURL('image/png');
     this.elRadial?.remove();
     this.elPauseOverlay?.remove();
     this.elResultOverlay?.remove();
@@ -205,8 +208,9 @@ export class BattleHud {
     layer.append(this.elBoss);
 
     // ---- hero card
+    const hd = b.hero.def;
     const port = h('div', { class: 'hero-portrait' });
-    const img = h('img', { attrs: { alt: '亚瑟', draggable: 'false' } });
+    const img = h('img', { attrs: { alt: hd.name, draggable: 'false' } });
     img.src = this.heroImgUrl;
     port.append(img);
     this.elHeroLv = h('span', { class: 'hero-lv', text: 'Lv.1' });
@@ -215,16 +219,16 @@ export class BattleHud {
     this.elHeroHpBar = h('i', { attrs: { style: 'width:100%' } });
     this.elHeroXpBar = h('i', { attrs: { style: 'width:0%' } });
     const info = h('div', { class: 'hero-info' }, [
-      h('div', { class: 'hero-name' }, ['亚瑟 · 烬火骑士', this.elHeroLv]),
+      h('div', { class: 'hero-name', attrs: { 'data-testid': 'hero-name' } }, [hd.name, this.elHeroLv]),
       h('div', { class: 'bar hp' }, [this.elHeroHpBar]),
       h('div', { class: 'hero-hp-text' }, [this.elHeroText, this.elHeroHp]),
       h('div', { class: 'bar xp' }, [this.elHeroXpBar]),
     ]);
-    this.elHeroSkill = h('button', { class: 'skill-btn', attrs: { title: '圣焰斩（Q）— 范围真实伤害 + 灼烧 + 回血', 'data-testid': 'btn-hero-skill' }, on: { click: () => this.host.castHeroSkill() } });
+    this.elHeroSkill = h('button', { class: 'skill-btn', attrs: { title: `${hd.skillName}（Q）— ${hd.skillDesc}`, 'data-testid': 'btn-hero-skill' }, on: { click: () => this.host.castHeroSkill() } });
     this.elHeroCard = h('div', { class: 'hero-card', attrs: { 'data-testid': 'hero-card' } }, [port, info, this.elHeroSkill]);
     this.elHeroCard.addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('.skill-btn')) return;
-      this.host.selectHero();
+      this.host.toggleHeroSelect();
     });
 
     // ---- global skills: kept in the bottom-left hero console so they never cover the
@@ -372,7 +376,14 @@ export class BattleHud {
       if (btn.dataset.sig !== sig) {
         btn.dataset.sig = sig;
         clear(btn);
-        btn.append(h('span', { class: 'sk-key', text: 'Q' }), h('span', { class: 'sk-glyph', text: '斩' }), h('span', { class: 'sk-name', text: '圣焰斩' }), h('span', { class: 'sk-sub', text: '灼烧回血' }));
+        const SKILL_GLYPH: Record<string, [string, string]> = {
+          arthur: ['斩', '灼烧回血'],
+          lyra: ['箭', '箭雨眩晕'],
+          sera: ['星', '星陨灼烧'],
+          livia: ['灯', '圣域群疗'],
+        };
+        const [glyph, sub] = SKILL_GLYPH[hero.def.id] ?? ['技', '英雄技能'];
+        btn.append(h('span', { class: 'sk-key', text: 'Q' }), h('span', { class: 'sk-glyph', text: glyph }), h('span', { class: 'sk-name', text: hero.def.skillName }), h('span', { class: 'sk-sub', text: sub }));
         if (!hero.alive) {
           btn.append(h('div', { class: 'cd-mask', text: `${Math.ceil(hero.respawnTimer)}s` }));
         } else if (cd > 0) {
@@ -594,7 +605,7 @@ export class BattleHud {
       if (b.towers.length === 0) text = '点击战场上发光的<b>＋ 石台</b>，在环形菜单里建造第一座防御塔。推荐先建<b>弓箭塔</b>（对飞行敌人 +30% 伤害）。';
       else if (b.towers.length < 3) text = '很好！再建 1~2 座塔：<b>剑士兵营</b>（80 金）会派出士兵阻挡地面敌人，<b>法师塔</b>（100 金）克制重甲敌人。';
       else if (b.waveIndex < 0) { text = '防线已就绪！点上方<b>「提前开波」</b>可立刻召唤敌人，并按剩余倒计时奖励额外金币（最多 +12）。'; pulse = 'call'; }
-      else if (b.waveIndex < 2) { text = '点击<b>战场地面</b>即可指挥英雄亚瑟移动；点左下角<b>「圣焰斩」</b>（Q）造成范围真实伤害并回复生命。'; pulse = 'heroSkill'; }
+      else if (b.waveIndex < 2) { text = `点击<b>战场地面</b>即可指挥英雄移动；点左下角<b>「${b.hero.def.skillName}」</b>（Q）释放英雄技能。`; pulse = 'heroSkill'; }
       else { text = '右下角两个全局技能：<b>圣火援军</b>（W）空投 3 名守卫拦路，<b>陨星审判</b>（E）范围伤害 + 眩晕。点击已建的塔可升级、专精（4 级）或出售。'; pulse = 'guardian'; }
     }
     const sig = text;
@@ -677,7 +688,7 @@ export class BattleHud {
       swRow('伤害飘字', save.settings.showDamage !== false, () => { save.settings.showDamage = !(save.settings.showDamage !== false); host.applySettings(); }, 'pause-damage'),
     );
     panel.append(grid);
-    panel.append(h('div', { class: 'pp-sub hotkeys', attrs: { style: 'margin:2px 0 10px;font-size:12px' }, text: '快捷键：空格 暂停 / 继续 · F 切换倍速 · W 圣火援军 · E 陨星审判 · Q 圣焰斩 · 1-4 选择塔 · Esc 取消' }));
+    panel.append(h('div', { class: 'pp-sub hotkeys', attrs: { style: 'margin:2px 0 10px;font-size:12px' }, text: '快捷键：空格 暂停 / 继续 · F 切换倍速 · W 圣火援军 · E 陨星审判 · Q 英雄技能 · 1-4 选择塔 · Esc 取消' }));
     panel.append(
       h('div', { class: 'pause-actions' }, [
         h('button', { class: 'btn btn-primary btn-lg', text: '继续战斗', attrs: { 'data-testid': 'pause-resume' }, on: { click: () => host.pauseAction('resume') } }),
@@ -703,8 +714,8 @@ export class BattleHud {
       ['波次 / 提前开波', '点「提前开波」立刻召唤下一波，额外奖励金币'],
       ['＋ 石台', '点击空石台 → 环形菜单选择 4 种防御塔'],
       ['已建防御塔', '点击 → 升级（4 级）→ 二选一专精 / 出售返还 70%'],
-      ['英雄卡（左下）', '点卡片再点地面移动亚瑟；直接点地面也能指挥'],
-      ['Q 圣焰斩', '英雄范围真实伤害 + 灼烧 + 回血'],
+      ['英雄卡（左下）', '点卡片再点地面移动英雄；直接点地面也能指挥'],
+      ['Q 英雄技能', '当前英雄的范围技能（Q）：伤害、控制与回血'],
       ['W 圣火援军', '先点按钮，再点战场：空投 3 名守卫拦路'],
       ['E 陨星审判', '先点按钮，再点敌人密集处：范围魔法伤害 + 眩晕'],
       ['右上按钮', '☰ 菜单（打开本页）· x1 倍速 · ♪ 音效 · ⏸ 暂停'],
@@ -759,13 +770,13 @@ export class BattleHud {
     if (info.victory) {
       rewards.append(
         h('span', { class: 'reward-pill gold' }, [h('i', { class: 'ico ico-coin' }), `王国金币 +${info.kingdomGold}`]),
-        h('span', { class: 'reward-pill xp' }, ['骑士经验 +', `${info.heroXp}`]),
+        h('span', { class: 'reward-pill xp', attrs: { 'data-testid': 'reward-xp' } }, [`${info.heroName} 经验 +${info.heroXp}`]),
       );
-      if (info.heroLevelAfter > info.heroLevelBefore) rewards.append(h('span', { class: 'reward-pill up', text: `骑士升级 Lv.${info.heroLevelBefore} → Lv.${info.heroLevelAfter}` }));
+      if (info.heroLevelAfter > info.heroLevelBefore) rewards.append(h('span', { class: 'reward-pill up', text: `${info.heroName} 升级 Lv.${info.heroLevelBefore} → Lv.${info.heroLevelAfter}` }));
       if (info.firstClear) rewards.append(h('span', { class: 'reward-pill gold', text: '首次通关加成！' }));
     } else {
       rewards.append(
-        h('span', { class: 'reward-pill xp' }, ['骑士经验 +', `${info.heroXp}`]),
+        h('span', { class: 'reward-pill xp', attrs: { 'data-testid': 'reward-xp' } }, [`${info.heroName} 经验 +${info.heroXp}`]),
         h('span', { class: 'reward-pill', text: '调整建塔与技能时机，再试一次！' }),
       );
     }

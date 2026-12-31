@@ -1,11 +1,17 @@
 import { LEVELS } from '../data/waves';
 import { TECH_MAP } from '../data/tech';
 import { ENEMY_MAP } from '../data/enemies';
-import { HERO_MAX_META_LEVEL } from '../data/heroes';
-import type { SaveData } from './types';
+import {
+  HEROES,
+  HERO_MAP,
+  HERO_MAX_META_LEVEL,
+  heroXpToNext,
+  isHeroUnlocked,
+} from '../data/heroes';
+import type { HeroProgress, SaveData } from './types';
 
 export const SAVE_KEY = 'emberguard.save';
-export const CURRENT_VERSION = 1;
+export const CURRENT_VERSION = 2;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -38,6 +44,12 @@ export function getStorage(): StorageLike {
   return fallback;
 }
 
+function freshHeroes(): Record<string, HeroProgress> {
+  const heroes: Record<string, HeroProgress> = {};
+  for (const def of HEROES) heroes[def.id] = { level: 1, xp: 0 };
+  return heroes;
+}
+
 export function defaultSave(): SaveData {
   const levels: SaveData['levels'] = {};
   for (const l of LEVELS) levels[l.id] = { normal: null, hard: null };
@@ -49,6 +61,9 @@ export function defaultSave(): SaveData {
     kingdomGold: 0,
     tech,
     hero: { level: 1, xp: 0 },
+    heroes: freshHeroes(),
+    activeHero: 'arthur',
+    seenStory: [],
     achievements: {},
     stats: {
       kills: 0,
@@ -130,7 +145,20 @@ export function migrateSave(raw: unknown): SaveData {
   }
 
   // ---- stepwise migrations (v1 -> v2 -> ...) ------------------------------
-  // if (legacy.version === 1) { ...; legacy.version = 2; }
+  // v1 → v2 (V1.3 "Crown & Conspiracy"): multi-hero roster, active hero pick,
+  // cutscene log. The old single `hero` becomes Arthur's record.
+  if (Number(legacy.version) < 2) {
+    const heroesRaw: Record<string, unknown> = isObj(legacy.heroes) ? { ...legacy.heroes } : {};
+    if (isObj(legacy.hero) && !isObj(heroesRaw.arthur)) heroesRaw.arthur = legacy.hero;
+    // a more generous legacy shape may carry a flat heroLevel
+    if (typeof legacy.heroLevel === 'number' && !isObj(heroesRaw.arthur)) {
+      heroesRaw.arthur = { level: legacy.heroLevel, xp: 0 };
+    }
+    legacy.heroes = heroesRaw;
+    if (typeof legacy.activeHero !== 'string') legacy.activeHero = 'arthur';
+    if (!Array.isArray(legacy.seenStory)) legacy.seenStory = [];
+    legacy.version = 2;
+  }
 
   const merged = mergeDefaults(def, legacy);
   merged.version = CURRENT_VERSION;
@@ -150,8 +178,38 @@ export function migrateSave(raw: unknown): SaveData {
     const t = TECH_MAP[id];
     merged.tech[id] = Math.max(0, Math.min(t.maxLevel, Math.floor(Number(merged.tech[id]) || 0)));
   }
-  merged.hero.level = Math.max(1, Math.min(HERO_MAX_META_LEVEL, Math.floor(merged.hero.level || 1)));
-  merged.hero.xp = Math.max(0, Math.floor(merged.hero.xp || 0));
+
+  // heroes: rebuild a clean roster; the legacy top-level `hero` (if present in
+  // the stored payload) is treated as the authoritative copy of the active
+  // hero's progress so older hand-edited saves keep working.
+  const rawHeroes = isObj((legacy as Record<string, unknown>).heroes) ? (legacy as Record<string, unknown>).heroes as Record<string, unknown> : {};
+  const heroesOut: Record<string, HeroProgress> = {};
+  for (const h of HEROES) {
+    const src = isObj(rawHeroes[h.id]) ? (rawHeroes[h.id] as Record<string, unknown>) : {};
+    const level = Math.max(1, Math.min(HERO_MAX_META_LEVEL, Math.floor(Number(src.level) || 1)));
+    const xp = Math.max(0, Math.floor(Number(src.xp) || 0));
+    heroesOut[h.id] = { level, xp };
+  }
+  let activeHero = typeof merged.activeHero === 'string' && HERO_MAP[merged.activeHero] ? merged.activeHero : 'arthur';
+  merged.heroes = heroesOut;
+  if (isHeroUnlocked(merged, activeHero) === false) activeHero = 'arthur';
+  merged.activeHero = activeHero;
+
+  const legacyHero = isObj((legacy as Record<string, unknown>).hero)
+    ? ((legacy as Record<string, unknown>).hero as Record<string, unknown>)
+    : null;
+  if (legacyHero && (Number(raw.version) || 0) >= 2) {
+    // top-level mirror wins when it was modified after the roster (round-trip)
+    const level = Math.max(1, Math.min(HERO_MAX_META_LEVEL, Math.floor(Number(legacyHero.level) || 1)));
+    const xp = Math.max(0, Math.floor(Number(legacyHero.xp) || 0));
+    merged.heroes[activeHero] = { level, xp };
+  }
+  // keep `hero` as a live mirror of the active hero
+  merged.hero = merged.heroes[activeHero];
+
+  const seen = Array.isArray(merged.seenStory) ? merged.seenStory : [];
+  merged.seenStory = [...new Set(seen.filter((v): v is string => typeof v === 'string' && v.length > 0))];
+
   merged.kingdomGold = Math.max(0, Math.floor(merged.kingdomGold || 0));
   merged.codex = [...new Set(merged.codex.filter((id) => !!ENEMY_MAP[id]))];
   merged.settings.music = clamp01(merged.settings.music);
@@ -199,16 +257,25 @@ export function resetSave(storage: StorageLike = getStorage()): SaveData {
 }
 
 // ------------------------------------------------------------- convenience --
-export function addHeroXp(save: SaveData, xp: number): { levelsGained: number } {
+export function addHeroXp(save: SaveData, xp: number, heroId?: string): { levelsGained: number } {
+  const id = heroId && HERO_MAP[heroId] ? heroId : save.activeHero && HERO_MAP[save.activeHero] ? save.activeHero : 'arthur';
+  const h = save.heroes[id] ?? (save.heroes[id] = { level: 1, xp: 0 });
   let gained = 0;
-  save.hero.xp += xp;
-  while (save.hero.xp >= heroXpToNext(save.hero.level) && save.hero.level < HERO_MAX_META_LEVEL) {
-    save.hero.xp -= heroXpToNext(save.hero.level);
-    save.hero.level += 1;
+  h.xp += xp;
+  while (h.xp >= heroXpToNext(h.level) && h.level < HERO_MAX_META_LEVEL) {
+    h.xp -= heroXpToNext(h.level);
+    h.level += 1;
     gained += 1;
   }
-  if (save.hero.level >= HERO_MAX_META_LEVEL) save.hero.xp = Math.min(save.hero.xp, heroXpToNext(save.hero.level));
+  if (h.level >= HERO_MAX_META_LEVEL) h.xp = Math.min(h.xp, heroXpToNext(h.level));
+  if (id === save.activeHero) save.hero = h;
   return { levelsGained: gained };
 }
 
-import { heroXpToNext } from '../data/heroes';
+/** switch the active hero (only if the roster slot exists) */
+export function setActiveHero(save: SaveData, heroId: string): boolean {
+  if (!HERO_MAP[heroId] || !save.heroes[heroId]) return false;
+  save.activeHero = heroId;
+  save.hero = save.heroes[heroId];
+  return true;
+}

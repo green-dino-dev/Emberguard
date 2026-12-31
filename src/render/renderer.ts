@@ -139,7 +139,11 @@ export class Renderer {
           ? ['pine', 'rock', 'icecrystal', 'fence']
           : theme === 'storm'
             ? ['pine', 'icecrystal', 'rock', 'brazier']
-            : ['oak', 'pine', 'bush', 'rock'];
+            : theme === 'capital' || theme === 'throne'
+              ? ['statue', 'banner', 'brazier', 'ruinedpillar']
+              : theme === 'night'
+                ? ['crystal', 'obelisk', 'brazier', 'ruinedpillar']
+                : ['oak', 'pine', 'bush', 'rock'];
       const strip = (x0: number, w: number) => {
         if (w < 12) return;
         const n = Math.max(2, Math.round(w / 40));
@@ -407,6 +411,7 @@ export class Renderer {
     }));
     this.props.sort((a, b) => a.y - b.y);
     this.particles = [];
+    this.shots = [];
   }
 
   resetLevel(): void {
@@ -481,6 +486,10 @@ export class Renderer {
           this.spawnSparks(e.x, e.y, '#ffd76a', 14);
           this.shake = Math.max(this.shake, 2.5);
           break;
+        case 'heroShot':
+          this.shots.push({ style: e.style, x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, life: 0.13, maxLife: 0.13 });
+          if (this.shots.length > 24) this.shots.shift();
+          break;
         case 'heroLevelUp':
           this.ring(e.x, e.y, 28, '#ffe9a0', '#f2c84b');
           this.particles.push({ kind: 'text', x: e.x, y: e.y - 26, vx: 0, vy: -20, life: 1.2, maxLife: 1.2, text: `升级 Lv.${e.level}`, color: '#ffe9a0', size: 12 });
@@ -525,6 +534,7 @@ export class Renderer {
 
   private rings: { x: number; y: number; r: number; life: number; maxLife: number; c1: string; c2: string }[] = [];
   private chains: { pts: { x: number; y: number }[]; life: number; maxLife: number }[] = [];
+  private shots: { style: 'arrow' | 'orb' | 'star'; x1: number; y1: number; x2: number; y2: number; life: number; maxLife: number }[] = [];
   private ring(x: number, y: number, r: number, c1: string, c2: string): void {
     this.rings.push({ x, y, r, life: 0.32, maxLife: 0.32, c1, c2 });
     if (this.rings.length > 40) this.rings.splice(0, this.rings.length - 40);
@@ -745,6 +755,61 @@ export class Renderer {
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.globalAlpha = 1;
+    }
+
+    // hero ranged shots — fast streaks that read as arrows / arcane orbs / star-bolts
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const s = this.shots[i];
+      s.life -= d;
+      if (s.life <= 0) {
+        this.shots.splice(i, 1);
+        continue;
+      }
+      const k = 1 - s.life / s.maxLife;
+      const hx = s.x1 + (s.x2 - s.x1) * k;
+      const hy = s.y1 + (s.y2 - s.y1) * k;
+      const k0 = Math.max(0, k - 0.36);
+      const tx = s.x1 + (s.x2 - s.x1) * k0;
+      const ty = s.y1 + (s.y2 - s.y1) * k0;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (s.life / s.maxLife) * 2.2);
+      if (s.style === 'arrow') {
+        ctx.strokeStyle = '#d8f0a0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(hx) - 2, Math.round(hy) - 2, 4, 4);
+      } else if (s.style === 'orb') {
+        ctx.strokeStyle = 'rgba(190,150,255,0.75)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.fillStyle = '#e8d8ff';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(255,232,160,0.8)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.stroke();
+        ctx.fillStyle = '#fff6d8';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // fx rings
@@ -1020,7 +1085,7 @@ export class Renderer {
 
   private drawHero(ctx: CanvasRenderingContext2D, h: HeroState, t: number, selected: boolean): void {
     if (!h.alive) return;
-    const spr = heroSprite();
+    const spr = heroSprite(h.def.id);
     const w = 42;
     const hh = 44;
     // selection / aura ring
