@@ -551,10 +551,27 @@ class Game implements BattleHost, UIApi {
   private onPointerDown(e: PointerEvent): void {
     audio.unlock();
     if (this.screen !== 'battle' || !this.battle) return;
-    if (e.target !== this.canvas) return;
+    if (e.target !== this.canvas) {
+      // Clicking any non-control overlay (tower info card, HUD blank area, hint text, ...) must
+      // dismiss the tower detail card and radial menu right away instead of leaving them stale.
+      const t = e.target as HTMLElement | null;
+      const onControl = !!t?.closest('button, .radial-item, .overlay, #modal-root, .hero-card');
+      if (!onControl && !this.over && !this.paused && (this.buildSpot != null || this.selectedTower != null)) {
+        this.closeRadial();
+      }
+      return;
+    }
     if (this.over || this.paused) return;
     const p = this.toWorld(e.clientX, e.clientY);
-    if (!p || p.y < 0 || p.y > WORLD_H || p.x < 0 || p.x > VIEW_W) return;
+    if (!p || p.y < 0 || p.y > WORLD_H || p.x < 0 || p.x > VIEW_W) {
+      // Clicking outside the battlefield (HUD strip, pill, title, empty edge) also dismisses
+      // the tower detail card / build radial immediately.
+      if (!this.over && !this.paused && (this.buildSpot != null || this.selectedTower != null)) {
+        this.closeRadial();
+        audio.play('click2');
+      }
+      return;
+    }
     const b = this.battle;
     if (this.targeting) {
       this.doCast(p.x, p.y);
@@ -594,13 +611,15 @@ class Game implements BattleHost, UIApi {
       this.selectHero();
       return;
     }
-    // click on open ground → move hero (and dismiss menus)
-    if (this.buildSpot != null || this.selectedTower != null) {
+    // click on open ground → move hero (and dismiss menus + tower card immediately)
+    const hadPanel = this.buildSpot != null || this.selectedTower != null;
+    if (hadPanel) {
       this.buildSpot = null;
       this.selectedTower = null;
     }
     this.heroSelected = false;
     this.targeting = null;
+    if (hadPanel) this.hud.forceRefresh();
     b.moveHero(p.x, p.y);
     this.renderer.sparksAt(p.x, p.y, '#ffe08a', 3);
     audio.play('click2');

@@ -226,13 +226,9 @@ export class BattleHud {
       if ((e.target as HTMLElement).closest('.skill-btn')) return;
       this.host.selectHero();
     });
-    layer.append(this.elHeroCard);
 
-    // ---- tower info card
-    this.elTowerCard = h('div', { class: 'tower-card hidden', attrs: { 'data-testid': 'tower-card' } });
-    layer.append(this.elTowerCard);
-
-    // ---- skill dock
+    // ---- global skills: kept in the bottom-left hero console so they never cover the
+    // battlefield or the exit keep on the right side of the map.
     const mkSkill = (id: 'guardian' | 'meteor', glyph: string, name: string, sub: string, key: string) => {
       const btn = h('button', { class: `gskill ${id}`, attrs: { title: `${name}（${key}）— ${sub}，点击后再点战场施放`, 'data-testid': `btn-${id}` }, on: { click: () => this.host.armSkill(id) } });
       btn.append(
@@ -245,7 +241,12 @@ export class BattleHud {
     };
     this.elGuardian = mkSkill('guardian', '卫', '圣火援军', '召唤守卫', 'W');
     this.elMeteor = mkSkill('meteor', '陨', '陨星审判', '范围眩晕', 'E');
-    layer.append(h('div', { class: 'skill-dock' }, [this.elGuardian, this.elMeteor]));
+    const console_ = h('div', { class: 'hero-console', attrs: { 'data-testid': 'hero-console' } }, [this.elHeroCard, this.elGuardian, this.elMeteor]);
+    layer.append(console_);
+
+    // ---- tower info card (sits to the right of the hero console)
+    this.elTowerCard = h('div', { class: 'tower-card hidden', attrs: { 'data-testid': 'tower-card' } });
+    layer.append(this.elTowerCard);
 
     // ---- radial + banner + toasts + tutorial + idle helper strip
     this.elRadial = h('div', { class: 'radial', attrs: { 'data-testid': 'radial' } });
@@ -271,8 +272,11 @@ export class BattleHud {
   }
 
   forceRefresh(): void {
-    this.radialSig = '';
-    this.towerCardSig = '';
+    // sentinel values: guarantee the next update() re-renders the radial & tower card even when
+    // the selection became empty (an empty signature would otherwise compare equal and leave
+    // a stale card on screen).
+    this.radialSig = '\u0000force';
+    this.towerCardSig = '\u0000force';
     this.elNextSig = '';
     this.elBossSig = '';
     this.elCallText = '';
@@ -426,7 +430,7 @@ export class BattleHud {
 
     // tower card
     const tcsig = host.selectedTower != null ? `${host.selectedTower}:${Math.floor(b.gold)}` : '';
-    if (tcsig !== this.towerCardSig) {
+    if (tcsig !== this.towerCardSig || (tcsig === '' && !this.elTowerCard.classList.contains('hidden'))) {
       this.towerCardSig = tcsig;
       this.renderTowerCard();
     }

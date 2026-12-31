@@ -95,8 +95,12 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => s.stats.goldEarned >= 5000, progress: (s) => `${Math.min(Math.floor(s.stats.goldEarned), 5000)}/5000`,
   },
   {
-    id: 'a_allstar', name: '星辉满堂', desc: '在普通难度下集齐全部 27 颗星。', icon: 'crownstar', reward: 100,
-    check: (s) => totalNormalStars(s) >= 27, progress: (s) => `${totalNormalStars(s)}/27`,
+    id: 'a_act4', name: '屠龙者', desc: '通关「龙脊天险」的全部关卡。', icon: 'crownstar', reward: 120,
+    check: (s) => clearedNormal(s, 'dragonpeak'), progress: (s) => `${LEVELS.filter((l) => l.region === 'dragonpeak' && s.levels[l.id]?.normal?.cleared).length}/3`,
+  },
+  {
+    id: 'a_allstar', name: '星辉满堂', desc: '在普通难度下集齐全部 36 颗星。', icon: 'crownstar', reward: 100,
+    check: (s) => totalNormalStars(s) >= 36, progress: (s) => `${totalNormalStars(s)}/36`,
   },
 ];
 

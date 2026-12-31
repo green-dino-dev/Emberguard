@@ -5,9 +5,9 @@
 export type DamageType = 'physical' | 'magic' | 'true';
 export type TowerId = 'archer' | 'barracks' | 'mage' | 'artillery';
 export type TowerKind = TowerId;
-export type RegionId = 'verdant' | 'frostforge' | 'ember';
+export type RegionId = 'verdant' | 'frostforge' | 'ember' | 'dragonpeak';
 export type Difficulty = 'normal' | 'hard';
-export type ThemeId = 'meadow' | 'autumn' | 'swamp' | 'snow' | 'forge' | 'ice' | 'ash' | 'lava' | 'citadel';
+export type ThemeId = 'meadow' | 'autumn' | 'swamp' | 'snow' | 'forge' | 'ice' | 'ash' | 'lava' | 'citadel' | 'storm';
 
 // ---------------------------------------------------------------- towers ----
 export interface SoldierDef {
@@ -119,7 +119,7 @@ export interface EnemyDef {
   lore: string;
   hint: string;
   /** glyph used for the codex / silhouette */
-  family: 'goblin' | 'beast' | 'orc' | 'ogre' | 'shaman' | 'healer' | 'bat' | 'skeleton' | 'axe' | 'golem' | 'cultist' | 'drake' | 'boss1' | 'boss2' | 'boss3';
+  family: 'goblin' | 'beast' | 'orc' | 'ogre' | 'shaman' | 'healer' | 'bat' | 'skeleton' | 'axe' | 'golem' | 'cultist' | 'drake' | 'boss1' | 'boss2' | 'boss3' | 'boss4';
   hp: number;
   speed: number;
   armor: number;
@@ -239,11 +239,13 @@ export interface WaveDef {
 }
 export interface LevelDef {
   id: string;
-  index: number; // 0..8
+  index: number; // 0..11
   region: RegionId;
   name: string;
   subtitle: string;
   desc: string;
+  /** optional narrative beats (lines of narration / dialogue) shown in the briefing panel */
+  story?: string[];
   theme: ThemeId;
   map: MapDef;
   startGold: number;

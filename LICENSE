@@ -1,21 +1,42 @@
-MIT License
+Emberguard: The Last Kingdom (烬火王庭：最后的王国)
+Copyright (c) 2026 green-dino-dev. All rights reserved.
+版权所有，保留一切权利。
 
-Copyright (c) 2026 Emberguard contributors
+一、权利归属
+本项目的源代码、可执行构建产物、游戏设计、剧情文本、数值、角色与敌人设定、
+像素美术、主视觉插画、音频合成数据、界面与文档（以下统称"本作品"）的全部著作
+权及其他知识产权，均归权利人 green-dino-dev 所有。除本文件明确许可的情形外，
+未向任何人授予任何明示或默示的权利。
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+二、有限试玩许可（非独占、不可转让、可随时撤回）
+仅当权利人通过其官方页面（https://green-dino-dev.github.io/Emberguard/ ）或
+其他书面渠道向您提供本作品时，您获得一项仅限个人、非商业用途的有限许可：
+在您的设备上运行官方页面或官方发放的试玩包，体验本作品。
+您可以向他人分享官方页面的链接。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+三、未经书面授权的禁止行为
+未经权利人事先书面同意，任何单位或个人不得：
+1. 复制、下载、发布、传播、出租、出借、出售本作品的源代码或构建产物；
+2. 将本作品或其任何部分用于商业运营、发行、联运、买量投放、应用商店上架、
+   小程序/小游戏/云游戏/广告变现、直播打赏分成等任何营利活动；
+3. 修改、翻译、改编、反编译、反向工程本作品的任何部分，或基于本作品制作衍生品；
+4. 移除、遮蔽、篡改本作品的署名、版权声明或版本信息；
+5. 使用"烬火王庭""Emberguard"名称、主视觉插画、角色形象申请商标、软件著作权
+   以外的排他性权利，或暗示获得权利人背书。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+四、商业授权
+任何商业使用（包括但不限于独占/非独占发行授权、区域代理、平台联运、改编开发）
+均须与权利人另行签订书面授权合同，以合同约定为准。有意者请联系权利人协商。
+
+五、第三方与 AI 生成内容说明
+主菜单/封面使用的主视觉插画由权利人委托 AI 工具生成并经人工挑选与后期合成，
+用于本作品的封面与宣传展示；游戏内的像素精灵、地形与特效由本项目代码程序化
+绘制，音效与配乐由 WebAudio 实时合成，未使用任何第三方游戏的素材、名称或设定。
+
+六、免责声明
+本作品按"现状"提供，不附带任何明示或默示的担保。在适用法律允许的最大范围内，
+权利人不对因使用或无法使用本作品而产生的任何直接或间接损失承担责任。
+
+七、其他
+本文件用中文书写，中文版本为最终解释依据。本作品涉及的软件著作权登记、商标
+注册及具体授权条款，建议通过专业机构与律师办理与审阅。

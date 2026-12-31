@@ -6,6 +6,45 @@
 
 ---
 
+## V1.2 更新（2026-12-30）· 美术重制 + 第四章「龙脊天险」
+
+> 版本：V1.2.0。存档结构仍为 `CURRENT_VERSION = 1`，V1.0/V1.1 存档直接可用（新增成就/图鉴条目走 `mergeDefaults` 自动补齐）。
+
+### 新增模块
+
+| 文件 | 职责 |
+| --- | --- |
+| `src/render/art.ts` | `Art` 像素画布工具箱：矩形/像素/圆/圆环/椭圆/线段/条，`finish()` 统一加墨线与斜面光，`rng(seed)`、`hexRgb/mix/shade` 与调色板 `C` |
+| `src/render/actors.ts` | 13 种敌人 + 4 位首领 + 英雄 + 3 类士兵的「美术像素」造型；`ENEMY_SIZE` 尺寸表；`boss4`（40×40 古龙） |
+| `src/render/towers.ts` | `buildTowerSprite(towerId, level, spec)` 24 种塔形态（4 系 × 4 级 + 8 专精）、`buildEmblem(size)` 主菜单徽章 |
+| `src/render/sprites.ts`（重写为门面） | 对外仍导出 `enemySprite / heroSprite / soldierSprite / towerSprite / propSprite / menuEmblem / spriteDataUrl`，内部委托给上面三个模块；28 种道具 `propPaint(kind)` |
+
+### 数据与逻辑改动
+
+- `src/core/types.ts`：`RegionId` 增 `'dragonpeak'`、`ThemeId` 增 `'storm'`、`EnemyDef.family` 增 `'boss4'`、`LevelDef.story?: string[]`（战前对白）。
+- `src/data/enemies.ts`：新增首领 `boss4 烬翼古龙·伊格尼斯`（生命 29000 / 护甲 16 / 魔抗 0.5 / 攻击 140 / 金币 600 / 失守扣 5 命；技能 `slam` 半径 80、伤害 100、6.2s 一次并眩晕 2.4s；`summon` 每 9s 召 1 只幼龙、最多 8 只；`enrage` 狂暴）。
+- `src/data/maps.ts`：新增 `m10 / m11 / m12`（主题 `storm`，单路 / 双路 / 双路，23–28 个建塔点）。
+- `src/data/regions.ts`：新增第四区域 `dragonpeak 龙脊天险`（`unlockAfter: 'ember'`），含区域旁白 `desc`。
+- `src/data/waves.ts`：新增 `l10 雷鸣隘口`（12 波）、`l11 风暴祭坛`（13 波，第 7 波强化首领 1.3×、第 12 波首领 2 1.1×）、`l12 龙脊之巅`（15 波，第 7/10/14 波前哨首领，末波 `boss4`）；`l1 / l9 / l10 / l11 / l12` 配 `story` 对白；`autoHardExtra` 增 `dragonpeak` 分支；`DRAGONPEAK_HP = { l10: 1.4, l11: 1.35, l12: 1.05 }` 对非 `boss4` 波次组做 `hpMult` 缩放（见 `BALANCE.md` §V1.2）。
+- `src/data/achievements.ts`：新增 `a_act4 屠龙者`（通关龙脊天险全部关卡，奖励 120）；`a_allstar` 条件由 27 星改为 36 星。成就总数 17。
+- `src/render/palette.ts`：新增 `storm` 主题（地面 `#46536a`、`waterKind: 'ice'`）。
+- `src/render/renderer.ts`：`buildTerrain` 的 `strip()` 增 `theme === 'storm' ? ['pine','icecrystal','rock','brazier']`。
+
+### 交互修复（两个 bug 的根因与修法）
+
+1. **塔详情卡残留**：根因是 `BattleHud.forceRefresh()` 把 `radialSig / towerCardSig` 置为 `''`，而「无选中」时缓存签名本来就是 `''`，`update()` 比较 `'' !== ''` 为假 → 不会调用 `renderTowerCard()` 隐藏卡片；且 `onPointerDown` 在地面分支清空选中后未调用 `forceRefresh()`，点击画布外或 HUD 空白处直接 `return`。
+   - 修复：`forceRefresh()` 改置哨兵签名 `'\u0000force'`（并清空 `elNextSig / elBossSig / elCallText`）；
+   - `update()` 塔卡刷新条件加兜底：`if (tcsig !== this.towerCardSig || (tcsig === '' && !this.elTowerCard.classList.contains('hidden')))`；
+   - `src/main.ts`：点画布外且目标不是控件（`button, .radial-item, .overlay, #modal-root, .hero-card` 之外）且当前有选中/建造菜单时 `closeRadial()`；`toWorld` 越界同样 `closeRadial()`；地面分支 `hadPanel` 为真时在移动英雄前 `this.hud.forceRefresh()`。
+2. **全局技能键遮挡出口**：`BattleHud` 移除右下 `.skill-dock`，把 `btn-guardian / btn-meteor` 移入左下 `.hero-console`（与 `.hero-card` 并排），右下完整让出；`.tower-card` 桌面 `left: 440px; width: 344px`，紧凑模式 `left: 498px; width: 420px`。
+
+### 主菜单与发行物料
+
+- `src/ui/menus.ts`：主菜单顶部加 `<img class="menu-art" src="./art/keyart-main.webp">` 与 `.menu-shade` 左暗右透渐变；`levelArt` 敌人展示数组扩为 12 项（含 `boss4`、`drake` 等）；简报面板按 `sel.story?.length` 渲染 `.brief-story`；`creditsBody()` 改 V1.2 文案。
+- `public/art/keyart-main.webp`、`public/art/cover.webp`、`public/og-image.png`（由 `scripts/gen-og.mjs` 生成）。
+- `LICENSE` 改为中文专有许可《保留所有权利》；`package.json` `license: "UNLICENSED"`、`version 1.2.0`；`README.md` 重写为 V1.2。
+
+
 ## 1. 关键技术决策
 
 ### 1.1 为什么用「自研确定性内核 + Canvas 2D」替代 Phaser 3
@@ -22,7 +61,7 @@
 
 ### 1.2 其他决策
 - **DOM 负责界面、Canvas 只负责战场**：HUD、环形菜单、面板全部是 DOM，与 Canvas 共用 960×540 的逻辑坐标系；`#stage` 通过 `--k` 整体缩放。这样文本清晰、按钮热区可精确测量（E2E 直接读取 `getBoundingClientRect`），也避免 Canvas 内按钮在触屏上难命中。
-- **大型弹窗与战斗内弹窗全部渲染在 `#stage` 之外的 `#modal-root`**：科技树 / 图鉴 / 成就 / 设置 / 帮助 / 制作名单（V1.0 起）以及暂停面板、胜负结算面板（V1.1 起）都按真实屏幕像素排版，不受 `--k` 缩放影响——720p 桌面可完整显示 13 项科技与 16 项成就、手机字号不缩水；窄屏横屏（如 932×430）在弹窗内部滚动，安全区由 `env(safe-area-inset-*)` 内边距兜底。暂停与结算面板由 `BattleHud` 在 `dialogRoot`（`#modal-root`）中创建，`unmount()` 时清理。
+- **大型弹窗与战斗内弹窗全部渲染在 `#stage` 之外的 `#modal-root`**：科技树 / 图鉴 / 成就 / 设置 / 帮助 / 制作名单（V1.0 起）以及暂停面板、胜负结算面板（V1.1 起）都按真实屏幕像素排版，不受 `--k` 缩放影响——720p 桌面可完整显示 12 项科技与 17 项成就、手机字号不缩水；窄屏横屏（如 932×430）在弹窗内部滚动，安全区由 `env(safe-area-inset-*)` 内边距兜底。暂停与结算面板由 `BattleHud` 在 `dialogRoot`（`#modal-root`）中创建，`unmount()` 时清理。
 - **宽屏延展（V1.1）**：`#stage` 的逻辑宽度不再是固定 960，而是由 `Game.computeScale()` 计算 `viewW = max(960, round(vw / k))`（上限 1760），`k = min(vw/960, vh/540)` 保持不变，因此高度仍恰好铺满视口；多出的宽度 `viewW − 960` 均分为左右两侧的 `offX`。`Renderer.setViewport(viewW)` 重设 Canvas 宽度与离屏地形宽度，并在两侧绘制同主题地面 + 道具 + 柔化暗角（外缘 46% → 中段 10% → 内缘 0）；`Renderer.draw()` 将世界绘制平移 `offX`，并以 `drawImage(terrain, -offX, 0)` 对齐地形与实体。CSS 通过 `--vw` 让 `#stage / #game / .hud` 铺满整个视口。**16:9 及更窄比例（桌面）`viewW` 恒为 960，行为与 V1.0 完全一致。**
 - **紧凑布局（V1.1）**：`compact = innerHeight <= 580`，由 `Game.computeScale()` 同步到 `html.ui-compact` 类，并与 CSS 的 `@media (max-height: 580px) and (orientation: landscape)`（阈值两处必须一致）配套，放大 HUD / 技能卡 / 环形菜单 / 菜单与地图的字号和按钮。
 - **全屏与横屏锁定（V1.1）**：`canAutoImmersive()` 判断 `(pointer: coarse)` 且非 `navigator.webdriver` 后，`enterImmersive()` 在进入关卡时尝试 `requestFullscreen({ navigationUI: 'hide' })` 与 `screen.orientation.lock('landscape')`，任何失败都静默忽略；`toggleFullscreen()` 供暂停面板与设置按钮调用。
@@ -55,12 +94,12 @@ Emberguard/
 │   ├── data/                   纯数据（设计即数据）
 │   │   ├── towers.ts           4 塔 × 4 级 + 8 专精 + getTowerStats
 │   │   ├── enemies.ts          13 常规 + 3 首领
-│   │   ├── maps.ts             9 张地图：路径点、建塔点、道具、水域、主题
-│   │   ├── waves.ts            9 关波次脚本、关卡元数据、困难加成、波次总生命
+│   │   ├── maps.ts             12 张地图：路径点、建塔点、道具、水域、主题
+│   │   ├── waves.ts            12 关波次脚本、关卡元数据、困难加成、波次总生命、剧情对白
 │   │   ├── heroes.ts           英雄亚瑟、全局技能、局外成长公式
-│   │   ├── tech.ts             13 项科技与加成聚合
-│   │   ├── achievements.ts     16 项成就与一次性发奖
-│   │   └── regions.ts          3 区域、星级、王国金币、解锁规则
+│   │   ├── tech.ts             12 项科技与加成聚合
+│   │   ├── achievements.ts     17 项成就与一次性发奖
+│   │   └── regions.ts          4 区域、星级、王国金币、解锁规则
 │   ├── game/
 │   │   └── battle.ts           ★ 确定性战斗内核（约 1880 行）：波次、敌人、塔、士兵、
 │   │                             投射物、英雄、技能、Boss 机制、胜负判定、Fx 事件
@@ -165,8 +204,8 @@ requestAnimationFrame(now)
 | 层级 | 文件 | 覆盖 |
 | --- | --- | --- |
 | 单元 | `tests/core.test.ts`（31 项） | 伤害公式、RNG 确定性、路径几何、存档往返/损坏/迁移/清洗/兼容、星级与王国金币、解锁规则、科技前置与加成、内容完整性（塔、怪、关、英雄、技能、成就） |
-| 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、9 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
-| 端到端 | `e2e/game.spec.ts`（15 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、9 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、手机横屏 932×430 宽屏铺满 + HUD 文字标签 + 空场提示条 + 暂停图例（V1.1 新增） |
+| 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、12 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
+| 端到端 | `e2e/game.spec.ts`（16 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、12 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、手机横屏 932×430 宽屏铺满 + HUD 文字标签 + 空场提示条 + 暂停图例（V1.1 新增）、塔卡即点即清与技能键位置回归（V1.2 新增） |
 | 资源 | `scripts/gen-og.mjs`、`scripts/screenshots.mjs` | OG 分享卡与文档截图 |
 
 ## 9. 构建与部署

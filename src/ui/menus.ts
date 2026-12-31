@@ -34,9 +34,9 @@ const ENEMY_TAGS: { key: keyof EnemyDef; label: string }[] = [
 function levelArt(level: LevelDef): string {
   const idx = LEVELS.indexOf(level);
   const isBossLevel = idx % 3 === 2;
-  const ids = ['goblin', 'wolfrider', 'boss1', 'orc_armored', 'axethrower', 'boss2', 'cultist', 'drake', 'boss3'];
-  const spr = enemySprite(ids[idx]);
-  const scale = isBossLevel ? 1 : 2;
+  const ids = ['goblin', 'wolfrider', 'boss1', 'orc_armored', 'axethrower', 'boss2', 'cultist', 'drake', 'boss3', 'golem', 'drake', 'boss4'];
+  const spr = enemySprite(ids[idx] ?? 'goblin');
+  const scale = isBossLevel || spr.width > 24 ? 1 : 2;
   const c = document.createElement('canvas');
   c.width = spr.width * scale;
   c.height = spr.height * scale;
@@ -54,6 +54,8 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   const stars = totalStars(save);
   const hasProgress = Object.values(save.levels).some((r) => r.normal?.cleared || r.hard?.cleared) || save.stats.wins > 0;
 
+  screen.append(h('img', { class: 'menu-art', attrs: { src: './art/keyart-main.webp', alt: '', draggable: 'false' } }));
+  screen.append(h('div', { class: 'menu-shade' }));
   screen.append(h('div', { class: 'menu-stars' }));
   screen.append(h('div', { class: 'menu-glow' }));
   // castle silhouette strip (pure CSS blocks)
@@ -89,7 +91,7 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   screen.append(embers);
 
   const content = h('div', { class: 'menu-content' });
-  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.1 正式版' }));
+  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.2 正式版' }));
   content.append(h('div', { class: 'menu-title', text: '烬火王庭' }));
   content.append(h('div', { class: 'menu-sub', text: 'THE LAST KINGDOM · 最后的王国' }));
   content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王座待守。统领最后的烬火骑士，在三条战线筑起防线，夺回被灰烬吞没的王国。' }));
@@ -122,7 +124,7 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
 
   const stats = h('div', { class: 'menu-stats' });
   stats.append(
-    h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-star' }), ' 星辉 ', h('b', { text: `${stars}/27` })]),
+    h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-star' }), ' 星辉 ', h('b', { text: `${stars}/${LEVELS.length * 3}` })]),
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-sword' }), ' 骑士 ', h('b', { text: `Lv.${save.hero.level}` })]),
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-coin' }), ' 王国金币 ', h('b', { text: `${save.kingdomGold}` })]),
   );
@@ -170,7 +172,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   res.append(
     h('div', { class: 'res-chip', attrs: { 'data-testid': 'res-gold' } }, [h('i', { class: 'ico ico-coin' }), h('b', { text: `${save.kingdomGold}` }), h('small', { text: '王国金币' })]),
     h('div', { class: 'res-chip', attrs: { title: `${heroDef.name} · ${heroDef.title}` } }, [h('i', { class: 'ico ico-sword' }), h('b', { text: `Lv.${save.hero.level}` }), h('small', { text: `骑士经验 ${save.hero.xp}/${xpNext}` })]),
-    h('div', { class: 'res-chip' }, [h('i', { class: 'ico ico-star' }), h('b', { text: `${totalStars(save)}/27` }), h('small', { text: '星辉' })]),
+    h('div', { class: 'res-chip' }, [h('i', { class: 'ico ico-star' }), h('b', { text: `${totalStars(save)}/${LEVELS.length * 3}` }), h('small', { text: '星辉' })]),
   );
   head.append(res);
   const hbtns = h('div', { class: 'head-btns' });
@@ -208,7 +210,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     rhead.append(
       h('span', { class: 'region-name', text: reg.name }),
       h('span', { class: 'region-sub', text: reg.subtitle }),
-      h('span', { class: 'region-prog', text: unlocked ? `★ ${regStars}/9` : '🔒 通关上一章解锁' }),
+      h('span', { class: 'region-prog', text: unlocked ? `★ ${regStars}/${regLevels.length * 3}` : '🔒 通关上一章解锁' }),
     );
     block.append(rhead);
     const cards = h('div', { class: 'level-cards' });
@@ -277,8 +279,13 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
         h('div', { class: 'brief-stars', html: starsHtml(readonlyRec?.stars ?? 0) }),
       ]),
       h('div', { class: 'brief-desc', text: sel.desc }),
-      h('div', { class: 'brief-tip', text: `军师提示：${sel.tip}` }),
     );
+    if (sel.story?.length) {
+      brief.append(
+        h('div', { class: 'brief-story', attrs: { 'data-testid': 'brief-story' } }, sel.story.map((line) => h('p', { text: line }))),
+      );
+    }
+    brief.append(h('div', { class: 'brief-tip', text: `军师提示：${sel.tip}` }));
     // enemies preview chips
     const seen = new Map<string, number>();
     for (const w of sel.waves) for (const g of w.groups) seen.set(g.type, (seen.get(g.type) ?? 0) + 1);
@@ -600,10 +607,10 @@ function TOWERS_HELP(): string {
 function creditsBody(): HTMLElement {
   const wrap = h('div', { class: 'credits-body' });
   wrap.innerHTML = `
-    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.1</h4>
-    <p>一款原创的网页像素塔防游戏：3 大区域、9 个关卡、4 种基础防御塔（16 种基础形态 + 8 种专精）、13 种普通敌人与 3 位首领、英雄亚瑟、2 个全局技能、科技树、成就与图鉴。</p>
+    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.2</h4>
+    <p>一款原创的网页像素塔防游戏：4 大区域、12 个关卡、4 种基础防御塔（16 种基础形态 + 8 种专精）、13 种普通敌人与 4 位首领、英雄亚瑟、2 个全局技能、科技树、17 项成就与图鉴。</p>
     <h4>原创声明</h4>
-    <p>世界观、剧情、角色、敌人、防御塔、关卡、数值与全部像素美术均由本项目原创；所有像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方美术或音频素材，也未使用任何商业作品的素材、名称或设定。</p>
+    <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；游戏内的像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单与分享封面所用的主视觉插画为本项目委托 AI 生成、再经人工挑选与合成，仅用于封面与宣传展示。</p>
     <h4>技术栈</h4>
     <p>TypeScript · Vite · 自研确定性战斗内核（Canvas 2D 渲染 + WebAudio 合成）· LocalStorage 存档 · GitHub Pages / GitHub Actions 自动部署。</p>
     <h4>操作</h4>

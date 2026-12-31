@@ -130,7 +130,7 @@ describe('balance data tables (source data for docs/BALANCE.md)', () => {
 
 // ============================================================== scenarios ===
 describe('difficulty & strategy matrix (normal + hard, meta progression)', () => {
-  it('NORMAL · balanced mixed defence with zero meta clears all 9 levels', () => {
+  it('NORMAL · balanced mixed defence with zero meta clears all 12 levels', () => {
     const rows = runRow((l) => balancedPlan(l, 10), 'normal', NO_META);
     report('normal balanced x10, no meta', rows);
     expect(rows.every((r) => r.win), fmt(rows)).toBe(true);
@@ -143,7 +143,7 @@ describe('difficulty & strategy matrix (normal + hard, meta progression)', () =>
     expect(rows[8].stars).toBeLessThan(3);
   }, 240_000);
 
-  it('HARD · half-invested tech tree + knight Lv.6 clears all 9 levels', () => {
+  it('HARD · half-invested tech tree + knight Lv.6 clears all 12 levels', () => {
     const rows = runRow((l) => balancedPlan(l, 10), 'hard', { tech: halfTech(), heroLevel: 6 });
     report('hard balanced x10, half tech + hero Lv6', rows);
     expect(rows.every((r) => r.win), fmt(rows)).toBe(true);

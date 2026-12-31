@@ -1,10 +1,12 @@
 {
   "name": "emberguard",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Emberguard: The Last Kingdom — an original pixel-art tower defense game for web & mobile",
   "type": "module",
-  "license": "MIT",
+  "license": "UNLICENSED",
+  "author": "green-dino-dev",
+  "copyright": "Copyright (c) 2026 green-dino-dev. All rights reserved.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

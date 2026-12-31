@@ -129,6 +129,16 @@ export const ENEMIES: EnemyDef[] = [
     summon: { type: 'cultist', count: 2, interval: 8, firstDelay: 4, maxTotal: 14 },
     enrage: true,
   },
+  {
+    id: 'boss4', name: '烬翼古龙·伊格尼斯', title: '龙脊之巅的太古之影', family: 'boss4',
+    desc: '盘踞龙脊之巅的太古巨龙，双抗极高，会以龙息震爆灼烧防线并召唤幼焰龙助战。',
+    lore: '传说王国建立之前，伊格尼斯便已沉睡在云端的龙脊之上。莫尔葛的王庭火种，不过是借自它的一场噩梦。当灰烬君王倒下，被惊醒的古龙展开了燃烧的双翼——它要收回借出的每一簇火。',
+    hint: '终局 Boss：护甲与魔抗都很高，还会召唤幼焰龙。用圣殿骑士拖住它的脚步，把陨星审判留给幼焰龙群，再以圣焰斩压低古龙血线。',
+    hp: 29000, speed: 24, armor: 16, mr: 0.5, dmg: 140, attackInterval: 1.5, gold: 600, livesCost: 5, region: 'dragonpeak', boss: true, scale: 2.1,
+    slam: { radius: 80, dmg: 100, interval: 6.2, stun: 2.4, firstDelay: 5 },
+    summon: { type: 'drake', count: 1, interval: 9, firstDelay: 5, maxTotal: 8 },
+    enrage: true,
+  },
 ];
 
 export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

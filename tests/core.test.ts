@@ -250,8 +250,8 @@ describe('progression rules', () => {
   });
 
   it('region metadata covers all levels', () => {
-    expect(REGIONS.length).toBe(3);
-    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember']);
+    expect(REGIONS.length).toBe(4);
+    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak']);
   });
 });
 
@@ -328,10 +328,10 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(TOWER_MAP.archer.name).toBeTruthy();
   });
 
-  it('has at least 12 regular enemies + 3 bosses covering every required archetype', () => {
+  it('has at least 12 regular enemies + 4 bosses covering every required archetype', () => {
     expect(REGULAR_ENEMIES.length).toBeGreaterThanOrEqual(12);
-    expect(BOSS_ENEMIES.length).toBe(3);
-    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 3);
+    expect(BOSS_ENEMIES.length).toBe(4);
+    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 4);
     const all: EnemyDef[] = ENEMIES;
     // melee, ranged, flying, healer, armoured, fast, elite
     expect(all.some((e) => !e.ranged && !e.flying && e.family === 'orc')).toBe(true);
@@ -357,9 +357,9 @@ describe('content integrity (V1.0 checklist)', () => {
     for (const e of ENEMIES) expect(e.id).toMatch(/^[a-z_0-9]+$/);
   });
 
-  it('has 3 regions, 9 levels with 10-15 waves each, multi-path maps and enough build spots', () => {
-    expect(LEVELS.length).toBe(9);
-    expect(REGIONS.length).toBe(3);
+  it('has 4 regions, 12 levels with 10-15 waves each, multi-path maps and enough build spots', () => {
+    expect(LEVELS.length).toBe(12);
+    expect(REGIONS.length).toBe(4);
     for (const reg of REGIONS) expect(LEVELS.filter((l) => l.region === reg.id).length).toBe(3);
     let multiPath = 0;
     let bossWaves = 0;
@@ -418,9 +418,9 @@ describe('content integrity (V1.0 checklist)', () => {
     }
   });
 
-  it('has 16 achievements with positive rewards', () => {
-    expect(ACHIEVEMENTS.length).toBe(16);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(16);
+  it('has 17 achievements with positive rewards', () => {
+    expect(ACHIEVEMENTS.length).toBe(17);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(17);
     for (const a of ACHIEVEMENTS) expect(a.reward).toBeGreaterThan(0);
   });
 

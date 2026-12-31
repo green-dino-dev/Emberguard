@@ -453,7 +453,7 @@ async function playLevelWithUi(page: Page, levelId: string, opts: { secondsPerRo
   }
 }
 
-const ALL_LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9'];
+const ALL_LEVELS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11', 'l12'];
 
 // ================================================================== tests ===
 
@@ -487,8 +487,8 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // world map
     await page.click('[data-testid="btn-start"]');
     await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="level-l"]')).toHaveCount(9);
-    await expect(page.locator('.level-card.locked')).toHaveCount(8);
+    await expect(page.locator('[data-testid^="level-l"]')).toHaveCount(12);
+    await expect(page.locator('.level-card.locked')).toHaveCount(11);
     await expect(page.locator('[data-testid="briefing"]')).toContainText('绿野村口');
     // hard mode locked until normal is cleared: the button is disabled, forcing a click must not change the selection
     await expect(page.locator('[data-testid="diff-hard"]')).toHaveAttribute('aria-disabled', 'true');
@@ -505,7 +505,7 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // codex
     await page.click('[data-testid="btn-codex"]');
     await expect(page.locator('[data-testid="modal-codex"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(16);
+    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(17);
     await page.click('[data-testid="codex-ogre"]');
     // an enemy that has not been encountered yet stays classified: only a hint is shown
     await expect(page.locator('[data-testid="codex-detail"]')).toContainText('尚未遭遇');
@@ -513,7 +513,7 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // achievements
     await page.click('[data-testid="btn-achievements"]');
     await expect(page.locator('[data-testid="modal-achievements"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="ach-"]')).toHaveCount(16);
+    await expect(page.locator('[data-testid^="ach-"]')).toHaveCount(17);
     await page.click('[data-testid="modal-close"]');
     // settings from map
     await page.click('[data-testid="btn-settings"]');
@@ -648,6 +648,58 @@ test.describe('Emberguard V1.0 — 战斗内交互', () => {
     await page.click('[data-testid="pause-map"]');
     await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
   });
+
+  test('塔详情卡即点即清；全局技能收进左下英雄控制台，不再遮挡右侧出口', async ({ page }) => {
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(250);
+    await page.click('[data-testid="btn-battle"]');
+    await page.waitForTimeout(650);
+    if (await page.locator('[data-testid="tutorial-skip"]').count()) await page.click('[data-testid="tutorial-skip"]');
+
+    // global skill buttons live inside the bottom-left hero console (never over the right-hand exit keep)
+    await expect(page.locator('.skill-dock')).toHaveCount(0);
+    const console_ = await page.evaluate(() => {
+      const st = document.getElementById('stage')!.getBoundingClientRect();
+      const hc = document.querySelector('[data-testid="hero-console"]')!.getBoundingClientRect();
+      const g = document.querySelector('[data-testid="btn-guardian"]')!.getBoundingClientRect();
+      const m = document.querySelector('[data-testid="btn-meteor"]')!.getBoundingClientRect();
+      const host = document.querySelector('[data-testid="hero-console"]')!.contains(document.querySelector('[data-testid="btn-guardian"]'));
+      return { host, inside: g.left >= st.left - 1 && m.right <= st.right + 1 && g.top >= st.top - 1 && m.bottom <= st.bottom + 1, rightFrac: (Math.max(g.right, m.right) - st.left) / st.width, consoleRightFrac: (hc.right - st.left) / st.width };
+    });
+    expect(console_.host).toBe(true);
+    expect(console_.inside).toBe(true);
+    expect(console_.consoleRightFrac).toBeLessThan(0.56);
+
+    // build a tower, open its detail card
+    await clickSpot(page, 0);
+    await page.click('[data-testid="build-archer"]');
+    await clickSpot(page, 0);
+    await expect(page.locator('[data-testid="tower-card"]')).toBeVisible();
+    await expect(page.locator('[data-testid="tower-card"]')).toContainText('弓箭塔');
+    await expect(page.locator('[data-testid="tower-upgrade"]')).toBeVisible();
+
+    // 1) clicking a blank HUD area immediately clears the card and the radial menu
+    await page.locator('.hud-sub').click();
+    await expect(page.locator('[data-testid="tower-card"]')).toBeHidden();
+    await expect(page.locator('[data-testid="tower-upgrade"]')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__EMBER__.selectedTower)).toBeNull();
+
+    // 2) clicking open ground clears it immediately and still moves the hero
+    await clickSpot(page, 0);
+    await expect(page.locator('[data-testid="tower-card"]')).toBeVisible();
+    await worldClick(page, 80, 430);
+    await expect(page.locator('[data-testid="tower-card"]')).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__EMBER__.selectedTower)).toBeNull();
+
+    // 3) clicking the hero card switches selection to the hero and clears the card
+    await clickSpot(page, 0);
+    await expect(page.locator('[data-testid="tower-card"]')).toBeVisible();
+    await page.locator('[data-testid="hero-card"] .hero-portrait').click();
+    await expect(page.locator('[data-testid="tower-card"]')).toBeHidden();
+    expect(await page.evaluate(() => ({ tower: (window as any).__EMBER__.selectedTower, hero: (window as any).__EMBER__.heroSelected }))).toEqual({ tower: null, hero: true });
+  });
+
 
   test('英雄与全局技能：点击地面移动英雄、圣焰斩、陨星审判、圣火援军', async ({ page }) => {
     await fresh(page);
@@ -819,8 +871,8 @@ test.describe('Emberguard V1.0 — 实玩第 1–3 关（真实点击）', () =>
 });
 
 test.describe('Emberguard V1.0 — 全部关卡胜负流程', () => {
-  test('9 关 × 普通/困难 全部可胜利结算并写档', async ({ page }) => {
-    test.setTimeout(1_200_000);
+  test('12 关 × 普通/困难 全部可胜利结算并写档', async ({ page }) => {
+    test.setTimeout(1_800_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -870,8 +922,8 @@ test.describe('Emberguard V1.0 — 全部关卡胜负流程', () => {
       expect(save.levels[id].normal.cleared).toBe(true);
       expect(save.levels[id].hard.cleared).toBe(true);
     }
-    expect(save.stats.wins).toBeGreaterThanOrEqual(18);
-    expect(save.stats.hardClears).toBeGreaterThanOrEqual(9);
+    expect(save.stats.wins).toBeGreaterThanOrEqual(24);
+    expect(save.stats.hardClears).toBeGreaterThanOrEqual(12);
     expect(errors).toEqual([]);
   });
 
@@ -951,7 +1003,7 @@ test.describe('Emberguard V1.0 — 存档', () => {
     await expect(page.locator('[data-testid="btn-start"]')).toContainText('继续征战');
     await page.click('[data-testid="btn-start"]');
     await expect(page.locator('[data-testid="level-l1"]')).toHaveClass(/cleared/);
-    await expect(page.locator('.level-card.locked')).toHaveCount(7);
+    await expect(page.locator('.level-card.locked')).toHaveCount(10);
     // the map defaults to the next uncleared level (l2); selecting the cleared l1 opens hard mode
     await expect(page.locator('[data-testid="level-l2"]')).toHaveClass(/selected/);
     await page.click('[data-testid="level-l1"]');
@@ -1124,11 +1176,14 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
     await expect(hint).toContainText('指挥英雄');
     const geo = await page.evaluate(() => {
       const r = (s: string) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { w: b.width, h: b.height, l: b.left, r: b.right, b: b.bottom }; };
-      return { hero: r('.hero-card')!, dock: r('.skill-dock')!, hb: r('.hint-bar')!, pauseBtn: r('[data-testid="hud-pause"]')!, gskill: r('[data-testid="btn-meteor"]')! };
+      return { hero: r('.hero-card')!, con: r('.hero-console')!, hb: r('.hint-bar')!, pauseBtn: r('[data-testid="hud-pause"]')!, gskill: r('[data-testid="btn-meteor"]')!, vw: innerWidth };
     });
-    // hint strip stays between the hero card and the skill dock (never covered)
-    expect(geo.hb.l).toBeGreaterThanOrEqual(geo.hero.r - 1);
-    expect(geo.hb.r).toBeLessThanOrEqual(geo.dock.l + 1);
+    // global skills live inside the bottom-left hero console; the hint strip sits right of it,
+    // fully on-screen, and never covered by the console
+    expect(geo.con.l).toBeLessThanOrEqual(geo.hero.l + 1);
+    expect(geo.gskill.l).toBeGreaterThanOrEqual(geo.hero.r - 1);
+    expect(geo.hb.l).toBeGreaterThanOrEqual(geo.con.r - 1);
+    expect(geo.hb.r).toBeLessThanOrEqual(geo.vw - 1);
     // touch targets: HUD button >= 38 css px tall, global skill >= 64 css px
     expect(geo.pauseBtn.h).toBeGreaterThanOrEqual(38);
     expect(geo.gskill.h).toBeGreaterThanOrEqual(64);

@@ -26,6 +26,11 @@ export const REGIONS: RegionInfo[] = [
     desc: '昔日王国的中心，如今只剩熔岩与灰烬。灰烬君王莫尔葛盘踞在王座之上，等待最后一位守誓者。',
     palette: ['#5a2b2b', '#c9472f', '#f2b33d', '#1f1418'], unlockAfter: 'frostforge',
   },
+  {
+    id: 'dragonpeak', name: '龙脊天险', subtitle: '终章 · 龙焰与黎明',
+    desc: '云端之上的雷鸣山脊，传说中古龙伊格尼斯的沉眠之地。当灰烬君王倒下，被惊醒的古龙张开燃烧的双翼——它要收回借给王庭的每一簇火。越过风暴、祭坛与山巅，去为这个王国画上句点。',
+    palette: ['#46536a', '#9ad8ff', '#f2b33d', '#1e2638'], unlockAfter: 'ember',
+  },
 ];
 
 export const REGION_MAP: Record<RegionId, RegionInfo> = Object.fromEntries(REGIONS.map((r) => [r.id, r])) as Record<

@@ -77,6 +77,12 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     tint: '#ffc0b0', foliageA: '#3a3040', foliageB: '#5a4a68', rock: '#5c5664', rockLight: '#8c8696',
     accent: '#f2b33d', glow: '#ffd76a', waterKind: 'lava',
   },
+  storm: {
+    ground: '#46536a', groundAlt: '#526079', groundDark: '#333d52', speck: '#8ea3c2',
+    path: '#a9a7b6', pathAlt: '#9997a7', pathEdge: '#6a6878', pathEdgeDark: '#454454',
+    tint: '#d4dcff', foliageA: '#33465a', foliageB: '#58708a', rock: '#646e86', rockLight: '#98a3bc',
+    accent: '#9ad8ff', glow: '#d2f0ff', waterKind: 'ice',
+  },
 };
 
 export const UI_COLORS = {

@@ -56,12 +56,15 @@ const DEMO_SAVE = {
     l6: { normal: rec(2, 13), hard: null },
     l7: { normal: rec(3, 20), hard: null },
     l8: { normal: rec(1, 7), hard: null },
-    l9: { normal: null, hard: null },
+    l9: { normal: rec(2, 12), hard: null },
+    l10: { normal: rec(2, 13), hard: null },
+    l11: { normal: rec(1, 8), hard: null },
+    l12: { normal: null, hard: null },
   },
   tech: { tw_dmg: 3, tw_range: 2, tw_barracks: 2, tw_discount: 1, tw_spec: 1, hero_might: 2, hero_vit: 2, sk_meteor: 1, sk_guardian: 1, kd_bounty: 2, kd_blessing: 1, kd_ward: 1 },
   kingdomGold: 860,
   hero: { level: 6, xp: 140 },
-  codex: ['goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake', 'boss1'],
+  codex: ['goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake', 'boss1', 'boss2', 'boss3', 'boss4'],
   achievements: { a_first_win: 1, a_perfect: 1, a_builder: 1, a_codex: 1, a_boss: 1, a_spec: 1, a_hard: 1, a_act1: 1, a_act2: 1, a_hero: 1, a_gold: 1 },
   tutorialDone: true,
 };
@@ -340,6 +343,21 @@ async function main() {
     console.log('l9 no-defence autoFinish', JSON.stringify(dres));
     await page.waitForTimeout(500);
     await shot(page, '09-defeat.png');
+
+    // ---- 19 storm region: new Act IV battle (l10) with the hero console + redesigned HUD
+    await page.evaluate(() => window.__EMBER__.goScreen('menu'));
+    await page.waitForTimeout(200);
+    await setSave(page, DEMO_SAVE);
+    await openLevel(page, 'l10', 'normal');
+    await buildDefence(page, ['barracks', 'archer', 'mage', 'artillery', 'mage', 'archer', 'barracks', 'artillery']);
+    await setGold(page, 520);
+    await page.click('[data-testid="hud-call"]');
+    await fastForward(page, 22);
+    await page.mouse.move(640, 320);
+    await page.waitForTimeout(600);
+    await fastForward(page, 5);
+    await page.waitForTimeout(300);
+    await shot(page, '19-battle-l10-storm.png');
 
     console.log('desktop console errors:', JSON.stringify(errors));
     await ctx.close();

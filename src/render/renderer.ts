@@ -137,7 +137,9 @@ export class Renderer {
         ? ['deadtree', 'obsidian', 'rock', 'brazier']
         : theme === 'snow' || theme === 'ice' || theme === 'forge'
           ? ['pine', 'rock', 'icecrystal', 'fence']
-          : ['oak', 'pine', 'bush', 'rock'];
+          : theme === 'storm'
+            ? ['pine', 'icecrystal', 'rock', 'brazier']
+            : ['oak', 'pine', 'bush', 'rock'];
       const strip = (x0: number, w: number) => {
         if (w < 12) return;
         const n = Math.max(2, Math.round(w / 40));

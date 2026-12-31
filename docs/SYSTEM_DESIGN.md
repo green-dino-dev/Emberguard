@@ -6,6 +6,19 @@
 
 ---
 
+## V1.2 更新（2026-12-30）· 系统补充
+
+- **关卡简报对白**：`LevelDef.story?: string[]`；`menus.ts` 的简报面板在 `desc` 之后按 `sel.story?.length` 渲染 `<div class="brief-story" data-testid="brief-story">`。
+- **塔卡刷新与清理**（修复残留 bug）：
+  - `BattleHud.forceRefresh()` 使用哨兵签名 `'\u0000force'` 使所有签名缓存失效；
+  - `update()` 增加兜底：选中签名为空但卡片仍可见时强制 `renderTowerCard()`；
+  - `Game.onPointerDown`：点画布外非控件区域、`toWorld` 越界、点地面清空选中后，有面板打开时统一 `closeRadial()` / `this.hud.forceRefresh()`。
+- **全局技能位置**：`.hero-console`（左下，`left:8px; bottom:8px; display:flex; gap:7px`）包含 `.hero-card` 与两个 `.gskill`；右下不再有 `.skill-dock`；`.tower-card` 桌面 `left:440px; width:344px`、紧凑 `left:498px; width:420px`。
+- **新主题与区域**：`ThemeId` 增 `'storm'`；`RegionId` 增 `'dragonpeak'`；`buildTerrain` 为 `storm` 标注了 `pine / icecrystal / rock / brazier` 装饰物池。
+- **主菜单主视觉**：`<img class="menu-art" src="./art/keyart-main.webp">` + `.menu-shade` 遮罩；`.menu-keep` 与 `.menu-silhouette` 隐藏。
+- **发行物料**：`scripts/gen-og.mjs` 重写为读取 keyart 生成 1200×630 `public/og-image.png`。
+
+
 ## 1. 游戏状态机
 
 ```
@@ -142,8 +155,8 @@ HUD 顶部胶囊显示下一波（或当前准备波）的敌人图标与数量�
 
 ## 9. 科技、成就与图鉴
 
-- **科技树**：13 项（防御塔分支 5 项、英雄与技能分支 4 项、王国分支 4 项），分支 `tower / hero / kingdom`；`techCost` 给下一级价格，`techLocked` 检查前置；购买时校验等级上限、前置与王国金币，扣款、`tech[id]++`、`applyTech()` 写入当前存档并保存；不涉及战斗内即时生效以外的逻辑（科技只在下一场战斗/下一次读档应用，进入战斗时已应用）。
-- **成就**：16 项定义 `check(save, last?)` 与 `progress`；`evaluateAchievements` 只对尚未解锁项判定，解锁即写入时间戳并加王国金币；结算后与打开成就页时均可触发检查。
+- **科技树**：12 项（防御塔分支 5 项、英雄与技能分支 4 项、王国分支 3 项），分支 `tower / hero / kingdom`；`techCost` 给下一级价格，`techLocked` 检查前置；购买时校验等级上限、前置与王国金币，扣款、`tech[id]++`、`applyTech()` 写入当前存档并保存；不涉及战斗内即时生效以外的逻辑（科技只在下一场战斗/下一次读档应用，进入战斗时已应用）。
+- **成就**：17 项定义 `check(save, last?)` 与 `progress`；`evaluateAchievements` 只对尚未解锁项判定，解锁即写入时间戳并加王国金币；结算后与打开成就页时均可触发检查。
 - **图鉴**：`save.codex` 存敌人 id；`Battle` 在敌人首次生成时加入 `seen`，结算时合并入 `save.codex`；图鉴页展示未解锁剪影与已解锁详情。
 
 ## 10. 教学、引导与「一眼看懂」提示（V1.1 强化）
