@@ -170,6 +170,7 @@ npm run assets         # 重新生成 public/og-image.png（使用主视觉）
 node scripts/screenshots.mjs   # 重新拍摄 docs/screenshots（需先 build 并启动 preview）
 node scripts/build-offline.mjs # 生成单文件离线版 dist-offline/emberguard-v1.2-offline.html（双击即玩，无需服务器）
 node scripts/record-demo.mjs   # 录制约 1 分钟演示视频（需先 build 并启动 preview；输出 ../_video-raw/*.webm）
+node scripts/md2pdf.mjs 文档.md --out-dir=docs/pdf   # 把 Markdown 文档排成 A4 PDF（中文、表格、代码块、页码）
 ```
 
 部署：推送到 `main` 分支（或手动触发 Actions）后，`.github/workflows/deploy.yml` 运行类型检查、单元/平衡测试、构建并发布到 GitHub Pages。
@@ -191,7 +192,7 @@ public/     favicon / og-image.png / art（主视觉 keyart-main.webp、cover.we
 tests/      core.test.ts（单元）、balance.test.ts（平衡模拟）
 e2e/        game.spec.ts（Playwright 端到端）
 docs/       9 份设计与过程文档 + screenshots/
-scripts/    生成 OG 图 / 正式截图 / 单文件离线版 / 演示录屏的 Node 脚本
+scripts/    生成 OG 图 / 正式截图 / 单文件离线版 / 演示录屏 / Markdown→PDF 的 Node 脚本
 ```
 
 ## 关键技术决策
