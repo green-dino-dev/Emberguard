@@ -63,6 +63,8 @@ export interface ResultInfo {
   newAchievements: { name: string; desc: string; reward: number }[];
   nextLevelId: string | null;
   firstClear: boolean;
+  /** V1.4: the last battle (初火之座) was just won — show the end-of-night ribbon */
+  finale: boolean;
 }
 
 const TOWER_ORDER: TowerId[] = ['archer', 'barracks', 'mage', 'artillery'];
@@ -786,6 +788,10 @@ export class BattleHud {
       const ach = h('div', { class: 'result-ach' });
       for (const a of info.newAchievements) ach.append(h('div', { class: 'ra-item', text: `成就达成：${a.name} — ${a.desc}（王国金币 +${a.reward}）` }));
       panel.append(ach);
+    }
+
+    if (info.victory && info.finale) {
+      panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 长夜已尽 · 火已归还人间 — 返回世界地图，迎接「第一缕晨光」' }));
     }
 
     const actions = h('div', { class: 'result-actions' });

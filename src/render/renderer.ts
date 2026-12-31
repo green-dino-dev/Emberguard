@@ -76,6 +76,7 @@ export class Renderer {
   offX = 0;
   private terrain: HTMLCanvasElement | null = null;
   private waterSpots: { x: number; y: number; lava: boolean }[] = [];
+  private keepSpots: { x: number; y: number }[] = [];
   private props: { sprite: HTMLCanvasElement; x: number; y: number; scale: number }[] = [];
   private particles: Particle[] = [];
   private levelId: string | null = null;
@@ -165,6 +166,7 @@ export class Renderer {
     x.save();
     x.translate(offX, 0);
     const rnd = mulberry32(map.seed * 7919 + 13);
+    const themeId = battle.level.theme;
 
     // 1. base ground with per-tile dither
     for (let ty = 0; ty < WORLD_H / TILE; ty++) {
@@ -192,117 +194,345 @@ export class Renderer {
       }
     }
 
-    // 2. terrain patches (behind roads) — sandy/stone rims first, then water/lava on top
+    // 1b. broad ground drifts: stepped 8px blobs so the field reads as rolling land, not a flat carpet
+    const driftRnd = mulberry32(map.seed * 2749 + 5);
+    for (let i = 0; i < 54; i++) {
+      const bx = Math.floor(driftRnd() * (WORLD_W / 8)) * 8;
+      const by = Math.floor(driftRnd() * (WORLD_H / 8)) * 8;
+      const bw = (2 + Math.floor(driftRnd() * 4)) * 8;
+      const bh = (2 + Math.floor(driftRnd() * 2)) * 8;
+      x.globalAlpha = 0.09 + driftRnd() * 0.09;
+      x.fillStyle = driftRnd() < 0.5 ? palette.groundAlt : palette.groundDark;
+      for (let ry2 = 0; ry2 < bh; ry2 += 8) {
+        const inset = ry2 === 0 || ry2 >= bh - 8 ? 8 : 0;
+        x.fillRect(bx + inset, by + ry2, Math.max(8, bw - inset * 2), 8);
+      }
+    }
+    x.globalAlpha = 1;
+
+    // 1c. hand-pixelled surface dressing: grass clumps, wild flowers, pebbles, mushrooms / glow dots
+    const decoRnd = mulberry32(map.seed * 555 + 3);
+    const decoCount = Math.round((WORLD_W * WORLD_H) / 7600);
+    const coldTheme = themeId === 'snow' || themeId === 'ice' || themeId === 'forge' || themeId === 'storm';
+    const darkTheme = themeId === 'night' || themeId === 'lava' || themeId === 'throne' || themeId === 'ash' || themeId === 'citadel';
+    const flowerCols = coldTheme ? ['#e8f4ff', palette.accent, '#b8d8f0'] : darkTheme ? [palette.accent, palette.glow, '#c8423a'] : ['#fff4d8', palette.accent, '#f0e0a0'];
+    for (let i = 0; i < decoCount; i++) {
+      const px = 4 + Math.floor(decoRnd() * (WORLD_W - 10));
+      const py = 6 + Math.floor(decoRnd() * (WORLD_H - 12));
+      const t = decoRnd();
+      if (t < 0.4) {
+        // grass clump: dark base strokes + bright blades
+        const h = 4 + Math.floor(decoRnd() * 4);
+        x.fillStyle = palette.groundDark;
+        x.fillRect(px, py + 1, 9, 2);
+        x.fillStyle = palette.speck;
+        x.fillRect(px + 1, py - h + 3, 1, h);
+        x.fillRect(px + 4, py - h, 1, h + 2);
+        x.fillRect(px + 7, py - h + 2, 1, h - 1);
+        if (decoRnd() < 0.5) x.fillRect(px + 5, py - h - 2, 1, 3);
+      } else if (t < 0.6) {
+        // wild flower
+        const col = flowerCols[Math.floor(decoRnd() * flowerCols.length)];
+        x.fillStyle = palette.groundDark;
+        x.fillRect(px + 2, py + 2, 3, 2);
+        x.fillStyle = '#3d7a3a';
+        x.fillRect(px + 2, py - 3, 1, 5);
+        x.fillStyle = col;
+        x.fillRect(px, py - 5, 2, 2);
+        x.fillRect(px + 3, py - 5, 2, 2);
+        x.fillRect(px + 1, py - 6, 3, 2);
+        x.fillStyle = flowerCols[1];
+        x.fillRect(px + 2, py - 5, 1, 1);
+      } else if (t < 0.78) {
+        // pebble cluster
+        const w = 3 + Math.floor(decoRnd() * 3);
+        x.fillStyle = 'rgba(10,7,14,0.35)';
+        x.fillRect(px + 1, py + 3, w + 2, 2);
+        x.fillStyle = palette.rock;
+        x.fillRect(px, py, w, 3);
+        x.fillRect(px + 1, py - 1, w - 1, 1);
+        x.fillStyle = palette.rockLight;
+        x.fillRect(px + 1, py - 1, Math.max(1, w - 2), 1);
+        if (decoRnd() < 0.45) {
+          x.fillStyle = palette.rock;
+          x.fillRect(px + w + 2, py + 2, 2, 2);
+        }
+      } else if (t < 0.88) {
+        // mushroom / glowing cap
+        x.fillStyle = 'rgba(10,7,14,0.3)';
+        x.fillRect(px, py + 3, 6, 2);
+        x.fillStyle = '#e8dcc0';
+        x.fillRect(px + 2, py, 2, 4);
+        x.fillStyle = darkTheme ? palette.accent : '#c8423a';
+        x.fillRect(px, py - 2, 6, 2);
+        x.fillRect(px + 1, py - 3, 4, 1);
+        x.fillStyle = '#fff4d8';
+        x.fillRect(px + 2, py - 3, 1, 1);
+      } else if (darkTheme || coldTheme) {
+        // tiny glowing ember / firefly dot
+        x.fillStyle = palette.glow;
+        x.globalAlpha = 0.8;
+        x.fillRect(px, py, 2, 2);
+        x.globalAlpha = 0.35;
+        x.fillRect(px - 2, py - 2, 6, 6);
+        x.globalAlpha = 1;
+      } else {
+        // butterfly pair
+        x.fillStyle = flowerCols[1];
+        x.fillRect(px, py, 2, 2);
+        x.fillRect(px + 3, py - 1, 2, 2);
+        x.fillStyle = '#2a1d12';
+        x.fillRect(px + 1, py - 1, 1, 1);
+      }
+    }
+
+    // 2. terrain patches (behind roads) — crisp 4px pixel-art blobs instead of smooth ellipses
     this.waterSpots = [];
     const patchRank: Record<string, number> = { sand: 0, stone: 1, dark: 2, ash: 2, forest: 3, ice: 3, water: 4, lava: 4, moss: 4 };
     const patches = [...(map.patches ?? [])].sort((a, b) => (patchRank[a.kind] ?? 5) - (patchRank[b.kind] ?? 5));
-    for (const p of patches) {
+    patches.forEach((p, pi) => {
       const cols = PATCH_COLORS[p.kind] ?? PATCH_COLORS.stone;
       const cx = p.x * TILE + TILE / 2;
       const cy = p.y * TILE + TILE / 2;
       const rx = p.rx * TILE;
       const ry = p.ry * TILE;
-      // outer rim
-      x.fillStyle = cols[2];
-      x.beginPath();
-      x.ellipse(cx, cy + 3, rx + 3, ry + 3, 0, 0, Math.PI * 2);
-      x.fill();
-      x.fillStyle = cols[0];
-      x.beginPath();
-      x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      x.fill();
-      // clipped texture
-      x.save();
-      x.beginPath();
-      x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      x.clip();
-      const area = rx * ry * 4 * 0.9;
-      const speckCount = Math.min(260, Math.floor(area / 110));
-      for (let i = 0; i < speckCount; i++) {
-        const sx = cx + (rnd() * 2 - 1) * rx;
-        const sy = cy + (rnd() * 2 - 1) * ry;
-        const w = 3 + Math.floor(rnd() * 9);
-        x.fillStyle = rnd() < 0.5 ? cols[1] : cols[2];
-        x.globalAlpha = p.kind === 'water' || p.kind === 'lava' ? 0.75 : 0.6;
-        if (p.kind === 'water' || p.kind === 'lava') {
-          x.fillRect(Math.floor(sx), Math.floor(sy), w, 1);
-        } else {
-          x.fillRect(Math.floor(sx), Math.floor(sy), 2 + Math.floor(rnd() * 3), 2);
-        }
-      }
-      x.globalAlpha = 1;
-      if (p.kind === 'lava') {
-        // glowing cracks
-        for (let i = 0; i < 10; i++) {
-          x.fillStyle = cols[2];
-          x.fillRect(cx + (rnd() * 2 - 1) * rx * 0.8, cy + (rnd() * 2 - 1) * ry * 0.8, 2, 2);
-        }
-      }
-      x.restore();
-      if (p.kind === 'water' || p.kind === 'lava') {
-        this.waterSpots.push({ x: cx + (rnd() * 0.6 - 0.3) * rx, y: cy + (rnd() * 0.5 - 0.25) * ry, lava: p.kind === 'lava' });
-      }
-    }
-
-    // 3. roads along each path
-    for (const path of battle.paths) {
-      const stamp = (half: number, color: string) => {
-        x.fillStyle = color;
-        for (let d = 0; d <= path.length; d += 6) {
-          let acc = 0;
-          let px = path.pts[0].x;
-          let py = path.pts[0].y;
-          for (const s of path.segs) {
-            if (d <= acc + s.len) {
-              const t = s.len > 0 ? (d - acc) / s.len : 0;
-              px = s.x1 + (s.x2 - s.x1) * t;
-              py = s.y1 + (s.y2 - s.y1) * t;
-              break;
-            }
-            acc += s.len;
+      const pr = mulberry32(map.seed * 97 + pi * 131 + 7);
+      const S = 4;
+      const wet = p.kind === 'water' || p.kind === 'lava';
+      const x0 = Math.floor((cx - rx - 8) / S) * S;
+      const x1 = Math.ceil((cx + rx + 8) / S) * S;
+      const y0 = Math.floor((cy - ry - 8) / S) * S;
+      const y1 = Math.ceil((cy + ry + 8) / S) * S;
+      // soft ground shadow around the blob
+      for (let py = y0; py < y1 + 4; py += S) {
+        for (let px = x0; px < x1; px += S) {
+          const dx = (px + S / 2 - cx) / (rx + 4);
+          const dy = (py + S / 2 - (cy + 3)) / (ry + 4);
+          if (dx * dx + dy * dy <= 1.08) {
+            x.fillStyle = 'rgba(10,7,14,0.28)';
+            x.fillRect(px, py, S, S);
           }
-          const wx = Math.min(px, WORLD_W - half);
-          x.fillRect(Math.floor(Math.max(half, wx) - half), Math.floor(py - half), half * 2, half * 2);
+        }
+      }
+      // blob body on a 4px grid with a wobbly hand-drawn rim
+      for (let py = y0; py < y1; py += S) {
+        for (let px = x0; px < x1; px += S) {
+          const dx = (px + S / 2 - cx) / rx;
+          const dy = (py + S / 2 - cy) / ry;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          const wob = 1 + (pr() - 0.5) * 0.2;
+          const dd = d / wob;
+          if (dd > 1.06) continue;
+          if (dd > 0.86) {
+            x.fillStyle = wet ? cols[1] : cols[2];
+            x.fillRect(px, py, S, S);
+            continue;
+          }
+          const r = pr();
+          if (wet) {
+            // horizontal wave bands
+            const band = Math.sin((py - cy) * 0.24 + (px - cx) * 0.05 + (p.x + p.y) * 0.7);
+            let col = cols[0];
+            if (band > 0.82) col = cols[1];
+            else if (band < -0.85) col = cols[2];
+            if (p.kind === 'water' && d < 0.42) col = pr() < 0.5 ? cols[2] : cols[0];
+            if (p.kind === 'lava' && d < 0.62 && r < 0.3) col = cols[1];
+            x.fillStyle = col;
+            x.fillRect(px, py, S, S);
+            if (p.kind === 'water' && pr() < 0.13) {
+              x.fillStyle = cols[1];
+              x.fillRect(px + 1, py, 2, 1);
+            }
+            if (p.kind === 'lava' && pr() < 0.16) {
+              x.fillStyle = cols[2];
+              x.fillRect(px + 1, py + 1, 2, 2);
+            }
+          } else if (p.kind === 'sand') {
+            const wave = Math.sin((py - cy) * 0.42 + (px - cx) * 0.08);
+            x.fillStyle = wave > 0.7 ? cols[1] : wave < -0.72 ? cols[2] : cols[0];
+            x.fillRect(px, py, S, S);
+            if (pr() < 0.1) {
+              x.fillStyle = cols[1];
+              x.fillRect(px, py + 2, S - 1, 1);
+            }
+          } else if (p.kind === 'ice') {
+            x.fillStyle = r < 0.2 ? cols[1] : r > 0.88 ? cols[2] : cols[0];
+            x.fillRect(px, py, S, S);
+            if (pr() < 0.1) {
+              x.fillStyle = cols[1];
+              x.fillRect(px, py, 2, 2);
+            }
+          } else if (p.kind === 'stone' || p.kind === 'dark') {
+            // paving slabs with brick seams every other row
+            const row = Math.floor((py - y0) / S);
+            const off = row % 2 === 0 ? 0 : S * 2;
+            const seamX = (px - x0 + off) % (S * 4) === 0;
+            const seamY = row % 2 === 0 && pr() < 0.2;
+            x.fillStyle = r < 0.3 ? cols[1] : cols[0];
+            x.fillRect(px, py, S, S);
+            if (seamX || seamY) {
+              x.fillStyle = cols[2];
+              x.fillRect(px, py, S, S);
+            }
+            if (pr() < 0.12) {
+              x.fillStyle = cols[1];
+              x.fillRect(px, py, S, 1);
+            }
+          } else if (p.kind === 'forest' || p.kind === 'moss') {
+            // leafy canopy clumps
+            x.fillStyle = r < 0.34 ? cols[1] : r > 0.82 ? cols[2] : cols[0];
+            x.fillRect(px, py, S, S);
+            if (pr() < 0.22) {
+              x.fillStyle = cols[1];
+              x.fillRect(px + 1, py - 1, 3, 2);
+              x.fillStyle = 'rgba(8,14,8,0.35)';
+              x.fillRect(px, py + S - 1, S, 1);
+            }
+          } else {
+            // ash / generic rubble
+            x.fillStyle = r < 0.28 ? cols[1] : r > 0.86 ? cols[2] : cols[0];
+            x.fillRect(px, py, S, S);
+            if (p.kind === 'ash' && pr() < 0.07) {
+              x.fillStyle = '#e8663a';
+              x.fillRect(px + 1, py + 1, 2, 2);
+            }
+          }
+        }
+      }
+      // glowing cracks for lava (2px strokes, hand placed)
+      if (p.kind === 'lava') {
+        for (let i = 0; i < 7; i++) {
+          let lx = cx + (pr() * 2 - 1) * rx * 0.62;
+          let ly = cy + (pr() * 2 - 1) * ry * 0.62;
+          x.fillStyle = cols[2];
+          const segs = 3 + Math.floor(pr() * 4);
+          for (let k = 0; k < segs; k++) {
+            x.fillRect(Math.floor(lx), Math.floor(ly), 4, 2);
+            if (pr() < 0.5) { lx += 4; ly += pr() < 0.5 ? -2 : 2; } else { ly += 2; lx += pr() * 2 - 1; }
+          }
+        }
+      }
+      // ice cracks: bright thin diagonals
+      if (p.kind === 'ice') {
+        for (let i = 0; i < 5; i++) {
+          let lx = cx + (pr() * 2 - 1) * rx * 0.55;
+          let ly = cy + (pr() * 2 - 1) * ry * 0.55;
+          x.fillStyle = cols[1];
+          const segs = 3 + Math.floor(pr() * 4);
+          for (let k = 0; k < segs; k++) {
+            x.fillRect(Math.floor(lx), Math.floor(ly), 3, 1);
+            lx += 3; ly += pr() < 0.5 ? 1 : -1;
+          }
+        }
+      }
+      if (wet) {
+        // several animated glints spread across the blob
+        const n = 2 + Math.min(3, Math.floor((rx * ry) / 4000));
+        for (let i = 0; i < n; i++) {
+          this.waterSpots.push({
+            x: cx + (rnd() * 2 - 1) * rx * 0.6,
+            y: cy + (rnd() * 2 - 1) * ry * 0.55,
+            lava: p.kind === 'lava',
+          });
+        }
+      }
+    });
+
+    // 3. roads along each path — round pixel stamps (no square stair-stepping) + kerb stones, ruts & gravel
+    const sampleAt = (path: (typeof battle.paths)[number], d: number) => {
+      let acc = 0;
+      for (const s of path.segs) {
+        if (d <= acc + s.len + 0.001) {
+          const t = s.len > 0 ? Math.min(1, Math.max(0, (d - acc) / s.len)) : 0;
+          const l = Math.max(1e-6, Math.hypot(s.x2 - s.x1, s.y2 - s.y1));
+          return { x: s.x1 + (s.x2 - s.x1) * t, y: s.y1 + (s.y2 - s.y1) * t, tx: (s.x2 - s.x1) / l, ty: (s.y2 - s.y1) / l };
+        }
+        acc += s.len;
+      }
+      const s = path.segs[path.segs.length - 1];
+      const l = Math.max(1e-6, Math.hypot(s.x2 - s.x1, s.y2 - s.y1));
+      return { x: s.x2, y: s.y2, tx: (s.x2 - s.x1) / l, ty: (s.y2 - s.y1) / l };
+    };
+    const disc = (cxx: number, cyy: number, r: number) => {
+      // 2px-quantised pixel circle drawn as horizontal spans
+      const rr = Math.max(2, Math.round(r / 2) * 2);
+      for (let dy = -rr + 1; dy < rr; dy += 2) {
+        const inner = rr * rr - (dy + 1) * (dy + 1);
+        if (inner <= 0) continue;
+        const hw = Math.floor(Math.sqrt(inner) / 2) * 2;
+        x.fillRect(Math.round(cxx) - hw, Math.round(cyy) + dy, Math.max(2, hw * 2), 2);
+      }
+    };
+    for (const path of battle.paths) {
+      const stamp = (r: number, color: string) => {
+        x.fillStyle = color;
+        for (let d = 0; d <= path.length; d += 5) {
+          const p = sampleAt(path, d);
+          const wx = Math.min(WORLD_W - r, Math.max(r, p.x));
+          disc(wx, p.y, r);
         }
       };
-      stamp(19, palette.pathEdgeDark);
-      stamp(17, palette.pathEdge);
-      stamp(14, palette.path);
+      // soft drop shadow under the road edge
+      x.globalAlpha = 0.35;
+      stamp(22, 'rgba(8,5,12,0.55)');
+      x.globalAlpha = 1;
+      stamp(20, palette.pathEdgeDark);
+      stamp(17.5, palette.pathEdge);
+      stamp(14.5, palette.path);
       stamp(11, palette.pathAlt);
-      // road texture: pebbles & ruts
-      x.save();
-      x.globalAlpha = 0.55;
-      for (let d = 0; d <= path.length; d += 11) {
-        let acc = 0;
-        let px = path.pts[0].x;
-        let py = path.pts[0].y;
-        for (const s of path.segs) {
-          if (d <= acc + s.len) {
-            const t = s.len > 0 ? (d - acc) / s.len : 0;
-            px = s.x1 + (s.x2 - s.x1) * t;
-            py = s.y1 + (s.y2 - s.y1) * t;
-            break;
+      // kerb stones + ruts + gravel
+      for (let d = 0; d <= path.length; d += 8) {
+        const p = sampleAt(path, d);
+        const nx = -p.ty;
+        const ny = p.tx;
+        const cxw = Math.min(WORLD_W - 20, Math.max(20, p.x));
+        for (const side of [-1, 1]) {
+          if (rnd() < 0.78) {
+            const kx = Math.round(cxw + nx * side * (15.5 + rnd() * 2));
+            const ky = Math.round(p.y + ny * side * (15.5 + rnd() * 2));
+            x.fillStyle = rnd() < 0.55 ? palette.pathEdgeDark : palette.pathEdge;
+            x.fillRect(kx - 2, ky - 1, 4 + (rnd() < 0.4 ? 2 : 0), 2 + (rnd() < 0.3 ? 2 : 0));
+            if (rnd() < 0.35) {
+              x.fillStyle = palette.path;
+              x.fillRect(kx - 1, ky - 2, 3, 1);
+            }
           }
-          acc += s.len;
         }
-        const ox = (rnd() * 22 - 11) | 0;
-        const oy = (rnd() * 22 - 11) | 0;
-        x.fillStyle = rnd() < 0.5 ? palette.pathEdge : palette.pathAlt;
-        x.fillRect(Math.floor(px + ox), Math.floor(py + oy), 3 + ((rnd() * 3) | 0), 2);
+        if (rnd() < 0.62) {
+          const ro = 6.5 + (rnd() < 0.5 ? 0 : 0.5);
+          const side = rnd() < 0.5 ? -1 : 1;
+          const rx2 = Math.round(cxw + nx * side * ro + p.tx * 3);
+          const ry2 = Math.round(p.y + ny * side * ro);
+          x.fillStyle = palette.pathEdge;
+          x.globalAlpha = 0.55;
+          x.fillRect(rx2 - 2, ry2, 6, 2);
+          x.globalAlpha = 1;
+        }
+        for (let k = 0; k < 2; k++) {
+          if (rnd() < 0.7) {
+            const off = (rnd() * 2 - 1) * 11;
+            const gx = Math.round(cxw + nx * off);
+            const gy = Math.round(p.y + ny * off);
+            x.fillStyle = rnd() < 0.5 ? palette.pathAlt : palette.pathEdge;
+            x.globalAlpha = 0.6;
+            x.fillRect(gx, gy, 2 + (rnd() < 0.4 ? 1 : 0), 2);
+            x.globalAlpha = 1;
+          }
+        }
       }
-      x.restore();
     }
 
     // 4. portal (spawn) and keep-flame (exit) markers
+    this.keepSpots = [];
     for (const path of battle.paths) {
       const first = path.pts[0];
       const last = path.pts[path.pts.length - 1];
       // clamp into view
       const sx = Math.min(WORLD_W - 26, Math.max(26, first.x));
-      const sy = Math.min(WORLD_H - 30, Math.max(26, first.y));
+      const sy = Math.min(WORLD_H - 28, Math.max(28, first.y));
       this.drawPortal(x, Math.floor(sx), Math.floor(sy), palette);
       const ex = Math.min(WORLD_W - 30, Math.max(30, last.x));
-      const ey = Math.min(WORLD_H - 30, Math.max(26, last.y));
+      const ey = Math.min(WORLD_H - 24, Math.max(50, last.y));
       this.drawKeep(x, Math.floor(ex), Math.floor(ey), palette);
     }
 
@@ -335,68 +565,168 @@ export class Renderer {
   }
 
   private drawPortal(x: CanvasRenderingContext2D, cx: number, cy: number, pal: ThemePalette): void {
-    // jagged dark arch with glowing ember eyes
-    x.fillStyle = 'rgba(10,6,14,0.45)';
-    x.beginPath();
-    x.ellipse(cx, cy + 16, 22, 8, 0, 0, Math.PI * 2);
-    x.fill();
-    x.fillStyle = '#1b141c';
-    x.fillRect(cx - 18, cy - 12, 36, 30);
-    x.fillRect(cx - 14, cy - 18, 28, 6);
-    x.fillStyle = '#3a2c40';
-    x.fillRect(cx - 15, cy - 10, 30, 26);
-    x.fillRect(cx - 11, cy - 16, 22, 6);
-    // inner swirling void
-    x.fillStyle = '#120a18';
-    x.fillRect(cx - 10, cy - 8, 20, 22);
-    x.fillStyle = '#4a2a6a';
-    x.fillRect(cx - 7, cy - 4, 14, 2);
-    x.fillRect(cx - 8, cy + 3, 16, 2);
-    x.fillRect(cx - 5, cy - 9, 10, 1);
-    x.fillStyle = pal.accent;
-    x.fillRect(cx - 20, cy - 14, 4, 4);
-    x.fillRect(cx + 16, cy - 14, 4, 4);
-    x.fillStyle = '#f06a4a';
-    x.fillRect(cx - 6, cy + 6, 3, 3);
-    x.fillRect(cx + 3, cy + 6, 3, 3);
+    // hand-pixelled jagged arch: stone pillars, a keystone rune, a swirling violet void and two ember braziers
+    const px = (dx: number, dy: number, w: number, h: number, col: string, a = 1) => {
+      x.globalAlpha = a;
+      x.fillStyle = col;
+      x.fillRect(cx + dx, cy + dy, w, h);
+      x.globalAlpha = 1;
+    };
+    // ground shadow
+    px(-24, 18, 48, 4, '#08050c', 0.46);
+    px(-19, 22, 38, 3, '#08050c', 0.34);
+    // steps
+    px(-18, 18, 36, 4, '#1b141c');
+    px(-18, 18, 36, 1, '#4a3a58');
+    px(-13, 22, 26, 3, '#1b141c');
+    px(-12, 25, 24, 2, '#08050c', 0.5);
+    // dark outline frame
+    px(-23, -9, 8, 29, '#140f19');
+    px(15, -9, 8, 29, '#140f19');
+    px(-23, -9, 46, 6, '#140f19');
+    px(-21, -14, 42, 6, '#140f19');
+    px(-17, -19, 34, 6, '#140f19');
+    px(-12, -23, 24, 5, '#140f19');
+    // stone pillars
+    px(-21, -6, 5, 25, '#3e3148');
+    px(16, -6, 5, 25, '#3e3148');
+    px(-21, -6, 2, 25, '#5a4a70');
+    px(16, -6, 2, 25, '#5a4a70');
+    px(19, -6, 2, 25, '#2a2034');
+    px(-21, 5, 5, 1, '#2a2034');
+    px(16, 11, 5, 1, '#2a2034');
+    px(-21, 13, 5, 1, '#2a2034');
+    px(16, 1, 5, 1, '#2a2034');
+    // arch stones
+    px(-19, -13, 38, 4, '#4a3a58');
+    px(-19, -13, 38, 1, '#6c5888');
+    px(-15, -18, 30, 4, '#4a3a58');
+    px(-15, -18, 30, 1, '#6c5888');
+    px(-10, -22, 20, 4, '#4a3a58');
+    px(-10, -22, 20, 1, '#6c5888');
+    // stone joints
+    px(-8, -18, 1, 4, '#2a2034'); px(7, -18, 1, 4, '#2a2034');
+    px(-11, -13, 1, 4, '#2a2034'); px(10, -13, 1, 4, '#2a2034');
+    // keystone rune
+    px(-3, -22, 6, 3, pal.accent);
+    px(-1, -25, 2, 8, pal.accent);
+    px(-1, -23, 2, 2, '#fff4d8');
+    px(-7, -21, 2, 2, pal.accent);
+    px(5, -21, 2, 2, pal.accent);
+    // inner void
+    px(-15, -8, 30, 27, '#0b0713');
+    px(-12, -12, 24, 5, '#0b0713');
+    // swirling violet bands
+    px(-13, -8, 26, 2, '#241238');
+    px(-13, -5, 26, 2, '#3d2260');
+    px(-12, -2, 24, 2, '#4a2a6a');
+    px(-13, 1, 26, 2, '#3d2260');
+    px(-12, 4, 24, 2, '#4a2a6a');
+    px(-13, 8, 26, 2, '#2a1740');
+    px(-11, 12, 22, 2, '#3d2260');
+    px(-9, 15, 18, 2, '#241238');
+    px(-7, -10, 10, 1, '#6a3fa0');
+    px(-6, 6, 8, 1, '#6a3fa0');
+    // ember eyes in the dark
+    px(-9, 2, 5, 5, '#120a18');
+    px(4, 2, 5, 5, '#120a18');
+    px(-8, 3, 3, 3, '#ff7a4a');
+    px(5, 3, 3, 3, '#ff7a4a');
+    px(-7, 4, 1, 1, '#ffe08a');
+    px(6, 4, 1, 1, '#ffe08a');
+    // braziers on top of the pillars
+    px(-25, -10, 8, 7, '#140f19');
+    px(17, -10, 8, 7, '#140f19');
+    px(-24, -9, 6, 5, '#2a2034');
+    px(18, -9, 6, 5, '#2a2034');
+    px(-24, -9, 6, 1, '#5a4a70');
+    px(18, -9, 6, 1, '#5a4a70');
+    px(-23, -15, 4, 6, '#f08a2e');
+    px(19, -15, 4, 6, '#f08a2e');
+    px(-22, -18, 2, 4, '#ffd76a');
+    px(20, -18, 2, 4, '#ffd76a');
+    px(-22, -20, 1, 2, '#fff4d8');
+    px(20, -20, 1, 2, '#fff4d8');
   }
 
   private drawKeep(x: CanvasRenderingContext2D, cx: number, cy: number, pal: ThemePalette): void {
-    // stone brazier with the kingdom's last flame
-    x.fillStyle = 'rgba(10,6,14,0.45)';
-    x.beginPath();
-    x.ellipse(cx, cy + 15, 22, 8, 0, 0, Math.PI * 2);
-    x.fill();
-    x.fillStyle = '#1b141c';
-    x.fillRect(cx - 16, cy + 2, 32, 16);
-    x.fillStyle = '#7a7f8a';
-    x.fillRect(cx - 14, cy + 3, 28, 12);
-    x.fillStyle = '#aab0ba';
-    x.fillRect(cx - 14, cy + 3, 28, 2);
-    x.fillStyle = '#50555f';
-    x.fillRect(cx - 14, cy + 13, 28, 2);
-    // crenellations
-    x.fillStyle = '#1b141c';
-    for (let i = 0; i < 4; i++) x.fillRect(cx - 16 + i * 9, cy - 2, 6, 6);
-    x.fillStyle = '#8a8f9a';
-    for (let i = 0; i < 4; i++) x.fillRect(cx - 15 + i * 9, cy - 1, 4, 4);
-    // flame
-    const f = [
-      [0, -30, 8, 12, '#f08a2e'],
-      [0, -28, 6, 16, '#ffb040'],
-      [0, -24, 4, 14, '#ffe9a0'],
-      [0, -21, 2, 8, '#fff6d8'],
-      [-4, -24, 3, 6, '#f06a4a'],
-      [3, -23, 3, 6, '#f06a4a'],
-    ];
-    for (const [dx, dy, w, h, col] of f) {
-      x.fillStyle = col as string;
-      x.fillRect(cx + (dx as number) - 1, cy + (dy as number), w as number, h as number);
+    // the kingdom's last flame: a crenellated stone brazier on a plinth, with a tall layered pixel flame
+    const px = (dx: number, dy: number, w: number, h: number, col: string, a = 1) => {
+      x.globalAlpha = a;
+      x.fillStyle = col;
+      x.fillRect(cx + dx, cy + dy, w, h);
+      x.globalAlpha = 1;
+    };
+    // shadow + base steps
+    px(-26, 14, 52, 4, '#08050c', 0.46);
+    px(-21, 18, 42, 3, '#08050c', 0.34);
+    px(-24, 12, 48, 4, '#140f19');
+    px(-22, 13, 44, 3, '#2a2530');
+    px(-22, 13, 44, 1, '#4a4048');
+    // plinth
+    px(-21, 4, 42, 10, '#140f19');
+    px(-19, 5, 38, 7, '#7a7f8a');
+    px(-19, 5, 38, 1, '#b6bcc6');
+    px(-19, 10, 38, 1, '#5f646e');
+    px(-19, 11, 38, 1, '#3a3740');
+    // brick seams
+    px(-13, 6, 1, 4, '#5f646e'); px(-5, 6, 1, 4, '#5f646e'); px(4, 6, 1, 4, '#5f646e'); px(12, 6, 1, 4, '#5f646e');
+    px(0, 8, 1, 3, '#5f646e'); px(-9, 8, 1, 3, '#5f646e'); px(9, 8, 1, 3, '#5f646e');
+    // golden trim on the plinth
+    px(-19, 3, 38, 2, '#140f19');
+    px(-19, 3, 38, 1, pal.accent);
+    px(-7, 2, 14, 2, pal.accent);
+    // pillar supports
+    px(-18, -8, 6, 12, '#140f19');
+    px(12, -8, 6, 12, '#140f19');
+    px(-17, -7, 4, 10, '#8a8f9a');
+    px(13, -7, 4, 10, '#8a8f9a');
+    px(-17, -7, 1, 10, '#c6ccd6');
+    px(13, -7, 1, 10, '#c6ccd6');
+    px(-17, -1, 4, 1, '#5f646e');
+    px(13, 0, 4, 1, '#5f646e');
+    // basin rim with crenellations
+    px(-21, -12, 42, 5, '#140f19');
+    px(-19, -11, 38, 3, '#8a8f9a');
+    px(-19, -11, 38, 1, '#c6ccd6');
+    for (let i = 0; i < 5; i++) {
+      px(-19 + i * 8, -16, 6, 5, '#140f19');
+      px(-18 + i * 8, -15, 4, 4, '#9aa0aa');
+      px(-18 + i * 8, -15, 4, 1, '#d6dce6');
     }
-    x.fillStyle = pal.accent;
-    x.fillRect(cx - 3, cy + 7, 6, 4);
+    // ember bed
+    px(-14, -14, 28, 2, '#7a2a12');
+    px(-12, -13, 24, 1, pal.accent);
+    // tall layered flame (base at cy-14, tip near cy-46)
+    const fl: [number, number, number, number, string][] = [
+      [-10, -20, 6, 8, '#c8541e'],
+      [4, -20, 6, 8, '#c8541e'],
+      [-4, -30, 8, 16, '#e8661e'],
+      [-11, -28, 5, 10, '#e8661e'],
+      [6, -28, 5, 10, '#e8661e'],
+      [-6, -36, 12, 22, '#f08a2e'],
+      [2, -26, 7, 12, '#f08a2e'],
+      [-8, -32, 6, 18, '#ffb040'],
+      [2, -34, 6, 20, '#ffb040'],
+      [-5, -42, 6, 10, '#ffb040'],
+      [-4, -38, 8, 24, '#ffd86a'],
+      [0, -26, 5, 12, '#ffd86a'],
+      [-3, -36, 5, 22, '#ffe9a0'],
+      [-1, -32, 4, 18, '#fff6d8'],
+      [-2, -26, 3, 12, '#ffffff'],
+      [-13, -30, 2, 4, '#f08a2e'],
+      [11, -32, 2, 5, '#f08a2e'],
+      [-9, -44, 2, 3, '#ffd86a'],
+      [6, -40, 2, 2, '#ffd86a'],
+    ];
+    for (const [dx, dy, w, h, col] of fl) px(dx, dy, w, h, col);
+    // floating sparks
+    px(-15, -42, 2, 2, pal.glow, 0.85);
+    px(14, -38, 2, 2, pal.glow, 0.75);
+    px(1, -48, 2, 2, '#ffe9a0', 0.9);
+    // remember the flame centre for the flickering light drawn every frame
+    this.keepSpots.push({ x: cx, y: cy - 26 });
   }
-
   // ------------------------------------------------------------ level set ---
   setLevel(battle: Battle): void {
     if (this.levelId === battle.level.id && this.terrain) return;
@@ -592,6 +922,27 @@ export class Renderer {
         const sx = Math.floor(w.x + Math.sin(t * 0.7 + w.y) * 14);
         ctx.fillRect(sx, Math.floor(w.y), 3, 1);
         ctx.fillRect(sx + 4, Math.floor(w.y) + 2, 2, 1);
+      }
+    }
+
+    // flickering firelight + drifting sparks over every keep-flame
+    for (const k of this.keepSpots) {
+      const fl = 0.86 + Math.sin(t * 9 + k.x) * 0.1 + Math.sin(t * 23.7 + k.y) * 0.05;
+      const rad = 48 * fl;
+      const grd = ctx.createRadialGradient(k.x, k.y, 2, k.x, k.y, rad);
+      grd.addColorStop(0, 'rgba(255,196,104,0.36)');
+      grd.addColorStop(0.42, 'rgba(255,136,52,0.15)');
+      grd.addColorStop(1, 'rgba(255,120,40,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(k.x, k.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * (0.42 + i * 0.07) + i * 0.37 + k.x * 0.013) % 1;
+        const sx = Math.round(k.x + Math.sin(t * 2.1 + i * 2.3) * (4 + i * 3));
+        const sy = Math.round(k.y - 8 - ph * 36);
+        ctx.fillStyle = `rgba(255,${186 + i * 18},96,${((1 - ph) * 0.85).toFixed(3)})`;
+        ctx.fillRect(sx, sy, 2, 2);
       }
     }
 

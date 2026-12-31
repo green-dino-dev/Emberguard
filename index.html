@@ -10,11 +10,11 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="烬火王庭：最后的王国 — 原创像素塔防游戏。统领英雄、建造防御塔、释放圣火，守卫王国最后的火种。" />
+    <meta name="description" content="烬火王庭：最后的王国 — 原创像素塔防 RPG。六章 18 关、四位可选守火人、24 种敌人与 6 位首领、30 条世界编年史与 6 段章节过场。守卫国王、揭开阴谋，在黎明前守住最后一簇火。" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="烬火王庭：最后的王国 · Emberguard" />
-    <meta property="og:description" content="原创像素塔防游戏：4 系防御塔 × 24 形态、13 种怪物与 4 位首领、可操控英雄与全局技能，4 大区域 12 关卡，支持 PC 与手机触屏。" />
+    <meta property="og:description" content="原创像素塔防 RPG：4 系防御塔 × 24 形态、18 种怪物与 6 位首领、4 位可选守火人英雄、6 大章节 18 关卡、30 条编年史与 6 段章节过场，支持 PC 与手机触屏。" />
     <meta property="og:image" content="./og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>烬火王庭：最后的王国 · Emberguard</title>
@@ -29,10 +29,14 @@
       </div>
       <div id="modal-root"></div>
       <div id="rotate-hint" aria-hidden="true">
+        <div class="rotate-bg"></div>
         <div class="rotate-card">
-          <div class="rotate-icon">⟳</div>
+          <div class="rotate-phone">⟳</div>
+          <div class="rotate-kicker">EMBERGUARD · THE LAST KINGDOM</div>
           <div class="rotate-title">请横屏游玩</div>
-          <div class="rotate-sub">《烬火王庭》为横屏战场设计，旋转设备后即可继续征战。</div>
+          <div class="rotate-sub">《烬火王庭》为横屏战场设计。<br />把手机横过来，画面会自动铺满屏幕。</div>
+          <button class="btn btn-primary rotate-fs" id="rotate-fullscreen" type="button" data-testid="rotate-fullscreen">⛶ 全屏并锁定横屏</button>
+          <div class="rotate-tip">也可直接旋转设备；电脑端建议按 F11 或点主菜单的「全屏」。</div>
         </div>
       </div>
       <div id="boot">

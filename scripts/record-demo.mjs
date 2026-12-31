@@ -134,19 +134,22 @@ async function main() {
   // ---------------------------------------------------------------- 2. map
   await page.click('[data-testid="btn-start"]');
   await page.waitForSelector('[data-testid="screen-map"]');
-  await wait(page, 1600);
-  await page.hover('[data-testid="level-l3"]');
-  await wait(page, 650);
-  await page.hover('[data-testid="level-l6"]');
-  await wait(page, 650);
+  await wait(page, 1700); // chapter 6 (the long night) opens first on this near-complete save
+  // flip chapters with the real mouse wheel over the chapter pager: 6 → 5 → 4
+  const mapBox = await page.locator('[data-testid="map-main"]').boundingBox();
+  await page.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
+  await page.mouse.wheel(0, -120);
+  await wait(page, 1350); // chapter 5 · the white capital
+  await page.mouse.wheel(0, -120);
+  await wait(page, 1350); // chapter 4 · dragon's ridge
+  await page.click('[data-testid="chapter-3"]');
+  await wait(page, 1000); // chapter 3 · the ember court
+  await page.hover('[data-testid="level-l8"]');
+  await wait(page, 700);
+  await page.click('[data-testid="chapter-4"]');
+  await wait(page, 900);
   await page.hover('[data-testid="level-l10"]');
-  await wait(page, 650);
-  await page.hover('[data-testid="level-l13"]');
-  await wait(page, 650);
-  await page.hover('[data-testid="level-l15"]');
-  await wait(page, 650);
-  await page.hover('[data-testid="level-l18"]');
-  await wait(page, 800);
+  await wait(page, 700);
   await page.click('[data-testid="level-l10"]');
   await wait(page, 2400); // briefing with story lines
   await page.click('[data-testid="diff-normal"]');

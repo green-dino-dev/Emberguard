@@ -125,6 +125,15 @@ const STORY_SAVE = {
   seenStory: ['cs_act2', 'cs_act3', 'cs_act4'],
 };
 
+/** finale save: every level cleared (incl. l18) and the finale watched → menu shows「长夜已尽」 */
+const FINALE_SAVE = {
+  ...DEMO_SAVE,
+  levels: { ...DEMO_SAVE.levels, l18: { normal: rec(3, 18), hard: rec(2, 12) } },
+  seenStory: ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale'],
+  kingdomGold: 2380,
+  codex: [...DEMO_SAVE.codex, 'boss6'],
+};
+
 async function freshWithSave(page, patch) {
   await page.goto(BASE);
   await boot(page);
@@ -158,12 +167,24 @@ async function clickSpot(page, i) {
   await page.waitForTimeout(180);
 }
 
+/** V1.4 chapter pager: open the level's chapter via the real chapter chip, then click the card */
+async function pickLevel(page, levelId) {
+  const n = Number(levelId.replace(/^l/, ''));
+  const ch = Math.min(6, Math.max(1, Math.ceil(n / 3)));
+  const chip = page.locator(`[data-testid="chapter-${ch}"]`);
+  if ((await chip.count()) && !(await chip.evaluate((el) => el.classList.contains('active')))) {
+    await chip.click({ timeout: 4000 });
+    await page.waitForTimeout(220);
+  }
+  await page.click(`[data-testid="level-${levelId}"]`);
+  await page.waitForTimeout(160);
+}
+
 async function openLevel(page, levelId, diff = 'normal') {
   await page.click('[data-testid="btn-start"]');
   await page.waitForSelector('[data-testid="screen-map"]');
   await page.waitForTimeout(300);
-  await page.click(`[data-testid="level-${levelId}"]`);
-  await page.waitForTimeout(180);
+  await pickLevel(page, levelId);
   const hardOpen = diff === 'hard' && (await page.locator('[data-testid="diff-hard"]').getAttribute('aria-disabled')) === 'false';
   await page.click(`[data-testid="diff-${hardOpen ? 'hard' : 'normal'}"]`);
   await page.waitForTimeout(150);
@@ -234,12 +255,26 @@ async function main() {
     await page.waitForTimeout(400);
     await shot(page, '01-main-menu.png');
 
-    // 02 world map (with progress)
+    // 01b main menu after the finale: "长夜已尽" ribbon + replay-finale button
+    await setSave(page, FINALE_SAVE);
+    await page.waitForTimeout(400);
+    await shot(page, '27-main-menu-finale.png');
+
+    // 02 world map (V1.4 chapter pager — chapter 3, Ember Court: cleared cards + chapter art)
     await setSave(page, DEMO_SAVE);
     await page.click('[data-testid="btn-start"]');
     await page.waitForSelector('[data-testid="screen-map"]');
     await page.waitForTimeout(450);
+    await page.click('[data-testid="chapter-3"]');
+    await page.waitForTimeout(500);
     await shot(page, '02-world-map.png');
+
+    // 25 chapter 6 (the long night): finale atmosphere, recommended last stand card
+    await page.click('[data-testid="chapter-6"]');
+    await page.waitForTimeout(500);
+    await shot(page, '25-chapter-longnight.png');
+    await page.click('[data-testid="chapter-3"]');
+    await page.waitForTimeout(300);
 
     // 10 tech tree / 11 codex / 12 achievements
     await page.click('[data-testid="btn-tech"]');
@@ -250,8 +285,8 @@ async function main() {
     await page.click('[data-testid="btn-codex"]');
     await page.waitForSelector('[data-testid="modal-codex"]');
     await page.waitForTimeout(200);
-    await page.click('[data-testid="codex-drake"]').catch(() => {});
-    await page.waitForTimeout(250);
+    await page.click('[data-testid="codex-boss5"]').catch(() => page.click('[data-testid="codex-drake"]').catch(() => {}));
+    await page.waitForTimeout(300);
     await shot(page, '11-codex.png');
     await page.click('[data-testid="modal-close"]');
     await page.click('[data-testid="btn-achievements"]');
@@ -261,12 +296,10 @@ async function main() {
     await page.click('[data-testid="modal-close"]');
     await page.waitForTimeout(200);
 
-    // 20 hero roster (V1.3): four firekeepers, pick Lyra to show her sheet
+    // 20 hero roster (V1.4): painted portraits, role ribbons and the three-column skill row
     await page.click('[data-testid="btn-heroes"]');
     await page.waitForSelector('[data-testid="modal-heroes"]');
-    await page.waitForTimeout(250);
-    await page.click('[data-testid="hero-lyra"]').catch(() => {});
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(350);
     await shot(page, '20-hero-roster.png');
     await page.click('[data-testid="modal-close"]');
     await page.waitForTimeout(200);
@@ -303,8 +336,7 @@ async function main() {
     await page.waitForTimeout(300);
 
     // ---- battle l1: towers + live combat
-    await page.click('[data-testid="level-l1"]');
-    await page.waitForTimeout(120);
+    await pickLevel(page, 'l1');
     await page.click('[data-testid="diff-normal"]');
     await page.click('[data-testid="btn-battle"]');
     await page.waitForTimeout(800);
@@ -513,7 +545,11 @@ async function main() {
     await freshWithSave(page, DEMO_SAVE);
     await page.tap('[data-testid="btn-start"]');
     await page.waitForSelector('[data-testid="screen-map"]');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(400);
+    // V1.4 mobile map: chapter pager on a 932x430 phone
+    await page.tap('[data-testid="chapter-2"]');
+    await page.waitForTimeout(500);
+    await shot(page, '26-mobile-map-932x430.png');
     await page.tap('[data-testid="level-l5"]');
     await page.waitForTimeout(250);
     await page.tap('[data-testid="btn-battle"]');

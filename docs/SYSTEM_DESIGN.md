@@ -1,8 +1,62 @@
 # 系统设计（SYSTEM_DESIGN）
 
-> 版本：V1.3　|　实现入口：`src/game/battle.ts`（战斗）、`src/main.ts`（流程 / 视口 / 输入 / 全屏 / 过场调度）、`src/ui/*`（交互）
+> 版本：V1.4 典藏版（2027-01-01）　|　实现入口：`src/game/battle.ts`（战斗）、`src/main.ts`（流程 / 视口 / 输入 / 全屏 / 过场调度 / 地图翻页状态）、`src/ui/*`（交互，含 `artUrl.ts` 美术资源解析）、`src/render/renderer.ts`（场景与地形、传送门、守火台）
 > 本文档描述每个系统的状态、规则、数据流与边界条件；与代码一一对应，便于后续维护与扩展。
-> V1.3 主要新增：多英雄名册与出战切换（§6）、世界编年史（§9.3）、章节过场状态机（§9.4）、存档 v2 迁移（§14）。详见顶部 V1.3 段。
+> V1.4 主要新增：世界地图章节翻页器状态机（§16）、终章闭环与尾声状态（§3.5 / §16.3）、界面适配规则（§17）、资源解析层（§18）。玩法数值、战斗内核、存档结构（v2，§14）与 V1.3 相同。
+
+---
+
+## V1.4 更新（2027-01-01）· 章节翻页地图、终章闭环、适配 2.0 与资源层
+
+### 1. 新增界面状态（`Game` / `UIApi`）
+- `Game.mapChapter: number`（0..5，当前显示章节）；`UIApi` 增 `mapChapter`、`setMapChapter(idx)`、`focusMapLevel(levelId)`（测试 / 跳转用）。
+- `UIApi` 其余接口不变；`debugInfo` 仍返回 `screen / viewW / viewOffX / battle` 等。
+- 新增只读数据流：`PORTRAITS`（`src/ui/menus.ts` 内相对键）、`chapterArtUrl(idx)`、`portraitUrl(id)`、`levelArt(lv)`（关卡卡片缩略图）。
+
+### 2. 章节翻页规则（`setMapChapter` / `focusMapLevel` / `renderMap`）
+- `setMapChapter(idx)`：仅 `screen === 'map'` 生效；`next = clamp(round(idx), 0, REGIONS.length - 1)`；`next === mapChapter` → 播 `click2` 并返回；否则：
+  1. `mapChapter = next`；
+  2. 选关：该章若已解锁 → 「首个已开放且未普通通关」的关卡，否则该章第一关；若该章未解锁 → 第一关（简报显示锁定）；
+  3. `mapLevel / mapRegion` 同步为该关卡；若 `mapDiff === 'hard'` 且该关普通未通 → `mapDiff = 'normal'`；
+  4. `audio.play('page')` → `rerender()`。
+- `focusMapLevel(levelId)`：直接设 `mapLevel / mapRegion`，`mapChapter` 设为该关卡所在章；困难未解锁回退 `normal`；若在地图页则重绘（**不校验解锁**——供测试 / 推荐入口使用；锁定关卡在简报中不可开战）。
+- `renderMap` 一致性：若 `mapChapter` 非数字 → 设为 `mapLevel` 所在章；若 `mapChapter` 与 `mapLevel` 所在章不一致 → 强制 `mapChapter = selChapter`，因此**右栏简报永远属于当前显示的章节**。
+- 章节状态：
+  - `open = isRegionUnlocked(reg.id, cleared)`；`cleared = clearedNormalSet(save)`；
+  - 徽章文本：未解锁 `🔒 未解锁`；已解锁未全通 `征战中`；全通 `已通关`；`longnight` 且全通且 `save.seenStory.includes('cs_finale')` → `长夜已尽`；
+  - `困难 n/3`：该章普通已通且困难记录数；未解锁章不显示；
+  - 章节条：`★ 该章普通星数 / 9` 或 `🔒 未解锁`；`.active` 当前章、`.done` 全通、`.locked` 未解锁。
+- 关卡卡片：`.selected` 当前 `mapLevel`；`.cleared` 普通已通；`.locked` 未解锁（点击只播 `click2`）；`.next-badge` 仅在 `recommendLevel(save)` 返回的关卡上；未解锁卡片追加 `.level-lock` 🔒 遮罩。
+
+### 3. 输入与手势（`renderMap` 内绑定在 `.map-main` 上）
+- 滚轮：`main.addEventListener('wheel', ev, { passive: false })` → `e.preventDefault()`；`d = |deltaY| >= |deltaX| ? deltaY : deltaX`，`|d| < 4` 忽略（防抖）；`now - lastChapterWheel < 380` 忽略；否则 `lastChapterWheel = now` 并 `setMapChapter(mapChapter + (d > 0 ? 1 : -1))`。单次轻拨不会跨两章；滚轮向下 = 下一章，向上 = 上一章。
+- 触屏滑动：`pointerdown` 且 `pointerType === 'touch'` 记录起点；`pointerup` 时 `dx = clientX - x`、`dy = clientY - y`；`|dx| > 42 && |dx| > |dy| * 1.3` 才生效，`dx < 0`（左滑）→ 下一章，`dx > 0` → 上一章。
+- 键盘（`Game.onKeyDown`，仅 `screen === 'map' && !modal`）：`ArrowLeft / PageUp` → 上一章；`ArrowRight / PageDown` → 下一章；`preventDefault()`。弹窗打开时键盘事件先被 `Escape` 分支处理或忽略，不切章。
+- 箭头 / 章节条：按钮 `click` 直接 `api.setMapChapter(chapterIdx ± 1 / i)`；到首末章时箭头带 `.edge`（仍可点，`setMapChapter` 夹紧后播 `click2`）。
+
+### 3.5 终章闭环与尾声状态
+- `finishBattle` 生成 `ResultInfo` 时 `finale = victory && lv.id === 'l18'`；`nextLevelId` 取 `LEVELS[lv.index + 1]`（l18 为最后一关，天然为 `null`）；`showResult` 在成就列表之后、按钮区之前插入 `.result-finale` 横幅（仅 `victory && finale`）；「下一关」按钮仅在 `victory && nextLevelId` 时渲染，所以终章结算只有「重试 / 返回世界地图」+ 终章横幅。
+- 返回地图 → `goScreen('map')` → `maybePlayPendingStory()`：`pendingCutscene(save)` 为 `eligibleCutscenes(save)` 中第一条不在 `seenStory` 的过场；第六章三个区域全通后 `cs_finale` 进入 `eligibleCutscenes`。
+- `finishStory()`：`markCutsceneSeen(save, storyId)` + `markDirty()`；若自动连播且仍有下一段则继续；否则 `modal = null`、`clearOverlays()`，并 **`if (this.screen !== 'battle') this.rerender()`**（地图横幅「长夜已尽」、`▶ 推荐` 消失、主菜单尾声状态都在这一步刷新）。
+- 主菜单尾声判定：`finaleSeen = save.seenStory.includes('cs_finale')` → 显示 `.menu-cleared`（`data-testid="menu-cleared"`，文案「✦ 长夜已尽 · 火已归还人间」）与 `btn-replay-finale`（点击 `api.watchStory('cs_finale')`，回放走同一播放器、不改 `seenStory` 语义）。
+- 一致性：`seenStory` 含 `cs_finale` 且第六章全通 → 章节横幅 `长夜已尽`；`recommendLevel` 无可推荐关卡 → 全图无 `.next-badge`。
+
+### 4. 界面适配 2.0（布局规则）
+- `#app { position: fixed; inset: 0; height: 100dvh }`；`#modal-root` 位于 `#app` 内：`position: absolute; inset: 0; z-index: 60; pointer-events: none`（子层 `.overlay` `pointer-events: auto`、`padding` 含安全区），`#modal-root .overlay` 铺满并居中；`#modal-root .modal` 为 `width: min(860px, 100%); max-height: 100%`（`.wide` 900px / `.narrow` 560px），`.modal-body` 为 `overflow-y: auto; flex: 1; min-height: 0`；暂停 / 结算面板（`.pause-panel / .result-panel`）同样挂在 `#modal-root`，`max-height: 100%; overflow-y: auto`。弹窗类名 `modal modal-${kind}`（可选 `wide`）。
+- 舞台缩放沿用 V1.1：`computeScale()` 计算 `viewW (960..1760) / viewOffX / compact`，写 CSS 变量 `--vw`；`Renderer.setViewport(viewW)` 延展两侧背景。
+- 手机竖屏：`html.force-rotate` + `#rotate-hint`（主视觉背景 `var(--art-keyart)` + `.rotate-phone` + `#rotate-fullscreen` 按钮）显示，战斗时钟暂停；`#rotate-fullscreen` 点击 `toggleFullscreen()`。
+- 全屏入口：主菜单 `btn-fullscreen-menu`、竖屏 `rotate-fullscreen`、暂停面板、设置；进入关卡仍 `canAutoImmersive → enterImmersive`（全屏 + 锁横屏，失败静默）。
+- 回归：`node scripts/layout-audit.mjs` 在 7 分辨率下检查 `overlaps`（跳过父子包含）/`outside`/弹窗是否完整在视口内/`console error`。
+
+### 5. 资源解析层（`src/ui/artUrl.ts`）
+- `artUrl(rel: string): string`：`const inl = (window as any).__EMBER_INLINE_ART__; return (inl && inl[rel]) || './art/' + rel;`
+- `applyArtVars(): void`：`document.documentElement.style.setProperty('--art-keyart', 'url("' + artUrl('keyart-main.webp') + '")')`；`Game` 构造函数第一行调用。
+- 离线构建 `scripts/build-offline.mjs` 注入的 `__EMBER_INLINE_ART__` 键与 `public/art/` 相对路径一致：`keyart-main.webp`、`cover.webp`、`chapters/ch1..6.webp`、`portraits/{arthur,lyra,sera,livia,boss1..boss6}.webp`（共 18 个）。
+- 线上构建 `artUrl` 返回 `./art/...`（相对路径），配合 `base: './'` 的离线构建与 `base: '/Emberguard/'` 的线上构建都可正确解析。
+
+### 6. 新增测试
+- `tests/story.test.ts`（5 项）；`e2e/game.spec.ts` 增 V1.4 4 项并新增 `focusLevel(page, levelId)` 辅助（先点 `chapter-${ch}` 再点 `level-${levelId}`；`startLevel` 与 18 关循环均改走它）。
+- `scripts/layout-audit.mjs`、`scripts/_offline-check`（离线实测，已删除临时脚本）。
 
 ---
 

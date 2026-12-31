@@ -101,9 +101,21 @@ async function worldClick(page: Page, wx: number, wy: number): Promise<void> {
   await page.mouse.click(r.l + ((meta.offX + wx) / meta.viewW) * r.w, r.t + ((wy + HUD_H) / VIEW_H) * r.h);
 }
 
-async function startLevel(page: Page, levelId: string, diff: 'normal' | 'hard'): Promise<void> {
+/** V1.4 chapter pager: flip to the level's chapter through the real chapter chip, then click its card */
+async function focusLevel(page: Page, levelId: string): Promise<void> {
+  const n = Number(levelId.replace(/^l/, ''));
+  const ch = Math.min(6, Math.max(1, Math.ceil(n / 3)));
+  const chip = page.locator(`[data-testid="chapter-${ch}"]`);
+  if ((await chip.count()) && !(await chip.evaluate((el) => el.classList.contains('active')))) {
+    await chip.click({ timeout: 4000 });
+    await page.waitForTimeout(160);
+  }
   await page.click(`[data-testid="level-${levelId}"]`);
-  await page.waitForTimeout(140);
+  await page.waitForTimeout(120);
+}
+
+async function startLevel(page: Page, levelId: string, diff: 'normal' | 'hard'): Promise<void> {
+  await focusLevel(page, levelId);
   await page.click(`[data-testid="diff-${diff}"]`);
   await page.waitForTimeout(140);
   await page.click('[data-testid="btn-battle"]');
@@ -941,8 +953,7 @@ test.describe('Emberguard V1.0 — 全部关卡胜负流程', () => {
 
     for (const diff of ['normal', 'hard'] as const) {
       for (const id of ALL_LEVELS) {
-        await page.click(`[data-testid="level-${id}"]`);
-        await page.waitForTimeout(130);
+        await focusLevel(page, id);
         await page.click(`[data-testid="diff-${diff}"]`);
         await page.waitForTimeout(130);
         await expect(page.locator(`[data-testid="diff-${diff}"]`)).toHaveClass(/active/);
@@ -1421,5 +1432,220 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
     await expect(legend).toContainText('陨星审判');
     expect(errors).toEqual([]);
     await ctx.close();
+  });
+});
+
+test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', () => {
+  test('世界地图以章节翻页呈现：滚轮、按钮、章节条、键盘都能切章，锁定章节可预览但不能开战', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await fresh(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(320);
+    await expect(page.locator('[data-testid="chapter-1"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('翠绿边境');
+    await expect(page.locator('[data-testid="map-wheel-hint"]')).toContainText('切换章节');
+    // one chapter pane is on display at a time: 3 rich cards visible, the other 15 stay in the DOM but hidden
+    await expect(page.locator('.chapter-pane')).toHaveCount(6);
+    await expect(page.locator('.chapter-pane:not(.hidden) .level-card')).toHaveCount(3);
+    await expect(page.locator('.chapter-pane.hidden')).toHaveCount(5);
+
+    // mouse wheel over the chapter pager flips to the next chapter (and back)
+    const box = (await page.locator('[data-testid="map-main"]').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(240);
+    expect(await page.evaluate(() => (window as any).__EMBER__.mapChapter)).toBe(1);
+    await expect(page.locator('[data-testid="chapter-2"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('霜铁要塞');
+    await expect(page.locator('[data-testid="level-l4"]')).toBeVisible();
+    await page.waitForTimeout(440); // throttle window between two wheel flips
+    await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(240);
+    expect(await page.evaluate(() => (window as any).__EMBER__.mapChapter)).toBe(0);
+    await expect(page.locator('[data-testid="level-l1"]')).toBeVisible();
+
+    // prev / next arrows + chapter chips
+    await page.click('[data-testid="chapter-next"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-2"]')).toHaveClass(/active/);
+    await page.click('[data-testid="chapter-6"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('熄火长夜');
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('未解锁');
+    // a locked chapter shows its three cards locked; clicking one must not change selection or start a battle
+    await expect(page.locator('.chapter-pane:not(.hidden) .level-card.locked')).toHaveCount(3);
+    const selBefore = await page.evaluate(() => (window as any).__EMBER__.mapLevel as string);
+    await page.click('[data-testid="level-l18"]');
+    await page.waitForTimeout(160);
+    expect(await page.evaluate(() => (window as any).__EMBER__.debugInfo().screen)).toBe('map');
+    expect(await page.evaluate(() => (window as any).__EMBER__.mapLevel as string)).toBe(selBefore);
+    await page.click('[data-testid="chapter-prev"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-5"]')).toHaveClass(/active/);
+
+    // keyboard arrows flip chapters on the map screen
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(180);
+    expect(await page.evaluate(() => (window as any).__EMBER__.mapChapter)).toBe(3);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(180);
+    expect(await page.evaluate(() => (window as any).__EMBER__.mapChapter)).toBe(4);
+
+    // focusMapLevel (used by result → map) jumps straight to the level's chapter and selects it
+    await page.evaluate(() => (window as any).__EMBER__.focusMapLevel('l10'));
+    await page.waitForTimeout(160);
+    await expect(page.locator('[data-testid="chapter-4"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-testid="level-l10"]')).toHaveClass(/selected/);
+    // the briefing follows the selected card (a fresh save has l10 locked, so the lock hint is shown)
+    await expect(page.locator('[data-testid="briefing"]')).toContainText('该关卡尚未解锁');
+    expect(errors).toEqual([]);
+  });
+
+  test('最后一关通关后：结算显示终章祝词，返回地图自动播放「第一缕晨光」并点亮长夜已尽', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto('./');
+    await boot(page);
+    // everything cleared except the last stand; all earlier chapter cutscenes watched
+    await page.evaluate(() => {
+      const g = (window as any).__EMBER__;
+      const s = JSON.parse(JSON.stringify(g.save));
+      for (const id of Object.keys(s.levels)) s.levels[id] = { normal: { stars: 3, bestLives: 20, cleared: true }, hard: null };
+      s.levels.l18 = { normal: null, hard: null };
+      for (const k of Object.keys(s.tech)) s.tech[k] = 9;
+      for (const h of ['arthur', 'lyra', 'sera', 'livia']) s.heroes[h] = { level: 10, xp: 0 };
+      s.hero = { level: 10, xp: 0 };
+      s.activeHero = 'arthur';
+      s.tutorialDone = true;
+      s.seenStory = ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6'];
+      localStorage.setItem('emberguard.save', JSON.stringify(s));
+    });
+    await page.reload();
+    await boot(page);
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(350);
+    // the map opens on chapter 6 with the final card recommended
+    await expect(page.locator('[data-testid="chapter-6"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-testid="level-l18"] .next-badge')).toBeVisible();
+    await page.click('[data-testid="level-l18"]');
+    await page.waitForTimeout(150);
+    await page.click('[data-testid="btn-battle"]');
+    await page.waitForTimeout(600);
+    if (await page.locator('[data-testid="tutorial-skip"]').count()) await page.click('[data-testid="tutorial-skip"]');
+    const res = await page.evaluate(() => (window as any).__EMBER__.autoFinish());
+    expect(res.victory).toBe(true);
+    await page.waitForTimeout(260);
+    await expect(page.locator('[data-testid="result-title"]')).toHaveText(/胜\s*利/);
+    await expect(page.locator('[data-testid="result-finale"]')).toContainText('长夜已尽');
+    await expect(page.locator('[data-testid="result-next"]')).toHaveCount(0);
+    // back to the map → the finale cutscene auto-plays
+    await page.click('[data-testid="result-map"]');
+    await expect(page.locator('[data-testid="modal-story"]')).toBeVisible();
+    await expect(page.locator('.story-title')).toHaveText('第一缕晨光');
+    await expect(page.locator('.story-chapter')).toContainText('终章');
+    await expect(page.locator('[data-testid="story-count"]')).toHaveText('1 / 9');
+    for (let i = 0; i < 8; i++) { await page.click('[data-testid="story-next"]'); await page.waitForTimeout(60); }
+    await expect(page.locator('[data-testid="story-count"]')).toHaveText('9 / 9');
+    await expect(page.locator('[data-testid="story-next"]')).toContainText('结束');
+    await page.click('[data-testid="story-next"]');
+    await expect(page.locator('[data-testid="modal-story"]')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__EMBER__.save.seenStory)).toContain('cs_finale');
+    // the map is now in the end-of-night state: banner reads 长夜已尽, nothing recommended, l18 cleared
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('熄火长夜');
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('长夜已尽');
+    await expect(page.locator('[data-testid="level-l18"]')).toHaveClass(/cleared/);
+    await expect(page.locator('.next-badge')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('终章之后：主菜单显示「长夜已尽」与「重温终章」，终章过场可重看', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto('./');
+    await boot(page);
+    await seed(page, { unlockAll: true, tech: 2, hero: 8 });
+    // the full-clear seed has watched cs_finale → the main menu celebrates and offers a replay
+    await expect(page.locator('[data-testid="menu-cleared"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-replay-finale"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-help"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-credits"]')).toBeVisible();
+    await expect(page.locator('[data-testid="btn-fullscreen-menu"]')).toBeVisible();
+    await page.click('[data-testid="btn-replay-finale"]');
+    await expect(page.locator('[data-testid="modal-story"]')).toBeVisible();
+    await expect(page.locator('.story-title')).toHaveText('第一缕晨光');
+    await page.click('[data-testid="story-skip"]');
+    await expect(page.locator('[data-testid="modal-story"]')).toHaveCount(0);
+    // chapter 6 banner switches to the finale state, and no "recommended" badge is left
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForTimeout(300);
+    await page.click('[data-testid="chapter-6"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('长夜已尽');
+    await expect(page.locator('.next-badge')).toHaveCount(0);
+    // the new main-menu buttons open the plain-language help and credits dialogs
+    await page.click('[data-testid="btn-menu"]');
+    await page.waitForTimeout(200);
+    await page.click('[data-testid="btn-help"]');
+    await expect(page.locator('[data-testid="modal-help"]')).toBeVisible();
+    await page.click('[data-testid="modal-close"]');
+    await page.click('[data-testid="btn-credits"]');
+    await expect(page.locator('[data-testid="modal-credits"]')).toBeVisible();
+    await page.click('[data-testid="modal-close"]');
+    expect(errors).toEqual([]);
+  });
+
+  test('竖屏提示页：新版的横屏引导与全屏按钮都在，且 932x430 地图章节条不溢出', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    await page.goto('./');
+    await boot(page);
+    await expect(page.locator('#rotate-hint')).toBeVisible();
+    await expect(page.locator('#rotate-hint')).toContainText('EMBERGUARD');
+    await expect(page.locator('[data-testid="rotate-fullscreen"]')).toBeVisible();
+    await expect(page.locator('.rotate-phone')).toBeVisible();
+    await ctx.close();
+
+    const ctx2 = await browser.newContext({ viewport: { width: 932, height: 430 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const p2 = await ctx2.newPage();
+    await p2.goto('./');
+    await boot(p2);
+    await p2.evaluate(() => localStorage.clear());
+    await p2.reload();
+    await boot(p2);
+    await p2.tap('[data-testid="btn-start"]');
+    await p2.waitForTimeout(350);
+    const fit = await p2.evaluate(() => {
+      const m = document.querySelector('[data-testid="map-main"]')!.getBoundingClientRect();
+      const chips = document.querySelectorAll('.chapter-chip').length;
+      const b = document.querySelector('.brief')!.getBoundingClientRect();
+      return { l: m.left, r: m.right, t: m.top, b: m.bottom, br: b.right, bb: b.bottom, vw: innerWidth, vh: innerHeight, chips, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight };
+    });
+    expect(fit.chips).toBe(6);
+    expect(fit.l).toBeGreaterThanOrEqual(-1);
+    expect(fit.r).toBeLessThanOrEqual(fit.vw + 1);
+    expect(fit.b).toBeLessThanOrEqual(fit.vh + 1);
+    expect(fit.br).toBeLessThanOrEqual(fit.vw + 1);
+    expect(fit.bb).toBeLessThanOrEqual(fit.vh + 1);
+    expect(fit.sw).toBeLessThanOrEqual(fit.vw + 1);
+    expect(fit.sh).toBeLessThanOrEqual(fit.vh + 1);
+    // touch swipe on the chapter pager flips chapters on a phone
+    const box = (await p2.locator('[data-testid="map-main"]').boundingBox())!;
+    await p2.touchscreen.tap(box.x + box.width / 2, box.y + 20);
+    await p2.evaluate(() => {
+      const el = document.querySelector('[data-testid="map-main"]') as HTMLElement;
+      const r = el.getBoundingClientRect();
+      const mk = (type: string, x: number) => new PointerEvent(type, { bubbles: true, pointerType: 'touch', clientX: x, clientY: r.top + r.height / 2, pointerId: 7, isPrimary: true });
+      el.dispatchEvent(mk('pointerdown', r.left + r.width * 0.8));
+      el.dispatchEvent(mk('pointerup', r.left + r.width * 0.15));
+    });
+    await p2.waitForTimeout(200);
+    expect(await p2.evaluate(() => (window as any).__EMBER__.mapChapter)).toBe(1);
+    await expect(p2.locator('[data-testid="chapter-2"]')).toHaveClass(/active/);
+    await ctx2.close();
   });
 });

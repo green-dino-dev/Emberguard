@@ -9,10 +9,11 @@ import { addHeroXp, loadSave, resetSave, setActiveHero, writeSave } from './core
 import type { Difficulty, LoreCategory, SaveData, TowerId } from './core/types';
 import { Battle, type FxEvent } from './game/battle';
 import { LEVELS, LEVEL_MAP } from './data/waves';
+import { REGIONS } from './data/regions';
 import { ENEMY_MAP } from './data/enemies';
 import { HERO_MAP, isHeroUnlocked } from './data/heroes';
 import { CUTSCENE_MAP, markCutsceneSeen, pendingCutscene } from './data/story';
-import { kingdomGoldReward, isLevelUnlocked } from './data/regions';
+import { kingdomGoldReward, isLevelUnlocked, isRegionUnlocked } from './data/regions';
 import { TECH_MAP, techCost, techLocked } from './data/tech';
 import { ACHIEVEMENT_MAP, evaluateAchievements, type BattleSummary } from './data/achievements';
 import { Renderer, type ViewState } from './render/renderer';
@@ -21,6 +22,7 @@ import { renderMenu, renderMap, renderModal, clearedNormalSet } from './ui/menus
 import { audio } from './audio/audio';
 import { demand, clear } from './ui/dom';
 import type { ModalKind, ScreenName, UIApi } from './ui/api';
+import { applyArtVars } from './ui/artUrl';
 import { h } from './ui/dom';
 import { AutoPlayer } from './sim/autoPlayer';
 import { balancedPlan } from './sim/plans';
@@ -35,6 +37,7 @@ class Game implements BattleHost, UIApi {
   mapLevel: string | null = null;
   mapDiff: Difficulty = 'normal';
   mapRegion = null as UIApi['mapRegion'];
+  mapChapter = 0;
   codexSel: string | null = null;
   loreSel: string | null = null;
   loreCat: LoreCategory = 'chapter';
@@ -82,6 +85,7 @@ class Game implements BattleHost, UIApi {
 
   constructor() {
     this.save = loadSave();
+    applyArtVars(); // painted art resolves through ./art/* online and through inlined data URLs offline
     this.viewport = demand('#viewport');
     this.stage = demand('#stage');
     this.canvas = demand('#game');
@@ -99,6 +103,8 @@ class Game implements BattleHost, UIApi {
     this.computeScale();
     window.addEventListener('resize', () => this.computeScale());
     window.addEventListener('orientationchange', () => setTimeout(() => this.computeScale(), 120));
+    window.addEventListener('fullscreenchange', () => setTimeout(() => this.computeScale(), 60));
+    window.addEventListener('webkitfullscreenchange', () => setTimeout(() => this.computeScale(), 60));
     window.visualViewport?.addEventListener('resize', () => this.computeScale());
     this.stage.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     window.addEventListener('pointermove', (e) => this.onPointerMove(e));
@@ -130,6 +136,7 @@ class Game implements BattleHost, UIApi {
       setTimeout(() => boot.classList.add('done'), 250);
       setTimeout(() => boot.remove(), 900);
     }
+    document.getElementById('rotate-fullscreen')?.addEventListener('click', () => this.toggleFullscreen());
     (window as unknown as { __EMBER__?: Game }).__EMBER__ = this;
     this.lastFrame = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -172,8 +179,8 @@ class Game implements BattleHost, UIApi {
   private enterImmersive(): void {
     if (!this.canAutoImmersive()) return;
     try {
-      if (!document.fullscreenElement) {
-        const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as FullscreenOptions);
+      if (!this.fsElement()) {
+        const p = this.requestFs();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
       const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
@@ -186,18 +193,37 @@ class Game implements BattleHost, UIApi {
     }
   }
 
+  private fsElement(): Element | null {
+    const d = document as Document & { webkitFullscreenElement?: Element | null };
+    return document.fullscreenElement ?? d.webkitFullscreenElement ?? null;
+  }
+
+  /** request fullscreen on the whole app (with the webkit prefix for older iOS / Safari). */
+  private requestFs(): Promise<void> | void {
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+    try {
+      if (typeof el.requestFullscreen === 'function') return el.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+      if (typeof el.webkitRequestFullscreen === 'function') return el.webkitRequestFullscreen();
+    } catch {
+      /* ignore */
+    }
+  }
+
   toggleFullscreen(): void {
     try {
-      if (document.fullscreenElement) {
-        void document.exitFullscreen?.().catch(() => {});
-        return;
-      }
-      const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as FullscreenOptions);
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
-          if (so && typeof so.lock === 'function') void so.lock('landscape').catch(() => {});
-        }).catch(() => {});
+      if (this.fsElement()) {
+        const d = document as Document & { webkitExitFullscreen?: () => Promise<void> | void };
+        void (document.exitFullscreen?.() ?? d.webkitExitFullscreen?.());
+        setTimeout(() => this.computeScale(), 120);
+      } else {
+        const p = this.requestFs();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
+            if (so && typeof so.lock === 'function') void so.lock('landscape').catch(() => {});
+            setTimeout(() => this.computeScale(), 80);
+          }).catch(() => {});
+        }
       }
     } catch {
       /* ignore */
@@ -246,6 +272,40 @@ class Game implements BattleHost, UIApi {
     this.renderScreen();
     // chapter-transition cutscenes fire the first time the map is entered after a region is cleared
     if (s === 'map') this.maybePlayPendingStory();
+  }
+
+  // ------------------------------------------------------ map chapter pager --
+  setMapChapter(idx: number): void {
+    if (this.screen !== 'map') return;
+    const next = Math.max(0, Math.min(REGIONS.length - 1, Math.round(idx)));
+    if (next === this.mapChapter) {
+      audio.play('click2');
+      return;
+    }
+    this.mapChapter = next;
+    const reg = REGIONS[next];
+    const cleared = clearedNormalSet(this.save);
+    const open = isRegionUnlocked(reg.id, cleared);
+    const lvls = LEVELS.filter((l) => l.region === reg.id);
+    const pick = (open ? lvls.find((l) => isLevelUnlocked(l.id, cleared) && !this.save.levels[l.id]?.normal?.cleared) : null) ?? lvls[0];
+    if (pick) {
+      this.mapLevel = pick.id;
+      this.mapRegion = pick.region;
+      if (this.mapDiff === 'hard' && !this.save.levels[pick.id]?.normal?.cleared) this.mapDiff = 'normal';
+    }
+    audio.play('page');
+    this.rerender();
+  }
+
+  focusMapLevel(levelId: string): void {
+    const lv = LEVEL_MAP[levelId];
+    if (!lv) return;
+    this.mapLevel = levelId;
+    this.mapRegion = lv.region;
+    const ci = REGIONS.findIndex((r) => r.id === lv.region);
+    if (ci >= 0) this.mapChapter = ci;
+    if (this.mapDiff === 'hard' && !this.save.levels[levelId]?.normal?.cleared) this.mapDiff = 'normal';
+    if (this.screen === 'map') this.rerender();
   }
 
   rerender(): void {
@@ -355,6 +415,9 @@ class Game implements BattleHost, UIApi {
     }
     this.modal = null;
     this.clearOverlays();
+    // the map / menu may look different once a cutscene is marked as seen (e.g. 长夜已尽 on the
+    // chapter-6 banner after the finale, or the 重温终章 button on the main menu)
+    if (this.screen !== 'battle') this.rerender();
   }
 
   private maybePlayPendingStory(): void {
@@ -412,6 +475,7 @@ class Game implements BattleHost, UIApi {
     audio.play('click');
     this.modal = null;
     this.mapLevel = null;
+    this.mapChapter = 0;
     this.loreSel = null;
     this.loreCat = 'chapter';
     this.heroSel = null;
@@ -767,6 +831,18 @@ class Game implements BattleHost, UIApi {
       }
       return;
     }
+    if (this.screen === 'map' && !this.modal) {
+      if (e.code === 'ArrowLeft' || e.code === 'PageUp') {
+        this.setMapChapter(this.mapChapter - 1);
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'PageDown') {
+        this.setMapChapter(this.mapChapter + 1);
+        e.preventDefault();
+        return;
+      }
+    }
     if (this.screen !== 'battle' || !this.battle || this.over) return;
     if (this.modal) return;
     if (e.code === 'Space') {
@@ -1033,7 +1109,7 @@ class Game implements BattleHost, UIApi {
       victory, stars, levelName: lv.name, subtitle: lv.subtitle, difficulty: diff, stats: b.stats,
       lives: b.lives, maxLives: b.maxLives, time: b.time, kingdomGold, heroXp, heroName: heroDef.name, heroLevelBefore, heroLevelAfter,
       newAchievements: newAch.map((id) => ({ name: ACHIEVEMENT_MAP[id].name, desc: ACHIEVEMENT_MAP[id].desc, reward: ACHIEVEMENT_MAP[id].reward })),
-      nextLevelId, firstClear,
+      nextLevelId, firstClear, finale: victory && lv.id === 'l18',
     };
     this.resultInfo = info;
     audio.play(victory ? 'victory' : 'defeat');

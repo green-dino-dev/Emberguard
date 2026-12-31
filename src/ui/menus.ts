@@ -11,8 +11,9 @@ import { CUTSCENES, CUTSCENE_MAP, speakerColor, speakerRole } from '../data/stor
 import { TOWER_MAP } from '../data/towers';
 import type { Difficulty, EnemyDef, HeroDef, LevelDef, SaveData } from '../core/types';
 import { h, clear, starsHtml, type Child } from './dom';
-import { enemySprite, heroSprite, propSprite, spriteDataUrl, towerSprite } from '../render/sprites';
+import { enemySprite, heroSprite, propSprite, spriteDataUrl } from '../render/sprites';
 import type { ModalKind, UIApi } from './api';
+import { artUrl } from './artUrl';
 
 // ---------------------------------------------------------------- helpers ---
 export function clearedNormalSet(save: SaveData): Set<string> {
@@ -58,6 +59,28 @@ function levelArt(level: LevelDef): string {
   return c.toDataURL('image/png');
 }
 
+// ------------------------------------------------------- shared art maps ---
+const PORTRAITS: Record<string, string> = {
+  arthur: 'portraits/arthur.webp', lyra: 'portraits/lyra.webp', sera: 'portraits/sera.webp', livia: 'portraits/livia.webp',
+  boss1: 'portraits/boss1.webp', boss2: 'portraits/boss2.webp', boss3: 'portraits/boss3.webp',
+  boss4: 'portraits/boss4.webp', boss5: 'portraits/boss5.webp', boss6: 'portraits/boss6.webp',
+};
+/** painted 512×512 portrait for heroes and bosses (null for minor enemies) */
+export function portraitUrl(id: string): string | null {
+  const rel = PORTRAITS[id];
+  return rel ? artUrl(rel) : null;
+}
+/** chapter banner illustration (region index 0..5) */
+export function chapterArtUrl(regionIdx: number): string {
+  return artUrl(`chapters/ch${Math.max(1, Math.min(6, regionIdx + 1))}.webp`);
+}
+const STORY_ART: Record<string, number> = { cs_act2: 1, cs_act3: 2, cs_act4: 3, cs_act5: 4, cs_act6: 5, cs_finale: 5 };
+const SPEAKER_PORTRAIT: Record<string, string> = {
+  '亚瑟': 'arthur', '莱拉': 'lyra', '塞拉': 'sera', '莉薇娅': 'livia',
+  '瓦尔莫': 'boss5', '诺克斯': 'boss6', '莫尔葛': 'boss3', '伊格尼斯': 'boss4',
+};
+const CHAPTER_NAMES = ['第一章', '第二章', '第三章', '第四章', '第五章', '第六章'];
+
 // -------------------------------------------------------------- main menu ---
 export function renderMenu(root: HTMLElement, api: UIApi): void {
   const save = api.save;
@@ -65,27 +88,12 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   const screen = h('div', { class: 'screen menu-screen', attrs: { 'data-testid': 'screen-menu' } });
   const stars = totalStars(save);
   const hasProgress = Object.values(save.levels).some((r) => r.normal?.cleared || r.hard?.cleared) || save.stats.wins > 0;
+  const finaleSeen = save.seenStory.includes('cs_finale');
 
-  screen.append(h('img', { class: 'menu-art', attrs: { src: './art/keyart-main.webp', alt: '', draggable: 'false' } }));
+  screen.append(h('img', { class: 'menu-art', attrs: { src: artUrl('keyart-main.webp'), alt: '', draggable: 'false' } }));
   screen.append(h('div', { class: 'menu-shade' }));
   screen.append(h('div', { class: 'menu-stars' }));
   screen.append(h('div', { class: 'menu-glow' }));
-  // castle silhouette strip (pure CSS blocks)
-  const keep = h('div', { class: 'menu-keep' });
-  keep.innerHTML =
-    '<svg viewBox="0 0 340 120" width="340" height="120" shape-rendering="crispEdges">' +
-    '<rect x="40" y="66" width="260" height="54" fill="#120b1c"/><rect x="20" y="44" width="52" height="76" fill="#120b1c"/>' +
-    '<rect x="268" y="44" width="52" height="76" fill="#120b1c"/><rect x="64" y="30" width="38" height="90" fill="#120b1c"/>' +
-    '<rect x="238" y="30" width="38" height="90" fill="#120b1c"/><rect x="142" y="14" width="56" height="106" fill="#120b1c"/>' +
-    '<rect x="148" y="4" width="10" height="12" fill="#120b1c"/><rect x="166" y="4" width="10" height="12" fill="#120b1c"/><rect x="184" y="4" width="10" height="12" fill="#120b1c"/>' +
-    '<rect x="24" y="38" width="8" height="8" fill="#120b1c"/><rect x="40" y="38" width="8" height="8" fill="#120b1c"/><rect x="56" y="38" width="8" height="8" fill="#120b1c"/>' +
-    '<rect x="272" y="38" width="8" height="8" fill="#120b1c"/><rect x="288" y="38" width="8" height="8" fill="#120b1c"/><rect x="304" y="38" width="8" height="8" fill="#120b1c"/>' +
-    '<rect x="168" y="58" width="10" height="16" fill="#ffb84a"/><rect x="172" y="66" width="10" height="14" fill="#ffb84a" opacity="0.75"/>' +
-    '<rect x="78" y="52" width="8" height="12" fill="#f08a2e" opacity="0.8"/><rect x="252" y="52" width="8" height="12" fill="#f08a2e" opacity="0.8"/>' +
-    '<rect x="146" y="40" width="10" height="16" fill="#ffd76a" opacity="0.85"/><rect x="184" y="40" width="10" height="16" fill="#ffd76a" opacity="0.85"/>' +
-    '</svg>';
-  screen.append(keep);
-  screen.append(h('div', { class: 'menu-silhouette' }));
 
   const embers = h('div', { class: 'menu-embers' });
   for (let i = 0; i < 26; i++) {
@@ -104,22 +112,20 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
 
   const content = h('div', { class: 'menu-content' });
   const activeHeroDef = HERO_MAP[save.activeHero] ?? HERO_MAP.arthur;
-  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.3 正式版' }));
+  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.4 典藏版' }));
   content.append(h('div', { class: 'menu-title', text: '烬火王庭' }));
   content.append(h('div', { class: 'menu-sub', text: 'THE LAST KINGDOM · 最后的王国' }));
   content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王冠蒙尘。统领四位守火人，踏过六章征途——从麦浪边境到熄火长夜，揭开幕后二十年的阴谋，在黎明前守住最后一簇火。' }));
+  if (finaleSeen) {
+    content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 长夜已尽 · 火已归还人间' }));
+  }
 
   const actions = h('div', { class: 'menu-actions' });
   const primary = h('button', {
     class: 'btn btn-primary btn-lg',
     text: hasProgress ? '继续征战' : '开始征战',
     attrs: { 'data-testid': 'btn-start' },
-    on: {
-      click: () => {
-        api.play('click');
-        api.goScreen('map');
-      },
-    },
+    on: { click: () => { api.play('click'); api.goScreen('map'); } },
   });
   const settings = h('button', {
     class: 'btn btn-lg', text: '设置', attrs: { 'data-testid': 'btn-settings' },
@@ -130,11 +136,16 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
 
   const mini = h('div', { class: 'menu-mini' });
   mini.append(
-    h('button', { class: 'btn btn-sm btn-ghost', text: '玩法说明', on: { click: () => { api.play('page'); api.openModal('help'); } } }),
-    h('button', { class: 'btn btn-sm btn-ghost', text: '制作信息', on: { click: () => { api.play('page'); api.openModal('credits'); } } }),
+    h('button', { class: 'btn btn-sm btn-ghost', text: '玩法说明', attrs: { 'data-testid': 'btn-help' }, on: { click: () => { api.play('page'); api.openModal('help'); } } }),
+    h('button', { class: 'btn btn-sm btn-ghost', text: '制作信息', attrs: { 'data-testid': 'btn-credits' }, on: { click: () => { api.play('page'); api.openModal('credits'); } } }),
+    h('button', { class: 'btn btn-sm btn-ghost', text: '⛶ 全屏', attrs: { 'data-testid': 'btn-fullscreen-menu', title: '进入 / 退出全屏（也可按 F11）' }, on: { click: () => api.toggleFullscreen() } }),
   );
+  if (finaleSeen) {
+    mini.append(h('button', { class: 'btn btn-sm btn-ghost', text: '✦ 重温终章', attrs: { 'data-testid': 'btn-replay-finale' }, on: { click: () => { api.play('page'); api.watchStory('cs_finale'); } } }));
+  }
   content.append(mini);
 
+  // slim progress ribbon (no longer collides with the party lineup)
   const stats = h('div', { class: 'menu-stats' });
   const heroProg = save.heroes[save.activeHero] ?? save.hero;
   stats.append(
@@ -145,28 +156,23 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   );
   content.append(stats);
 
-  // character lineup strip
-  const lineup = h('div', { class: 'menu-lineup' });
-  const heroImg = heroSprite(save.activeHero);
-  lineup.append(
-    makeImg(heroImg, 3, activeHeroDef.name, -4),
-    makeImg(heroSprite('lyra'), 2.3, '莱拉·风语游侠', -2),
-    makeImg(heroSprite('sera'), 2.3, '塞拉·暮星术士', -2),
-    makeImg(heroSprite('livia'), 2.3, '莉薇娅·守灯人', -2),
-    makeImg(towerSprite('archer', 4, null), 2, '弓箭塔', 0),
-    makeImg(towerSprite('barracks', 4, 'templar'), 2, '圣殿骑士团', 0),
-    makeImg(towerSprite('mage', 4, null), 2, '法师塔', 0),
-    makeImg(towerSprite('artillery', 4, 'dragon'), 2, '巨龙火炮', 0),
-    makeImg(enemySprite('oathbreaker'), 1.7, '背誓骑士', 6),
-    makeImg(enemySprite('boss5'), 1.45, '无冕主教', -4),
-  );
+  // party lineup: four firekeepers standing on the dark road at the lower left
+  const lineup = h('div', { class: 'menu-lineup', attrs: { 'aria-hidden': 'true' } });
+  const heroIds = ['arthur', 'lyra', 'sera', 'livia'];
+  const activeId = HERO_MAP[save.activeHero] ? save.activeHero : 'arthur';
+  for (const id of [activeId, ...heroIds.filter((x) => x !== activeId)]) {
+    const def = HERO_MAP[id];
+    const isLead = id === activeId;
+    lineup.append(makeImg(heroSprite(id), isLead ? 2.9 : 2.15, def.name, 0, isLead ? 'lead' : ''));
+  }
   screen.append(content, lineup);
   screen.append(h('div', { class: 'menu-foot', text: '手机请横屏游玩 · 触屏点按即可操作 · 进度自动保存在本机 · 无需联网' }));
   root.append(screen);
 }
 
-function makeImg(spr: HTMLCanvasElement, scale: number, alt: string, mb: number): HTMLImageElement {
+function makeImg(spr: HTMLCanvasElement, scale: number, alt: string, mb: number, cls = ''): HTMLImageElement {
   const img = h('img', { attrs: { alt, draggable: 'false' } });
+  if (cls) img.className = cls;
   img.src = spr.toDataURL('image/png');
   img.width = Math.round(spr.width * scale);
   img.height = Math.round(spr.height * scale);
@@ -175,6 +181,8 @@ function makeImg(spr: HTMLCanvasElement, scale: number, alt: string, mb: number)
 }
 
 // -------------------------------------------------------------- world map ---
+let lastChapterWheel = 0;
+
 export function renderMap(root: HTMLElement, api: UIApi): void {
   const save = api.save;
   clear(root);
@@ -188,6 +196,19 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     api.mapRegion = firstOpen.region;
   }
   const sel = LEVEL_MAP[api.mapLevel];
+  const selChapter = Math.max(0, REGIONS.findIndex((r) => r.id === sel.region));
+  if (typeof api.mapChapter !== 'number' || !Number.isFinite(api.mapChapter)) api.mapChapter = selChapter;
+  // the briefing always belongs to the chapter on display — keep the two in sync
+  if (api.mapChapter !== selChapter) api.mapChapter = selChapter;
+  const chapterIdx = Math.max(0, Math.min(REGIONS.length - 1, api.mapChapter));
+  const reg = REGIONS[chapterIdx];
+  const regOpen = isRegionUnlocked(reg.id, cleared);
+  const regLevels = LEVELS.filter((l) => l.region === reg.id);
+  const regStars = regLevels.reduce((n, l) => n + (save.levels[l.id]?.normal?.stars ?? 0), 0);
+  const regCleared = regLevels.every((l) => save.levels[l.id]?.normal?.cleared);
+  const regHardDone = regLevels.filter((l) => save.levels[l.id]?.hard?.cleared).length;
+  const finaleSeen = save.seenStory.includes('cs_finale');
+  const recommended = LEVELS.find((l) => isRegionUnlocked(l.region, cleared) && isLevelUnlocked(l.id, cleared) && !save.levels[l.id]?.normal?.cleared) ?? null;
 
   // ---- header
   const head = h('div', { class: 'map-head' });
@@ -208,11 +229,8 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     const b = h('button', { class: 'tab-btn', attrs: testid ? { 'data-testid': testid } : {}, on: { click: () => { api.play('page'); fn(); } } }, [h('span', { class: 'tab-glyph', text: glyph }), label]);
     return b;
   };
-  const techBtn = tab('⚙', '科技树', () => api.openModal('tech'), 'btn-tech');
-  // replace gear glyph with nicer mark
-  techBtn.firstChild!.textContent = '✦';
   hbtns.append(
-    techBtn,
+    tab('✦', '科技树', () => api.openModal('tech'), 'btn-tech'),
     tab('骑', '英雄', () => api.openModal('heroes'), 'btn-heroes'),
     tab('▤', '图鉴', () => api.openModal('codex'), 'btn-codex'),
     tab('卷', '编年史', () => api.openModal('lore'), 'btn-lore'),
@@ -223,84 +241,156 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   head.append(hbtns);
   screen.append(head);
 
-  // ---- body
+  // ---- body: left chapter pager + right briefing
   const body = h('div', { class: 'map-body' });
-  const list = h('div', { class: 'region-list' });
-  // the single "play this next" level gets a clear badge so new players always know where to tap
-  const recommended = LEVELS.find((l) => isRegionUnlocked(l.region, cleared) && isLevelUnlocked(l.id, cleared) && !save.levels[l.id]?.normal?.cleared) ?? null;
+  const main = h('div', { class: 'map-main', attrs: { 'data-testid': 'map-main' } });
 
-  for (const reg of REGIONS) {
-    const unlocked = isRegionUnlocked(reg.id, cleared);
-    const regLevels = LEVELS.filter((l) => l.region === reg.id);
-    const regStars = regLevels.reduce((n, l) => n + (save.levels[l.id]?.normal?.stars ?? 0), 0);
-    const block = h('div', { class: `region-block${unlocked ? '' : ' locked'}`, attrs: { 'data-region': reg.id } });
-    block.style.setProperty('--rbg', reg.palette[0]);
-    block.style.setProperty('--racc', reg.palette[2]);
-    const rhead = h('div', { class: 'region-head' });
-    rhead.append(
-      h('span', { class: 'region-name', text: reg.name }),
-      h('span', { class: 'region-sub', text: reg.subtitle }),
-      h('span', { class: 'region-prog', text: unlocked ? `★ ${regStars}/${regLevels.length * 3}` : '🔒 通关上一章解锁' }),
-    );
-    block.append(rhead);
+  // chapter banner
+  const banner = h('div', {
+    class: `chapter-banner${regOpen ? '' : ' locked'}`,
+    attrs: { style: `--racc:${reg.palette[2]};--rbg:${reg.palette[0]}`, 'data-testid': 'chapter-banner' },
+  });
+  const bimg = h('img', { class: 'chapter-art', attrs: { src: chapterArtUrl(chapterIdx), alt: '', draggable: 'false' } });
+  const bshade = h('div', { class: 'chapter-shade' });
+  const [bno, bsub] = (reg.subtitle.split(' · ') as [string, string]);
+  const binfo = h('div', { class: 'chapter-info' }, [
+    h('div', { class: 'chapter-no', text: `${bno || CHAPTER_NAMES[chapterIdx]} · 第 ${chapterIdx + 1} / ${REGIONS.length} 章` }),
+    h('div', { class: 'chapter-name', text: reg.name }),
+    h('div', { class: 'chapter-sub', text: bsub ?? '' }),
+    h('p', { class: 'chapter-desc', text: reg.desc }),
+  ]);
+  const bside = h('div', { class: 'chapter-side' }, [
+    h('div', { class: 'chapter-stars' }, [h('i', { class: 'ico ico-star' }), h('b', { text: `${regStars}/${regLevels.length * 3}` })]),
+    h('span', {
+      class: `chapter-state${regOpen ? (regCleared ? ' done' : '') : ' locked'}`,
+      text: regOpen ? (regCleared ? (reg.id === 'longnight' && finaleSeen ? '长夜已尽' : '已通关') : '征战中') : '🔒 未解锁',
+    }),
+    regOpen ? h('span', { class: 'chapter-hard', text: `困难 ${regHardDone}/${regLevels.length}` }) : null,
+  ]);
+  banner.append(bimg, bshade, binfo, bside);
+  if (!regOpen) {
+    const prev = REGIONS[chapterIdx - 1];
+    banner.append(h('div', { class: 'chapter-lockmsg', text: `🔒 通关「${prev?.name ?? '上一章'}」后解锁` }));
+  }
+
+  // chapter nav: arrows + six chapter chips
+  const nav = h('div', { class: 'chapter-nav' });
+  const atEdge = (d: -1 | 1) => (d < 0 ? chapterIdx === 0 : chapterIdx === REGIONS.length - 1);
+  const arrow = (d: -1 | 1, testid: string) => h('button', {
+    class: `chapter-arrow${atEdge(d) ? ' edge' : ''}`,
+    attrs: { 'data-testid': testid, 'aria-label': d < 0 ? '上一章' : '下一章' },
+    text: d < 0 ? '◀' : '▶',
+    on: { click: () => api.setMapChapter(chapterIdx + d) },
+  });
+  const chips = h('div', { class: 'chapter-chips' });
+  REGIONS.forEach((r, i) => {
+    const open = isRegionUnlocked(r.id, cleared);
+    const lvls = LEVELS.filter((l) => l.region === r.id);
+    const st = lvls.reduce((n, l) => n + (save.levels[l.id]?.normal?.stars ?? 0), 0);
+    const doneAll = open && lvls.every((l) => save.levels[l.id]?.normal?.cleared);
+    chips.append(h('button', {
+      class: `chapter-chip${i === chapterIdx ? ' active' : ''}${open ? '' : ' locked'}${doneAll ? ' done' : ''}`,
+      attrs: { 'data-testid': `chapter-${i + 1}`, title: `${r.subtitle} · ${r.name}` },
+      on: { click: () => api.setMapChapter(i) },
+    }, [
+      h('span', { class: 'cc-top' }, [h('i', { class: 'cc-no', text: `${i + 1}` }), h('b', { text: r.name })]),
+      h('small', { text: open ? `★ ${st}/${lvls.length * 3}` : '🔒 未解锁' }),
+    ]));
+  });
+  nav.append(arrow(-1, 'chapter-prev'), chips, arrow(1, 'chapter-next'));
+
+  // chapter panes: all 18 level cards stay in the DOM, only the active chapter is visible
+  const panes = h('div', { class: 'chapter-panes' });
+  REGIONS.forEach((r, ci) => {
+    const open = isRegionUnlocked(r.id, cleared);
+    const pane = h('div', { class: `chapter-pane${ci === chapterIdx ? '' : ' hidden'}`, attrs: { 'data-region': r.id } });
     const cards = h('div', { class: 'level-cards' });
-    for (const lv of regLevels) {
+    for (const lv of LEVELS.filter((l) => l.region === r.id)) {
       const rec = save.levels[lv.id];
-      const open = unlocked && isLevelUnlocked(lv.id, cleared);
+      const lvOpen = open && isLevelUnlocked(lv.id, cleared);
       const stars = rec?.normal?.stars ?? 0;
       const card = h('button', {
-        class: `level-card${api.mapLevel === lv.id ? ' selected' : ''}${rec?.normal?.cleared ? ' cleared' : ''}${open ? '' : ' locked'}`,
-        attrs: { 'data-testid': `level-${lv.id}` },
+        class: `level-card${api.mapLevel === lv.id ? ' selected' : ''}${rec?.normal?.cleared ? ' cleared' : ''}${lvOpen ? '' : ' locked'}`,
+        attrs: { 'data-testid': `level-${lv.id}`, 'aria-label': `第 ${lv.index + 1} 战 ${lv.name}` },
         on: {
           click: () => {
-            if (!open) {
-              api.play('click2');
-              return;
-            }
+            if (!lvOpen) { api.play('click2'); return; }
             api.play('click');
-            api.mapLevel = lv.id;
-            api.mapRegion = lv.region;
-            api.rerender();
+            api.focusMapLevel(lv.id);
           },
         },
       });
       const portrait = h('div', { class: 'level-portrait' });
-      const pimg = h('img', { attrs: { alt: '' } });
+      const pimg = h('img', { attrs: { alt: '', draggable: 'false' } });
       pimg.src = levelArt(lv);
       portrait.append(pimg);
-      const info = h('div', { class: 'level-info' });
-      info.append(
-        h('div', { class: 'level-no', text: `第 ${lv.index + 1} 战 · ${lv.theme === 'lava' ? '熔岩' : ''}${lv.subtitle.split(' · ')[1] ?? ''}` }),
+      const tail = lv.subtitle.split(' · ')[1] ?? '';
+      const headEl = h('div', { class: 'lc-head' }, [
+        h('div', { class: 'level-no', text: `第 ${lv.index + 1} 战${tail ? ` · ${tail}` : ''}` }),
         h('div', { class: 'level-name', text: lv.name }),
-        h('div', { html: starsHtml(stars) }),
-        h('div', { class: 'level-flags' }, [
-          h('span', { class: `flag${rec?.normal?.cleared ? ' on' : ''}`, text: '普', attrs: { title: '普通难度' } }),
-          h('span', { class: `flag hard${rec?.hard?.cleared ? ' on' : ''}`, text: '困', attrs: { title: '困难难度（通关普通后开放）' } }),
-          rec?.hard?.cleared ? h('span', { class: 'flag hard on', text: '★' }) : null,
-          recommended && recommended.id === lv.id ? h('span', { class: 'next-badge', attrs: { title: '推荐下一战：从这里继续' }, text: '▶ 推荐' }) : null,
-        ]),
-      );
-      card.append(portrait, info);
-      if (!open) card.append(h('div', { class: 'level-lock', text: '🔒' }));
+        h('div', { class: 'lc-stars', html: starsHtml(stars) }),
+      ]);
+      const desc = h('p', { class: 'lc-desc', text: lv.desc });
+      const flags = h('div', { class: 'level-flags' }, [
+        h('span', { class: `flag${rec?.normal?.cleared ? ' on' : ''}`, text: '普', attrs: { title: '普通难度' } }),
+        h('span', { class: `flag hard${rec?.hard?.cleared ? ' on' : ''}`, text: '困', attrs: { title: '困难难度（通关普通后开放）' } }),
+        recommended && recommended.id === lv.id ? h('span', { class: 'next-badge', attrs: { title: '推荐下一战：从这里继续' }, text: '▶ 推荐' }) : null,
+        rec?.normal?.cleared ? h('span', { class: 'lc-cleared', text: '✓ 已通关' }) : null,
+      ]);
+      card.append(h('div', { class: 'lc-top' }, [portrait, headEl]), desc, flags);
+      if (!lvOpen) card.append(h('div', { class: 'level-lock', text: '🔒' }));
       cards.append(card);
     }
-    block.append(cards);
-    list.append(block);
-  }
-  body.append(list);
+    pane.append(cards);
+    panes.append(pane);
+  });
 
-  // ---- briefing panel
+  const hintRow = h('div', { class: 'map-wheel', attrs: { 'data-testid': 'map-wheel-hint' } }, [
+    h('span', {}, [h('b', { text: '滚轮' }), ' / ', h('b', { text: '◀ ▶' }), ' / 左右滑动']),
+    h('span', { text: '切换章节' }),
+    h('span', { class: 'mw-dot', text: '·' }),
+    h('span', { text: '点击关卡卡片查看简报' }),
+    h('span', { class: 'mw-dots' }, REGIONS.map((_, i) => h('i', { class: i === chapterIdx ? 'on' : '' }))),
+  ]);
+
+  main.append(banner, nav, panes, hintRow);
+
+  // wheel flips chapters (throttled so a single flick never skips two chapters)
+  main.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (Math.abs(d) < 4) return;
+    const now = performance.now();
+    if (now - lastChapterWheel < 380) return;
+    lastChapterWheel = now;
+    api.setMapChapter(api.mapChapter + (d > 0 ? 1 : -1));
+  }, { passive: false });
+  // touch swipe flips chapters too
+  let swipe: { x: number; y: number } | null = null;
+  main.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') swipe = { x: e.clientX, y: e.clientY };
+  });
+  main.addEventListener('pointerup', (e) => {
+    if (!swipe || e.pointerType !== 'touch') return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.3) api.setMapChapter(api.mapChapter + (dx < 0 ? 1 : -1));
+  });
+  main.addEventListener('pointercancel', () => { swipe = null; });
+
+  // ---- briefing panel (body scrolls, hero + difficulty + start stay pinned at the bottom)
   const brief = h('div', { class: 'brief', attrs: { 'data-testid': 'briefing' } });
-  const open = isRegionUnlocked(sel.region, cleared) && isLevelUnlocked(sel.id, cleared);
+  const open = regOpen && isLevelUnlocked(sel.id, cleared);
   if (!open) {
-    brief.append(h('div', { class: 'brief-empty' }, [h('div', { text: '🔒' }), '该关卡尚未解锁', h('small', { text: '通关前置关卡后即可挑战' })]));
+    brief.append(h('div', { class: 'brief-empty' }, [h('div', { class: 'be-lock', text: '🔒' }), h('b', { text: '该关卡尚未解锁' }), h('small', { text: '通关前置关卡后即可挑战' })]));
   } else {
     const rec = save.levels[sel.id];
-    // Hard difficulty opens only after the normal difficulty of this level is cleared.
     const hardOpen = !!rec?.normal?.cleared;
     const diff: Difficulty = api.mapDiff === 'hard' && hardOpen ? 'hard' : 'normal';
     const readonlyRec = rec?.[diff] ?? null;
-    brief.append(
+    const bscroll = h('div', { class: 'brief-scroll' });
+    bscroll.append(
       h('div', { class: 'brief-head' }, [
         h('div', {}, [
           h('div', { class: 'brief-title', text: sel.name }),
@@ -311,7 +401,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
       h('div', { class: 'brief-desc', text: sel.desc }),
     );
     if (sel.story?.length) {
-      brief.append(
+      bscroll.append(
         h('div', { class: 'brief-story', attrs: { 'data-testid': 'brief-story' } }, sel.story.map((line) =>
           line.who
             ? h('p', { class: 'story-line has-who' }, [
@@ -322,19 +412,18 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
         )),
       );
     }
-    brief.append(h('div', { class: 'brief-tip', text: `军师提示：${sel.tip}` }));
-    // enemies preview chips
+    bscroll.append(h('div', { class: 'brief-tip', text: `军师提示：${sel.tip}` }));
     const seen = new Map<string, number>();
     for (const w of sel.waves) for (const g of w.groups) seen.set(g.type, (seen.get(g.type) ?? 0) + 1);
-    const chips = h('div', { class: 'enemy-chips' });
+    const chipsRow = h('div', { class: 'enemy-chips' });
     for (const [type] of seen) {
       const def = ENEMY_MAP[type];
       if (!def) continue;
       const img = h('img', { attrs: { alt: def.name } });
       img.src = spriteDataUrl(`enemy:${type}`, 1);
-      chips.append(h('div', { class: `echip${def.boss ? ' boss' : ''}`, attrs: { title: def.name } }, [img, def.name]));
+      chipsRow.append(h('div', { class: `echip${def.boss ? ' boss' : ''}`, attrs: { title: def.name } }, [img, def.name]));
     }
-    brief.append(h('div', { class: 'brief-sec', text: '敌情预报' }), chips);
+    bscroll.append(h('div', { class: 'brief-sec', text: '敌情预报' }), chipsRow);
 
     const meta = h('div', { class: 'brief-meta' });
     meta.append(
@@ -343,13 +432,14 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
       h('div', { class: 'meta-box' }, [h('b', { text: `${sel.lives}` }), h('span', { text: '守备之火' })]),
       h('div', { class: 'meta-box' }, [h('b', { text: `${kingdomGoldReward(sel.index, diff, 3, !rec?.[diff]?.cleared)}` }), h('span', { text: '王国金币' })]),
     );
-    brief.append(meta);
+    bscroll.append(meta);
 
-    // active hero strip — the chosen hero takes the field for this battle
+    const bfoot = h('div', { class: 'brief-foot' });
     const heroRow = h('div', { class: 'brief-hero', attrs: { 'data-testid': 'brief-hero' } });
-    const hpImg = h('img', { attrs: { alt: heroDef.name } });
-    hpImg.src = spriteDataUrl(`hero:${activeHeroId}`, 2);
-    hpImg.style.imageRendering = 'pixelated';
+    const hpImg = h('img', { class: 'bh-portrait', attrs: { alt: heroDef.name } });
+    const pUrl = portraitUrl(activeHeroId);
+    hpImg.src = pUrl ?? spriteDataUrl(`hero:${activeHeroId}`, 2);
+    hpImg.style.imageRendering = pUrl ? 'auto' : 'pixelated';
     heroRow.append(
       hpImg,
       h('div', { class: 'bh-info' }, [
@@ -358,8 +448,6 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
       ]),
       h('button', { class: 'btn btn-sm', text: '更换英雄', attrs: { 'data-testid': 'btn-pick-hero' }, on: { click: () => { api.play('page'); api.openModal('heroes'); } } }),
     );
-    brief.append(heroRow);
-
     const toggle = h('div', { class: 'diff-toggle' });
     const normalBtn = h('button', {
       class: `diff-btn${diff === 'normal' ? ' active' : ''}`, attrs: { 'data-testid': 'diff-normal' },
@@ -371,18 +459,18 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     }, ['困难难度', h('small', { text: !hardOpen ? '🔒 通关普通难度后开放' : rec?.hard ? `最佳 ${rec.hard.stars}★ · 生命 ${rec.hard.bestLives}` : '敌人更强 · 额外波次' })]);
     hardBtn.title = hardOpen ? '困难模式：敌人更强并追加额外波次' : '先通关本关普通难度后开放';
     toggle.append(normalBtn, hardBtn);
-    brief.append(toggle);
-
     const startBtn = h('button', {
       class: 'btn btn-primary brief-start', attrs: { 'data-testid': 'btn-battle' },
       text: diff === 'hard' ? '困难模式 · 开始战斗' : '开始战斗',
       on: { click: () => { api.play('click'); api.startLevel(sel.id, diff); } },
     });
-    brief.append(startBtn);
+    bfoot.append(heroRow, toggle, startBtn);
+    brief.append(bscroll, bfoot);
   }
-  body.append(brief);
+  body.append(main, brief);
   screen.append(body);
   root.append(screen);
+  void regCleared;
   void calcStars;
 }
 
@@ -435,8 +523,10 @@ export function renderModal(root: HTMLElement, api: UIApi, kind: Exclude<ModalKi
       body = creditsBody();
       break;
   }
-  const modal = h('div', { class: `modal${wide ? ' wide' : ''}${kind === 'story' ? ' story-modal' : ''}` });
+  const modal = h('div', { class: `modal${wide ? ' wide' : ''} modal-${kind}${kind === 'story' ? ' story-modal' : ''}` });
   if (kind === 'story') {
+    const artIdx = STORY_ART[api.storyId ?? ''] ?? 5;
+    modal.style.setProperty('--sart', `url("${chapterArtUrl(artIdx)}")`);
     modal.append(body);
   } else {
     modal.append(
@@ -545,10 +635,16 @@ function codexBody(api: UIApi): HTMLElement {
     detail.append(h('div', { class: 'codex-text', text: '在战斗途中遭遇该敌人后，图鉴会自动收录它的情报。' }));
     detail.append(h('div', { class: 'codex-text hint', text: `线索：${sel.hint}` }));
   } else {
-    const portrait = h('div', { class: 'codex-portrait' });
+    const portrait = h('div', { class: `codex-portrait${portraitUrl(sel.id) ? ' painted' : ''}` });
+    const pUrl = portraitUrl(sel.id);
     const img = h('img', { attrs: { alt: sel.name } });
-    img.src = spriteDataUrl(`enemy:${sel.id}`, sel.boss ? 2 : 3);
-    img.style.imageRendering = 'pixelated';
+    if (pUrl) {
+      img.src = pUrl;
+      img.className = 'cd-painted';
+    } else {
+      img.src = spriteDataUrl(`enemy:${sel.id}`, sel.boss ? 2 : 3);
+      img.style.imageRendering = 'pixelated';
+    }
     portrait.append(img);
     detail.append(h('h3', { text: sel.name }), h('div', { class: 'cd-title', text: sel.title }), portrait);
     const tags = h('div', {});
@@ -615,6 +711,7 @@ function heroesBody(api: UIApi): HTMLElement {
     const prog = save.heroes[def.id] ?? { level: 1, xp: 0 };
     const active = save.activeHero === def.id;
     const nextXp = heroXpToNext(prog.level);
+    const pUrl = portraitUrl(def.id);
     const card = h('div', {
       class: `hero-roster${active ? ' active' : ''}${unlocked ? '' : ' locked'}${api.heroSel === def.id ? ' selected' : ''}`,
       attrs: { 'data-testid': `hero-${def.id}`, style: `--hacc:${def.accent}` },
@@ -627,32 +724,39 @@ function heroesBody(api: UIApi): HTMLElement {
         },
       },
     });
-    const img = h('img', { class: `hero-roster-art${unlocked ? '' : ' silhouette'}`, attrs: { alt: unlocked ? def.name : '未知守火人' } });
-    img.src = spriteDataUrl(`hero:${def.id}`, 3);
-    img.style.imageRendering = 'pixelated';
-    const head = h('div', { class: 'hero-roster-head' }, [
-      h('b', { text: unlocked ? def.name : '？？？' }),
-      h('small', { text: `${def.title} · ${def.roleLabel}` }),
-    ]);
-    if (active) head.append(h('span', { class: 'hero-flag', text: '出战中' }));
-    card.append(img, head);
+    // painted portrait with the hero's role ribbon
+    const art = h('div', { class: 'hr-portrait' });
+    const img = h('img', { class: `hr-art${unlocked ? '' : ' silhouette'}`, attrs: { alt: unlocked ? def.name : '未知守火人', draggable: 'false' } });
+    img.src = pUrl ?? spriteDataUrl(`hero:${def.id}`, 3);
+    if (!pUrl) img.style.imageRendering = 'pixelated';
+    art.append(img, h('span', { class: 'hr-role', text: def.roleLabel }));
+    if (active) art.append(h('span', { class: 'hr-active', text: '出战中' }));
+
+    const main = h('div', { class: 'hr-main' });
+    const epithet = def.name.split('·')[1] ?? '';
+    main.append(h('div', { class: 'hero-roster-head' }, [
+      h('b', { text: unlocked ? def.name.split('·')[0] : '？？？' }),
+      h('small', { text: unlocked ? `${epithet} · ${def.roleLabel}` : '尚未加入的守火人' }),
+    ]));
     if (!unlocked) {
-      card.append(h('p', { class: 'hero-roster-desc', text: '这位守火人尚未加入征途。' }));
+      main.append(h('p', { class: 'hero-roster-desc', text: '这位守火人尚未加入征途。' }));
+      card.append(art, main);
       card.append(h('div', { class: 'hero-roster-lock', attrs: { 'data-testid': `lock-${def.id}` }, text: `🔒 ${def.unlockText}` }));
       card.append(h('button', { class: 'btn btn-sm hero-pick', text: '尚未招募', attrs: { 'data-testid': `pick-${def.id}`, disabled: 'disabled' } }));
     } else {
-      card.append(h('p', { class: 'hero-roster-desc', text: def.desc }));
+      main.append(h('p', { class: 'hero-roster-desc', text: def.desc }));
       const lvRow = h('div', { class: 'hero-roster-lv' });
       lvRow.append(
         h('span', { text: `Lv.${prog.level}` }),
         h('i', { class: 'hero-xp-bar' }, [h('b', { attrs: { style: `width:${Math.min(100, Math.round((prog.xp / nextXp) * 100))}%` } })]),
         h('small', { text: `${prog.xp}/${nextXp} 经验` }),
       );
-      card.append(lvRow);
+      main.append(lvRow);
       const stats = h('div', { class: 'hero-roster-stats' });
       const st = (k: string, v: string) => stats.append(h('span', {}, [k, h('b', { text: v })]));
       st('生命', `${def.hp}`); st('攻击', `${def.dmg}`); st('护甲', `${def.armor}`); st('射程', `${def.range}`); st('攻速', `${def.attackInterval}s`);
-      card.append(stats);
+      main.append(stats);
+      card.append(art, main);
       card.append(h('div', { class: 'hero-roster-skill' }, [
         h('b', { text: `${def.skillName}（Q）` }),
         h('span', { text: def.skillDesc }),
@@ -664,7 +768,7 @@ function heroesBody(api: UIApi): HTMLElement {
         attrs: active ? { 'data-testid': `active-${def.id}`, disabled: 'disabled' } : { 'data-testid': `pick-${def.id}` },
         on: { click: (e) => { e.stopPropagation(); api.selectHero(def.id); } },
       });
-      card.append(btn);
+      card.append(h('div', { class: 'hr-foot' }, [h('span', { class: 'hr-hint', text: active ? '当前出战英雄' : '点击换上这位守火人' }), btn]));
     }
     grid.append(card);
   }
@@ -781,16 +885,25 @@ function storyBody(api: UIApi): HTMLElement {
     stage.append(prev);
   }
   const lineBox = h('div', { class: 'story-linebox', attrs: { 'data-testid': 'story-line' } });
+  const col = h('div', { class: 'story-col' });
   if (line.who) {
     const role = speakerRole(line.who);
-    lineBox.append(h('div', { class: 'story-speaker' }, [
+    col.append(h('div', { class: 'story-speaker' }, [
       h('b', { attrs: { style: `color:${speakerColor(line.who)}` }, text: line.who }),
       role ? h('small', { text: role }) : null,
     ]));
   } else {
-    lineBox.append(h('div', { class: 'story-speaker narr' }, [h('b', { text: '旁白' })]));
+    col.append(h('div', { class: 'story-speaker narr' }, [h('b', { text: '旁白' })]));
   }
-  lineBox.append(h('p', { class: 'story-text', text: line.text }));
+  col.append(h('p', { class: 'story-text', text: line.text }));
+  const pid = line.who ? SPEAKER_PORTRAIT[line.who] : undefined;
+  const pUrl = pid ? portraitUrl(pid) : null;
+  if (pUrl) {
+    lineBox.classList.add('has-portrait');
+    lineBox.append(col, h('img', { class: 'story-portrait', attrs: { src: pUrl, alt: line.who ?? '', draggable: 'false' } }));
+  } else {
+    lineBox.append(col);
+  }
   stage.append(lineBox);
   const dots = h('div', { class: 'story-dots' });
   for (let i = 0; i < lines.length; i++) dots.append(h('i', { class: i === idx ? 'on' : i < idx ? 'done' : '' }));
@@ -889,8 +1002,12 @@ function helpBody(): HTMLElement {
       '每通关一个关键关卡，都会解锁一段<b>章节过场</b>与《世界编年史》条目；过场可在「编年史」里回放。编年史共 30 条，分为章节 / 世界 / 人物 / 秘辛四卷。',
       '未解锁的条目会显示解锁线索——探索不同关卡、换不同英雄出战，才能拼出完整的真相。',
     ]),
-    sec('手机游玩', ['<b>请横屏</b>：竖屏会显示旋转提示；手机横屏时战场会自动向两侧延展并铺满整个屏幕。进入战斗时会自动尝试全屏，也可在<b>暂停菜单</b>或<b>设置</b>里切换全屏。', '触屏：点<b>＋ 石台</b>建塔，点<b>防御塔</b>升级/专精/出售，点<b>地面</b>移动英雄，点右下角<b>技能</b>后再点战场施放；右上角是倍速、音效与暂停。']),
-    sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>4</kbd> 选择塔 · <kbd>Esc</kbd> 取消/暂停。', '手机与平板：直接点按即可完成全部操作。']),
+    sec('世界地图与章节', [
+      '世界地图按 <b>6 个章节</b> 翻页展示：在左侧地图区域<b>滚动鼠标滚轮</b>、按 <b>◀ ▶</b> 或点章节条即可切换章节；手机可<b>左右滑动</b>，键盘可用 <b>← →</b>（或 PageUp / PageDown）。',
+      '每一章有 3 张关卡卡片：点击卡片，右侧简报会显示该关的故事、敌情、波次与奖励，再按底部「开始战斗」。带 <b>▶ 推荐</b> 标记的就是下一场该打的仗。',
+    ]),
+    sec('手机游玩', ['<b>请横屏</b>：竖屏会显示旋转提示；手机横屏时战场会自动向两侧延展并铺满整个屏幕。进入战斗时会自动尝试全屏，也可在<b>暂停菜单</b>、<b>设置</b>或主菜单的 <b>⛶ 全屏</b> 里切换全屏。', '触屏：点<b>＋ 石台</b>建塔，点<b>防御塔</b>升级/专精/出售，点<b>地面</b>移动英雄，点右下角<b>技能</b>后再点战场施放；右上角是倍速、音效与暂停。']),
+    sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>4</kbd> 选择塔 · <kbd>←</kbd>/<kbd>→</kbd> 地图切章 · <kbd>Esc</kbd> 取消/暂停。', '手机与平板：直接点按即可完成全部操作。']),
     sec('波次与奖励', ['点击<b>提前开波</b>可立即召唤下一波，并按剩余准备时间获得额外金币（最多 +12）。', '通关获得<b>王国金币</b>与当前出战英雄的经验；在科技树中永久强化防御塔、英雄与王国。']),
   );
   return grid;
@@ -905,11 +1022,12 @@ function TOWERS_HELP(): string {
 function creditsBody(): HTMLElement {
   const wrap = h('div', { class: 'credits-body' });
   wrap.innerHTML = `
-    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.3</h4>
-    <p>一款原创的网页像素塔防游戏：6 大区域、18 个关卡、4 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助）、4 种基础防御塔（16 种基础形态 + 8 种专精）、18 种普通敌人与 6 位首领、2 个全局技能、科技树、24 项成就、24 张怪物图鉴、30 条世界编年史与 6 段章节过场。</p>
+    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.4 典藏版</h4>
+    <p>一款原创的网页像素塔防游戏：6 大章节、18 个关卡、4 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助）、4 种基础防御塔（16 种基础形态 + 8 种专精）、18 种普通敌人与 6 位首领、2 个全局技能、科技树、24 项成就、24 张怪物图鉴、30 条世界编年史与 6 段章节过场。</p>
     <p>故事从麦浪边境的翠绿边境开始，穿过霜铁要塞与灰烬王庭，越过龙脊天险，最终回到白金王都——在那里，守誓骑士亚瑟要揭开一场写了二十年的阴谋，并在熄火长夜降临时，守住国王与最后一簇火。</p>
+    <p>V1.4 典藏版带来：按章节翻页的世界地图、六张章节插画与十张角色/首领像素立绘、重新排布的界面与多端适配（电脑、平板、手机横屏与竖屏全屏入口），以及从第一战到「第一缕晨光」全部贯通的故事线。</p>
     <h4>原创声明</h4>
-    <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；游戏内的像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单与分享封面所用的主视觉插画为本项目委托 AI 生成、再经人工挑选与合成，仅用于封面与宣传展示。</p>
+    <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；战斗中的像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单、章节横幅、角色名册与过场所用的像素风插画为本项目委托 AI 生成、再经人工挑选、校正与合成，仅用于界面与宣传展示。</p>
     <h4>技术栈</h4>
     <p>TypeScript · Vite · 自研确定性战斗内核（Canvas 2D 渲染 + WebAudio 合成）· LocalStorage 存档 · GitHub Pages / GitHub Actions 自动部署。</p>
     <h4>操作</h4>

@@ -4,6 +4,47 @@
 
 ---
 
+## [1.4.0] — 2027-01-01 · 典藏版：章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环
+
+> 存档兼容：`CURRENT_VERSION` 仍为 `2`，V1.0–V1.3 旧存档直接可用；V1.4 未改动存档结构（只新增 UI 状态与只读数据），无迁移步骤。
+
+### 新增 · 世界地图章节翻页器（V1.4 核心）
+- 世界地图由「18 张卡片平铺在一页」改为**一次只看一章**：`.map-main` 由 `.chapter-banner`（章节插画 + 章节名 / 副标题 / 描述 / 星数 / 状态徽章）、`.chapter-nav`（`chapter-prev` / `chapter-next` 箭头 + 6 个 `.chapter-chip`，`data-testid="chapter-1..6"`）、`.chapter-panes`（6 个 `.chapter-pane`，非当前加 `.hidden`，每章 3 张 `.level-card`，`data-testid="level-lX"`）、`.map-wheel` 提示条组成；右侧 `.brief` 固定为所选关卡简报（`.brief-scroll` + `.brief-foot` 英雄条 / 难度 / 开始战斗）。
+- 五种切章方式：**鼠标滚轮**（`.map-main` 上 `wheel`，`passive:false`，380ms 节流 `lastChapterWheel`）、`◀` `▶` 箭头、点章节条、键盘 `←` `→` / `PageUp` `PageDown`（仅地图页、无弹窗时）、手机横向 `pointer` 滑动（> 42px）。
+- 锁定章节卡片带 `.locked`、点击只播 `click2` 无动作；`▶ 推荐` 徽章与 `已通关` 标记保留；简报始终跟随当前显示章节（`renderMap` 自动同步 `api.mapChapter`）；`setMapChapter(idx)` / `focusMapLevel(levelId)` 为测试钩子。
+- 帮助页新增「世界地图与章节」段；简报英雄条、难度、开始战斗在手机 932×430 下仍全部在视口内。
+
+### 新增 · 六章主题插画与十张像素风立绘
+- `public/art/chapters/ch1–ch6.webp`（1280 宽）用于地图章节横幅与过场标题；`public/art/portraits/{arthur,lyra,sera,livia,boss1..boss6}.webp`（512×512）用于英雄名册、章节过场说话人头像、图鉴首领页。
+- 新增 `src/ui/artUrl.ts`：`artUrl(rel)` 优先读 `window.__EMBER_INLINE_ART__`（离线单文件注入的 data URL 表），否则 `./art/${rel}`；`applyArtVars()` 把 `--art-keyart` 设为 keyart 的 url（`main.ts` 构造时调用，`.rotate-bg` 使用 `var(--art-keyart, none)`）。
+- `src/ui/menus.ts`：`PORTRAITS` 改存相对键、`portraitUrl` / `chapterArtUrl` 统一走 `artUrl`；keyart 走 `artUrl('keyart-main.webp')`；制作名单更新为 V1.4 并说明 AI 生成像素风插画用于界面与宣传。
+
+### 新增 · 界面适配 2.0
+- 布局：`#app` 使用 `100dvh`；`#modal-root` 为覆盖视口的绝对定位全屏层（位于 `#app` 内，`inset: 0`、z-index 60、`pointer-events:none`，子层 `auto`）；弹窗 `.modal` 统一最大高度与内部滚动，全部可滚动不裁切。
+- 主菜单重做：主视觉满铺 + 左侧标题 / 副标题 / 徽章 / 按钮；新增「全屏」按钮（`btn-fullscreen-menu`）；通关后进入尾声状态（`menu-cleared`、徽章「长夜已尽 · 火已归还人间」、`btn-replay-finale`「重温终章」）。
+- 手机竖屏改为专门的引导页（`#rotate-hint`：主视觉背景 + 「EMBERGUARD / 请横屏游玩」+ 「⛶ 全屏并锁定横屏」按钮 `rotate-fullscreen` + `.rotate-phone` 示意），不再是单行提示。
+- 新增 `scripts/layout-audit.mjs`：7 种分辨率（1920×1080、1440×900、1366×768、1280×720、1024×768、932×430、844×390）逐一打开主菜单、地图、战斗与全部弹窗，统计元素重叠（跳过父子包含）与超出视口；V1.4 实测全部 0、控制台零报错。
+
+### 新增 · 故事线闭环
+- 终章（`l18`）胜利结算追加 `ResultInfo.finale`，`battleHud.ts` 渲染 `.result-finale`（`data-testid="result-finale"`）：「✦ 长夜已尽 · 火已归还人间 — 返回世界地图，迎接『第一缕晨光』」，且不再显示「下一关」。
+- `finishStory()` 末尾 `if (this.screen !== 'battle') this.rerender();`：终章过场看完后地图第六章横幅变为「长夜已尽」、`▶ 推荐` 徽章消失；主菜单进入尾声状态（`btn-replay-finale`）。
+- 终章过场 `cs_finale 第一缕晨光`（标题「第一缕晨光」、章节「终章」、9 句）与 `cs_act2..6` 全链路自动触发、逐句、跳过、回放均打通（`tests/story.test.ts` 覆盖）。
+
+### 变更 · 美术精修与离线打包
+- `src/render/renderer.ts` 地形重绘：4px 网格像素化地表；阶梯状 8px 色块 drift（54 个，alpha 0.09–0.18）；手工表面装饰（草丛 / 野花 / 卵石 / 蘑菇 / 萤光点 / 蝴蝶）；4px 格斑块（water / lava 波纹带、sand 沙纹、ice 裂纹、stone / dark 砖缝、forest / moss 树冠、ash 余烬）；道路改为 2px 量化圆刷 `disc()`（5px 步进）+ 路缘石 + 车辙 + 碎石；重绘 `drawPortal`（石柱 / 拱石 / 符文拱心石 / 紫色漩涡 / 余烬眼 / 火盆）与 `drawKeep`（阶梯基座 / 砖缝 / 金边 / 垛口 / 分层像素火焰），`keepSpots` 记录火心并每帧叠加径向火光与上升火星。
+- `scripts/build-offline.mjs` 重写：输入为带 `base: './'` 的相对路径构建（`dist-offline/`），遍历 `art/**/*.webp|png`（18 张）生成 `window.__EMBER_INLINE_ART__` 内联脚本注入 `emberguard-v1.4-offline.html`；单文件约 3.0 MB（3,168,451 字节），`file://` 实测无网络请求、无报错。
+- `scripts/gen-og.mjs` 与 `public/og-image.png` 重生成（徽章「原创像素塔防 · V1.4 典藏版」、chips「24 怪物 · 6 首领」「6 章节 · 18 关卡」）。
+- `src/style.css`：`.rotate-bg` 改用 `var(--art-keyart, none)`；追加 `.result-finale` 与 compact 媒体查询样式；世界地图章节翻页器、立绘头像、全屏按钮、竖屏引导页样式。
+
+### 测试与交付
+- 新增 `tests/story.test.ts`（5 项）：6 区域 × 3 关 = 18、6 段过场顺序与 9 行、终章字段、区域通 2 关不触发 / 3 关触发且只触发一次、多区域同时完成按章排队、说话人有 `SPEAKERS` 颜色与 role、文本非空、编年史 30 条四卷、默认存档解锁 2 条。
+- `e2e/game.spec.ts`：适配章节翻页（`focusLevel` 先点章节条再点卡片，全部关卡循环与 `startLevel` 均改走 `focusLevel`）；新增 V1.4 4 项（滚轮 ±120 切章与 380ms 节流、箭头 / 章节条 / 键盘 / 锁定章 / `focusMapLevel` / 简报锁定提示；最后一关通关后的「长夜已尽」结算、终章过场 1/9→9/9、`seenStory` 含 `cs_finale`、横幅与推荐徽章；终章后主菜单 `menu-cleared` / 重温终章 / 帮助 / 制作信息；竖屏 430×932 引导页与 932×430 地图触屏滑动切章）→ 共 22 项。
+- 截图脚本 `scripts/screenshots.mjs` 适配翻页器（`pickLevel`）并新增 `27-main-menu-finale.png`、`25-chapter-longnight.png`、`26-mobile-map-932x430.png`（部分旧图重拍），共 27 张；`scripts/record-demo.mjs` 新增地图滚轮切章段（6→5→4 章后进入第 10 关），重录 59 秒演示视频。
+- 新增 `docs/business/` 5 份商务文档（一页纸、交付清单与验收说明、授权与合作谈判要点、录屏与评级准备清单、**出售与交付指南**）与 `00_START_HERE.txt` / `启动说明.txt`；`_tools/make_pack.py` 更新为 V1.4 发行包（`Emberguard_v1.4_publisher_pack(.zip)`，含 `05_business/pdf/`）。
+- 构建产物：JS 约 342 KB（gzip 114 KB）、CSS 约 78 KB（gzip 16 KB）；`public/art` 18 张约 2.0 MB；单文件离线版约 3.0 MB；V1.4 实测：Vitest 59 项通过、Playwright 22 项通过、7 分辨率布局审计零重叠零溢出。
+
+---
+
 ## [1.3.0] — 2026-12-31 · 六章史诗、四位守火人与世界编年史
 
 > 存档兼容：`CURRENT_VERSION` 由 `1` 升为 `2`。V1.0 / V1.1 / V1.2 旧存档自动迁移：旧 `hero`（亚瑟等级/经验）迁入 `heroes.arthur` 并保留镜像；新增 `heroes`（四英雄各自等级/经验）、`activeHero`（当前出战英雄）、`seenStory`（已看过场）字段；旧关卡、科技、成就、图鉴、金币全部保留，新关卡由 `mergeDefaults` 自动补默认记录。

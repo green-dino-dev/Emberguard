@@ -1,8 +1,72 @@
-# 测试报告（TEST REPORT）— 《烬火王庭：最后的王国》V1.3.0
+# 测试报告（TEST REPORT）— 《烬火王庭：最后的王国》V1.4.0 典藏版
 
-> 本报告记录 **V1.3 最终代码** 上实际执行过的检查、测试与人工审查结果。所有数字、耗时与结论均来自真实命令输出，未做任何虚构。V1.0 执行日期：2026-12-28；V1.1（移动端体验优化）执行日期：2026-12-29（见 §5.1）；V1.2（美术全面重制 + 第四章「龙脊天险」+ 体验修复）执行日期：2026-12-30（见 §0-A）；**V1.3（六章史诗、四位守火人与世界编年史）执行日期：2026-12-31**——**以 §0 的 V1.3 记录为准**，§0-A（V1.2）与 §1–§6 为历史阶段记录。
+> 本报告记录 **V1.4 最终代码** 上实际执行过的检查、测试与人工审查结果。所有数字、耗时与结论均来自真实命令输出，未做任何虚构。V1.0 执行日期：2026-12-28；V1.1（移动端体验优化）2026-12-29（见 §5.1）；V1.2（美术重制 + 第四章 + 体验修复）2026-12-30；V1.3（六章史诗、四位守火人与世界编年史）2026-12-31；**V1.4 典藏版（章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环、离线全量内联、发行交付）执行日期：2027-01-01**——**以 §0 的 V1.4 记录为准**，§0-A（V1.3）、§0-B（V1.2）与 §1–§6 为历史阶段记录。
 
-## 0. V1.3 测试记录（2026-12-31，最终代码，全部为真实命令输出）
+## 0. V1.4 测试记录（2027-01-01，最终代码，全部为真实命令输出）
+
+### 0.1 质量门禁总表
+
+| 门禁 | 命令 | 实测结果 |
+| --- | --- | --- |
+| 类型检查 | `npx tsc --noEmit` | ✅ 通过，0 错误（`TSC_OK`，耗时 20.2 s） |
+| 单元 + 英雄 + 平衡 + 故事线 | `npx vitest run` | ✅ **4 个测试文件 / 59 项全部通过**（`tests/core.test.ts` 36 + `tests/heroes.test.ts` 7 + `tests/story.test.ts` 5 + `tests/balance.test.ts` 11；`Duration 113.81s (tests 98%)`，其中 `balance.test.ts` 110,921 ms；退出码 0） |
+| 端到端（生产构建 + preview） | `npx playwright test` | ✅ **22 passed (8.5m)**，单 worker 串行，退出码 0；`Slow test file: e2e/game.spec.ts (8.3m)`。22 项含：V1.0–V1.3 的 18 项（已适配章节翻页：`focusLevel` 先点章节条再点关卡卡片；18 关 × 普通 / 困难 全部真实结算并写档）＋ **V1.4 新增 4 项**（章节翻页 8.6 s、终章通关 9.7 s、终章后主菜单 8.1 s、竖屏引导与 932×430 地图 8.5 s） |
+| 正式构建 | `npm run build`（`tsc --noEmit && vite build`） | ✅ `dist/index.html 2.86 kB (gzip 1.37)`、`assets/index-k7bzAeL5.css 78.25 kB (gzip 16.10)`、`assets/index-8lTU96uZ.js 342.01 kB (gzip 116.08)`；`dist/` 合计 3.25 MB（3,405,410 字节，含 `og-image.png` 923,799 字节与 `art/` 18 张约 1.96 MB） |
+| 单文件离线版 | `node scripts/build-offline.mjs` | ✅ `dist-offline/emberguard-v1.4-offline.html` **3094 KB（3,168,451 字节）**，`inlined art: 18 files`（`keyart-main.webp`、`cover.webp`、`chapters/ch1–6`、`portraits/*` 10 张） |
+| 离线 `file://` 实测 | 临时脚本 `_offline-check.mjs`（Chromium `pathToFileURL`，验证后已删除，不入库） | ✅ `reqs: []`（零网络请求）、`errs: []`（零 pageerror / console error）；`.menu-art` 为 `data:image/webp`；地图 `.chapter-art / .level-portrait img / .bh-portrait` 全部为 data URL（章节插画、关卡缩略图、英雄头像 `naturalWidth` 均 > 0，立绘 `512`）；英雄名册 `heroImgs` 4 张 `data:image/webp` 512 且 `shown: true`；竖屏 `.rotate-bg` 的 `backgroundImage` 为 `url("data:image/webp;base64,...")`。注：脚本点 `codex-boss1` 取 `.cd-painted` 得 `null`——新存档下首领图鉴条目尚未解锁（需遭遇后才可点开），属取样问题而非报错 |
+| 7 分辨率布局审计 | `node scripts/layout-audit.mjs`（针对 preview 的 dist，日志 116 行，退出码 0） | ✅ 7 档（1920×1080、1440×900、1366×768、1280×720、1024×768、932×430、844×390）：`overlaps=0` ×21（7 档 × 菜单 / 地图 / 战斗）、`outside=0` ×21、`fitsV=true` ×42（7 档 × heroes / lore / codex / tech / achievements / settings）、`errs=[]` ×7；地图 `brief.blocks=[]` 无裁切；932×430 战斗 `viewW=1170, compact=true`，844×390 `viewW=1169, compact=true`。内容超出弹窗时由 `.modal-body` 滚动（如 932×430：heroes `sh 457 / ch 368`、tech `sh 547 / ch 368`、achievements `sh 511 / ch 368`） |
+| 正式截图 | `node scripts/screenshots.mjs`（针对最新 dist，耗时 182.9 s） | ✅ **27 张**（`01`–`27`，新增 `25-chapter-longnight.png`、`26-mobile-map-932x430.png`、`27-main-menu-finale.png`），脚本输出 `desktop console errors: []`、`l1 autoFinish {"victory":true,"lives":22,...}`、`l9 no-defence autoFinish {"victory":false,"lives":0}`、`boss {"x":205,"y":272,"hp":756,"max":3800}`、`done` |
+| 演示录屏 | `node scripts/record-demo.mjs`（76.2 s）＋ ffmpeg（`libx264 -crf 24 -pix_fmt yuv420p -movflags +faststart`） | ✅ `autoFinish {"victory":true,"lives":18}`、`console errors: []`；`Emberguard_v1.4_demo.mp4` **59.12 s / 1280×720 / 25 fps / H.264 High / 无音轨 / 5.98 MB（6,273,193 字节）**；抽帧 t=7 s 为主菜单（V1.4 典藏版徽章），t=11 s 为第五章「白金王都」章节页（证明滚轮切章段已录到） |
+| 发行包 | `python _tools/make_pack.py` | ✅ `deliverable/Emberguard_v1.4_publisher_pack/` + `.zip`：**zip 28.14 MB（原始 29.65 MB，94 个文件）**；`01_game_offline/Emberguard_v1.4_offline.html`（3.02 MB）+ `启动说明.txt`；`02_web_build_dist/`（不含离线单文件）；`03_press_kit/`（27 张截图 + 6 章插画 + 10 张立绘 + 封面 / 主视觉 / OG / cover-512）；`04_demo_video/Emberguard_v1.4_demo.mp4`（5.98 MB）；`05_business/` 5 份 md + 5 份 PDF（415 / 373 / 504 / 432 / 561 KB）；`06_docs/` README + 9 份 docs |
+| 线上 | GitHub Pages（推送后核对） | 部署工作流：类型检查 → `npm test`（59 项，含 `story.test.ts`）→ 构建 → 发布；推送与线上冒烟结果见交付记录 |
+
+### 0.2 本轮修复与调整记录（V1.4）
+
+| # | 项目 | 说明 |
+| --- | --- | --- |
+| 1 | 终章过场后地图 / 主菜单状态不刷新 | E2E「最后一关通关后」首次失败：`chapter-banner` 仍显示「已通关」而非「长夜已尽」——`finishStory()` 写入 `seenStory` 后没有重绘。修复：`finishStory()` 末尾 `if (this.screen !== 'battle') this.rerender();`，重跑 V1.4 4 项通过 |
+| 2 | 旧 E2E 直接点隐藏 pane 里的关卡卡片 | 翻页器一次只显示一章，旧用例 `page.click('[data-testid="level-l1"]')` 在新存档 / 演示存档下超时（`element is not visible`）。修复：`e2e/game.spec.ts` 新增 `focusLevel(page, levelId)`（先点 `chapter-${ch}` 再点卡片），`startLevel` 与 18 关循环全部改走它；`scripts/screenshots.mjs` 新增 `pickLevel(page, levelId)` 并替换残留的 `level-l1` 直接点击（否则截图脚本在 22-story-cutscene 之后中断） |
+| 3 | 地形 drift 色块对比过强 | 首版 34 个、透明度 0.09–0.18 中部分块过亮，出现草地「绿色棋盘」与王座紫色格；改为 54 个 8px 对齐阶梯块（顶底内缩）、宽 16–40px / 高 16–24px、`alpha = 0.09 + rnd*0.09`，重拍 l1 / l10 / l13 / l15 / l18 目视确认自然 |
+| 4 | 离线单文件只内联了 keyart | 旧 `build-offline.mjs` 只替换 `./art/...` 字面量，章节插画 / 立绘 / `.rotate-bg` 的 CSS url 在 `file://` 下 404。重写：遍历 `dist-offline/art` 下全部 `.webp/.png` 生成 `window.__EMBER_INLINE_ART__` 注入；新增 `src/ui/artUrl.ts` 统一解析；`.rotate-bg` 改用 `var(--art-keyart)`。复测 `reqs: []`、`errs: []` |
+| 5 | 932×430 名册三列网格与战斗提示条 | 布局审计 + 目视复查发现紧凑高度下英雄名册卡宽异常、`.hint-bar` 压住英雄控制台，调整 CSS 后重跑审计与截图确认 |
+| 6 | `tests/story.test.ts` 断言阈值 | 初稿要求每句台词长度 > 8 / > 4 字符，`cs_act2`「圣座……白袍。」7 字与 `cs_act4`「借的？」3 字失败；改为 `> 1`（非空）后 5 项通过；`tsc` 对 `c.subtitle` 可能为 undefined 报 `TS18048`，改为 `(c.subtitle ?? '').length` 后 `npm run build` 通过 |
+| 7 | 帮助 / 制作名单 / 一页纸文案 | 帮助页新增「世界地图与章节」段（五种切章方式、简报、锁定规则）；制作名单与商务文档统一说明 AI 生成像素风插画范围（主视觉、封面、分享图、六章插画、10 张立绘）与代码绘制范围（战斗角色 / 塔 / 地形 / 特效 / 图标） |
+| 8 | 截图脚本存档夹具 | 新增 `FINALE_SAVE`（仅 l18 未通、tech 全 9、四英雄 10 级、`seenStory` 含 `cs_finale`、`kingdomGold 2380`、`codex` 含 `boss6`）拍 `27-main-menu-finale.png`；`DEMO_SAVE` 下点 `chapter-3` / `chapter-6` 拍 `02` / `25`；手机段新增 tap `chapter-2` 拍 `26`；`20-hero-roster.png` 不再点 `hero-lyra` 避免切换出战污染后续战斗 |
+
+### 0.3 测试增量（V1.4）
+
+- `tests/story.test.ts`（**5 项，新增**）：
+  1. 6 区域 × 3 关 = 18 关、区域顺序 `verdant → frostforge → ember → dragonpeak → crown → longnight`；
+  2. 6 段过场 id 顺序 `cs_act2..cs_act6, cs_finale`，每段行数 ≥ 8（`cs_finale` 9 行），`cs_finale.chapter === '终章'`、`title === '第一缕晨光'`；
+  3. 区域通 2 关不触发、通 3 关触发 `eligibleCutscenes`，且 `markCutsceneSeen` 后不再触发（只触发一次）；
+  4. 多区域同时完成时 `pendingCutscene` 按章节顺序返回第一段，连续取完依次为 `cs_act2..cs_finale`；
+  5. 所有说话人都在 `SPEAKERS` 中有 `color` 与 `role`、每行文本长度 > 1；`LORE.length === 30` 且四卷（chapter 6 / world 8 / figure 8 / secret 8）；默认存档解锁 2 条编年史。
+- `e2e/game.spec.ts` 新增 `Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章` 4 项（全部通过）：
+  1. **章节翻页（8.6 s）**：地图默认落在 chapter-6（演示存档仅 l18 未通）；`map-main` 上 `mouse.wheel(0, -120)` → `mapChapter` 5，间隔 120ms 再滚被 380ms 节流忽略（拍 440ms 后再滚 → 4）；`chapter-next` → 5、`chapter-6` → 5、`chapter-prev` → 4；锁定章（新档 chapter-2）3 张 `.level-card.locked` 且点击后 `mapChapter` 不变；`ArrowLeft` / `ArrowRight` 切章；`focusMapLevel('l10')` → chapter-4 `.active`、`level-l10.selected`、简报含「该关卡尚未解锁」；断言全程无 console error；
+  2. **最后一关通关后（9.7 s）**：改 localStorage 存档只差 l18（tech 全 9、四英雄 10 级），进地图开在 chapter-6、`level-l18 .next-badge` 可见；`autoFinish()` 胜利；`result-title` 匹配 `/胜\s*利/`、`result-finale` 含「长夜已尽」、`result-next` 数量 0；点 `result-map` → `modal-story` 可见、`.story-title`=「第一缕晨光」、`.story-chapter` 含「终章」、`story-count` 1/9 → 点 8 次 `story-next` 到 9/9 且按钮含「结束」→ 结束；`save.seenStory` 含 `cs_finale`；`chapter-banner` 含「熄火长夜」「长夜已尽」、`level-l18.cleared`、`.next-badge` 数量 0；
+  3. **终章后主菜单（8.1 s）**：`menu-cleared` 可见，`btn-replay-finale / btn-help / btn-credits / btn-fullscreen-menu` 可见；点「重温终章」→ `modal-story` `.story-title`「第一缕晨光」→ 跳过；再进地图 chapter-6 banner 含「长夜已尽」且无 `.next-badge`；帮助 / 制作信息弹窗可开合；
+  4. **竖屏与 932×430 地图（8.5 s）**：430×932 下 `#rotate-hint` 可见含「EMBERGUARD」、`rotate-fullscreen` 可见、`.rotate-phone` 可见；932×430 下 6 个章节条、`map-main` 与右侧简报边界都在视口内、`scrollWidth/scrollHeight` 不溢出；派发 touch `pointerdown/pointerup` 横向滑动（dx = -80）→ `mapChapter === 1`、`chapter-2.active`。
+- 旧 18 项 E2E 全部在新地图下通过（含 18 关 × 双难度真实通关 1.7 min、真实点击实玩 l1–l3 3.6 m）。
+
+### 0.4 截图与录屏人工审查（V1.4，已逐张目视）
+
+- `01-main-menu.png`：V1.4 典藏版徽章、满铺主视觉、按钮「开始征战 / 设置 / 玩法说明 / 制作信息 / 全屏」、四位守火人缩略，无遮挡；
+- `02-world-map.png`：第三章「烬火王庭」章节页——插画横幅 + 「第 3 / 6 章」、状态「已通关」「困难 0/3」、6 章节条（第三章高亮金边）、三张关卡卡片（第 7/8/9 战全部「已通关 ✓」）、底部滚轮提示条与 6 个圆点；右侧简报「灰烬荒原」含军议对白、军师提示、敌情预报、亚瑟 Lv.9、普通（最佳 3★）/ 困难、开始战斗；
+- `25-chapter-longnight.png`：第六章「熄火长夜」——终章插画（逆流火柱 + 黑暗中的影子）、状态「征战中」「困难 0/3」、三张卡片中「初火之座」选中金边且带 `▶ 推荐`、普通「适合熟悉关卡」/ 困难锁定「通关普通难度后开放」；
+- `26-mobile-map-932x430.png`：932×430 第二章「霜铁要塞」——横幅、6 章节条、三张卡片、右侧简报与「开始战斗」全部在 430 高度视口内，无横向滚动；
+- `27-main-menu-finale.png`：尾声主菜单——徽章「✦ 长夜已尽 · 火已归还人间」，按钮含「全屏」「✦ 重温终章」，底部统计 星辉 35/54、亚瑟 Lv.9、王国金币 2380、编年史 30/30；
+- `20-hero-roster.png`：名册 4/4 守火人，四张立绘头像（亚瑟 / 莱拉 / 塞拉 / 莉薇娅）清晰无拉伸，属性 / 技能 / 冷却 / 经验条完整；
+- `22-story-cutscene.png`：第五章过场「白垩城门」——说话人「亚瑟」立绘头像 56px 显示在台词框右侧，章节小标、进度点 3/6、「跳过 / 下一句」正常；
+- 截图中 03 / 10 / 11 / 12 / 13 / 19 / 23 / 24 重拍后与 V1.3 布局一致（仅地图页与 HUD 细节随 V1.4 变化），`desktop console errors: []`；
+- 录屏抽帧：t=7 s 主菜单（V1.4 徽章）、t=11 s 第五章章节页（滚轮 6→5→4 后停在第五章，说明滚轮切章真实生效），末段 `autoFinish` 胜利 `lives 18`。
+
+### 0.5 离线与发行包核对
+
+- `dist-offline/art/` 文件清单（18）：`keyart-main.webp`、`cover.webp`、`chapters/ch1..6.webp`（6）、`portraits/{arthur,lyra,sera,livia,boss1..boss6}.webp`（10）；`dist-offline/emberguard-v1.4-offline.html` 3,168,451 字节；`dist-offline/` 合计 6.57 MB（含离线单文件 + Web 构建）。
+- 发行包 zip 解压清单核对：94 文件，含 `00_START_HERE.txt`、`01_game_offline/`（离线 html + 启动说明）、`02_web_build_dist/`（index.html、assets、art、favicon.svg、og-image.png，**不含**离线 html 与源码）、`03_press_kit/`（27 截图 + 6 章节插画 + 10 立绘 + cover.webp / keyart-main.webp / og-image.png / cover-512.png）、`04_demo_video/Emberguard_v1.4_demo.mp4`、`05_business/`（01–05 md + pdf）、`06_docs/`（README + 9 份 docs，**不含** `business/` 与源码）。
+- 商务 PDF 均由 `scripts/md2pdf.mjs` 现场生成：01（415 KB）、02（373 KB）、03（504 KB）、04（432 KB）、05（561 KB）。
+
+## 0-A. V1.3 测试记录（2026-12-31，历史）
 
 ### 0.1 质量门禁总表
 
@@ -68,7 +132,7 @@
 - `24-battle-l18-night.png`：第 18 关「初火之座」、`night` 主题、下波预告「白袍审判官×4 / 暮刃刺客×7 / 余烬狂徒×6」；
 - 录屏关键帧（t≈8 / 20 / 36 / 56 s）：主菜单（V1.3 徽章 + 四英雄阵容）→ 第 10 关「雷鸣隘口」战斗 → 胜利结算（`lives 18`，亚瑟·烬火骑士经验 +172）。
 
-## 0-A. V1.2 测试记录（2026-12-30，历史）
+## 0-B. V1.2 测试记录（2026-12-30，历史）
 
 ### 0.1 质量门禁总表
 

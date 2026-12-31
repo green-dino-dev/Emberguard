@@ -11,6 +11,12 @@ export interface UIApi {
   mapLevel: string | null;
   mapDiff: Difficulty;
   mapRegion: RegionId | null;
+  /** chapter (region index 0..5) currently shown in the world-map chapter pager */
+  mapChapter: number;
+  /** flip the world map to another chapter (clamped); selects a sensible level inside it */
+  setMapChapter(idx: number): void;
+  /** jump straight to the chapter + level that contains `levelId` (used by shortcuts & tests) */
+  focusMapLevel(levelId: string): void;
   codexSel: string | null;
   /** selected lore entry in the World Book */
   loreSel: string | null;

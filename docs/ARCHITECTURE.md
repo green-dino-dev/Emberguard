@@ -1,8 +1,68 @@
 # 技术架构（ARCHITECTURE）
 
-> 版本：V1.3　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
-> 运行时依赖：**零**（`package.json` 没有 `dependencies`，产物仅 HTML/CSS/JS 与两张静态资源）。
-> V1.3 变更概览：六章 18 关、四位可选英雄、世界编年史（30 条）、章节过场（6 段）、`CURRENT_VERSION = 2`（含 v1→v2 迁移）。详见 [`CHANGELOG.md`](CHANGELOG.md)。
+> 版本：V1.4 典藏版（2027-01-01）　|　语言：TypeScript 7.1（`strict`）　|　构建：Vite 8.4　|　测试：Vitest 5 + Playwright 1.66
+> 运行时依赖：**零**（`package.json` 没有 `dependencies`，产物仅 HTML/CSS/JS 与 `public/art/` 下的 18 张 WebP 静态资源）。
+> V1.4 变更概览：世界地图章节翻页器、六章插画与十张立绘（`artUrl` 资源层）、界面适配 2.0（7 分辨率布局审计）、故事线闭环（终章结算 + 尾声主菜单）、地形与场景重绘、离线单文件全量内联。V1.3 六章 18 关 / 四英雄 / 编年史 / 过场与 `CURRENT_VERSION = 2` 不变。详见 [`CHANGELOG.md`](CHANGELOG.md) 与下文「V1.4 更新」。
+
+---
+
+## V1.4 更新（2027-01-01）· 章节翻页地图、资源解析层、适配 2.0 与故事线闭环
+
+> 版本：V1.4.0。存档结构 `CURRENT_VERSION = 2` **未改动**；V1.0–V1.3 旧档直接可用，无需迁移。
+
+### 新增 / 重写模块
+
+| 文件 | 变更 |
+| --- | --- |
+| `src/ui/artUrl.ts`（新） | `artUrl(rel)`：优先返回 `window.__EMBER_INLINE_ART__?.[rel]`（离线单文件内联的 data URL 表），否则 `./art/${rel}`；`applyArtVars()`：把 `--art-keyart` 设为 `artUrl('keyart-main.webp')` 的 `url(...)`（`Game` 构造时调用；`.rotate-bg` 使用 `var(--art-keyart, none)`） |
+| `src/ui/menus.ts` | `PORTRAITS` 改存相对键（`portraits/arthur.webp` 等），`portraitUrl()` / `chapterArtUrl(idx)` 统一走 `artUrl`；keyart 走 `artUrl('keyart-main.webp')`；主菜单重做（主视觉满铺 + 标题区 + 全屏按钮 `btn-fullscreen-menu` + 尾声状态 `menu-cleared / btn-replay-finale`）；`renderMap` 重写为章节翻页器（`.chapter-banner` / `.chapter-nav` / `.chapter-panes` / `.map-wheel` + 右侧 `.brief-scroll` / `.brief-foot`）；英雄名册、过场说话人、图鉴首领页改用立绘；帮助新增「世界地图与章节」段；制作名单升为 V1.4 典藏版 |
+| `src/main.ts` | 构造开头 `applyArtVars()`；`UIApi` 增 `mapChapter / setMapChapter / focusMapLevel`；`onKeyDown` 在地图页（`!this.modal`）处理 `←/→` 与 `PageUp/PageDown` 切章；`finishStory()` 末尾 `if (this.screen !== 'battle') this.rerender()`（终章过场看完后刷新地图 / 主菜单状态）；`ResultInfo` 增 `finale: victory && lv.id === 'l18'`；`rerender` 同步 `api.mapChapter` 与当前选中关卡所在章 |
+| `src/ui/api.ts` | `UIApi` 扩展：`mapChapter: number`、`setMapChapter(idx: number)`、`focusMapLevel(levelId: string)`；`debugInfo` 仍输出 `viewW / viewOffX / screen / battle` 等 |
+| `src/ui/battleHud.ts` | `ResultInfo.finale: boolean`；`showResult` 在成就之后追加 `.result-finale`（`data-testid="result-finale"`）「✦ 长夜已尽 · 火已归还人间 — 返回世界地图，迎接『第一缕晨光』」 |
+| `src/render/renderer.ts` | 地形重绘（4px 网格像素化地表、54 个 8px 阶梯状 drift 色块、手工表面装饰、4px 格斑块水/熔岩/沙/冰/石/林/苔/灰烬、2px 量化圆刷道路 + 路缘石 + 车辙 + 碎石）；重绘 `drawPortal`（石柱 / 拱石 / 符文拱心石 / 漩涡 / 余烬眼 / 火盆）与 `drawKeep`（阶梯基座 / 砖缝 / 金边 / 垛口 / 分层像素火焰），`keepSpots` 记录火心并在每帧绘制径向火光与上升火星 |
+| `src/style.css` | `100dvh` 应用容器；`#modal-root` 全屏层（位于 `#app` 内，`position: absolute; inset: 0; z-index: 60; pointer-events: none`，子层 `auto`）；`.modal` 最大高度 + 内部滚动；章节翻页器 / 立绘头像 / 尾声主菜单 / 全屏按钮 / 竖屏引导页 / `.result-finale` 与 compact 媒体查询 |
+| `scripts/build-offline.mjs`（重写） | 先以 `base: './'` 构建到 `dist-offline/`，再遍历 `dist-offline/art/**/*.{webp,png}`（18 张）生成 `window.__EMBER_INLINE_ART__ = {...}` 注入 `emberguard-v1.4-offline.html`；不再依赖字面量替换 |
+| `scripts/layout-audit.mjs`（新） | Playwright 布局审计：7 分辨率 ×（主菜单、地图、战斗、全部弹窗），统计元素重叠（跳过父子包含）与超出视口，输出 `overlaps / outside / fitsV / errs` |
+| `tests/story.test.ts`（新） | 5 项：18 关结构、6 段过场与 9 行、终章标题 / 章节、区域通 2 关不触发 / 3 关触发且仅一次、多区域同时完成按章排队、说话人配色 / 身份 / 文本非空、编年史 30 条四卷、默认存档解锁 2 条 |
+| `docs/business/*`（新） | 5 份商务文档（一页纸介绍、交付清单与验收说明、授权与合作谈判要点、录屏与评级准备清单、出售与交付指南）+ `00_START_HERE.txt` / `启动说明.txt`；由 `_tools/make_pack.py` 复制到发行包 `05_business/` 并调用 `scripts/md2pdf.mjs` 生成 PDF |
+
+### 世界地图章节翻页器（交互状态机）
+
+- 状态：`api.mapChapter`（0..5）、`api.mapLevel`（`l1..l18`）、`api.mapRegion`；`api.diff`。
+- `setMapChapter(idx)`：夹紧 0..5 → 选中该章「首个已开放未通关关卡」，否则第一关 → 若困难未解锁则回退 `normal` → 播 `page` 音效 → `rerender()`。
+- `renderMap` 渲染时若 `api.mapChapter` 与 `mapLevel` 所在章不一致，会强制 `api.mapChapter = selChapter`，保证右侧简报永远属于当前显示的章节。
+- 滚轮：`.map-main` 上 `wheel`（`{ passive: false }`）→ 累计 `deltaY`，380ms 节流（`lastChapterWheel`）→ `setMapChapter(±1)`；`preventDefault()` 防止页面滚动。
+- 触屏：在 `.map-main` 上 `pointerdown → pointerup` 横向位移 > 42px 切章。
+- 键盘：`ArrowLeft / PageUp` 上一章、`ArrowRight / PageDown` 下一章（仅 `screen === 'map'` 且 `!modal` 时生效）。
+- 卡片：`.level-card` 选中加 `.selected`、已通关 `.cleared`、未解锁 `.locked`（点击只播 `click2`）；`▶ 推荐` 徽章显示在推荐关卡。
+
+### 界面适配 2.0 规则
+
+- 根容器 `#app` 高度 `100dvh`（移动端地址栏伸缩时不溢出）；舞台按 `viewW`（960..1760）铺满横屏，两侧无黑边。
+- 弹窗全部挂在 `#modal-root`（fixed 全屏、不拦截事件），`.overlay` 负责遮罩；`.modal` 统一 `max-height` 并内部滚动，长内容不裁切。
+- 主菜单、地图、战斗在 7 种分辨率（1920×1080、1440×900、1366×768、1280×720、1024×768、932×430、844×390）下由 `scripts/layout-audit.mjs` 回归；手机竖屏 `#rotate-hint` 有引导页与 `rotate-fullscreen` 按钮。
+- 全屏入口：主菜单 `btn-fullscreen-menu`、暂停面板、设置、竖屏引导页 `rotate-fullscreen` 四处；进入关卡仍自动尝试全屏 + 锁横屏（失败静默回退）。
+
+### 故事线闭环（状态流）
+
+1. `finishBattle` 胜利且 `lv.id === 'l18'` → `ResultInfo.finale = true` → 结算面板渲染 `.result-finale`，不显示「下一关」，仅「返回地图」。
+2. 点击「返回地图」→ `goScreen('map')` → `maybePlayPendingStory()`：`pendingCutscene(save)` 返回 `cs_finale`（第六章已通 → `eligibleCutscenes` 含 `cs_finale` 且不在 `seenStory`）→ 打开过场播放器《第一缕晨光》（9 句）。
+3. `finishStory()` 将 `cs_finale` 写入 `save.seenStory`（去重）并保存 → 因 `this.screen !== 'battle'` 调用 `rerender()`：第六章横幅状态由「已通关」变为「长夜已尽」，`▶ 推荐` 消失（`recommendLevel` 无可推荐关卡）；主菜单进入尾声状态（`save.seenStory.includes('cs_finale')` → `menu-cleared`、徽章「长夜已尽 · 火已归还人间」、`btn-replay-finale`）。
+4. `btn-replay-finale` / 编年史回放 → `watchStory('cs_finale')` 走同一播放器，不改写自动连播语义。
+
+### 离线单文件打包（`scripts/build-offline.mjs`）
+
+1. `vite build --base=./ --outDir dist-offline`（相对路径，任意目录 / 子路径可部署）；
+2. 复制 `public/art/**` 到 `dist-offline/art/`（由 Vite `publicDir` 自动完成）；
+3. 递归读取 `dist-offline/art` 下所有 `.webp/.png`，`base64` 编码为 `data:image/webp;base64,...`，生成 `<script>window.__EMBER_INLINE_ART__ = {...}</script>` 注入 `dist-offline/index.html` 的 `</head>` 前，写出 `dist-offline/emberguard-v1.4-offline.html`；
+4. 运行时 `artUrl(rel)` 命中内联表 → 全部图片为 data URL，`file://` 下零网络请求（实测 18 个键，含 `chapters/ch1..6`、`portraits/*`、`keyart-main.webp`、`cover.webp`）。
+
+### 测试与文档（V1.4）
+
+- `npx tsc --noEmit` 通过；`npx vitest run`：4 个文件 59 项通过（36 + 7 + 11 + 5；约 114 s）；`npx playwright test`：22 项通过（含新增 V1.4 4 项；约 9 分钟）。
+- `node scripts/layout-audit.mjs`：7 分辨率全部 `overlaps=0 / outside=0 / fitsV=true / errs=[]`。
+- 截图 27 张（新增 25 / 26 / 27）；演示视频约 59 秒（新增滚轮切章段）；单文件离线版 3,168,451 字节、`file://` 实测无请求无报错。
+- 下方 V1.3 及更早各段保留当时的数字与结论，未回改（历史记录）。
 
 ---
 
@@ -247,8 +307,10 @@ requestAnimationFrame(now)
 | 单元 | `tests/core.test.ts`（36 项） | 伤害公式、RNG 确定性、路径几何、存档往返/损坏/v1→v2 迁移/清洗/兼容、星级与王国金币、解锁规则（6 区域 + 英雄解锁链）、科技前置与加成、内容完整性（塔、24 敌、18 关、4 英雄、24 成就、30 编年史、6 过场触发与去重） |
 | 英雄 | `tests/heroes.test.ts`（7 项） | 四英雄属性与技能冷却、技能自疗 / 范围伤害、远程弹道样式且不阻挡、塞拉溅射、莉薇娅光环治疗、四英雄均可用均衡计划通关 l1 |
 | 模拟 | `tests/balance.test.ts`（11 项） | 数值表输出、18 关普通/困难通关矩阵、单塔与满成长极限组合、容错率（不放技能/被动）、确定性 |
-| 端到端 | `e2e/game.spec.ts`（18 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/英雄名册/编年史/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、英雄切换实玩与经验归属（V1.3 新增）、章节过场自动触发/逐句/跳过/回放（V1.3 新增）、18 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、932×430 宽屏铺满 + 7 入口地图头部无溢出 + 暂停图例、塔卡即点即清与技能键位置回归 |
-| 资源 | `scripts/gen-og.mjs`、`scripts/screenshots.mjs` | OG 分享卡与文档截图 |
+| 故事线 | `tests/story.test.ts`（5 项，V1.4 新增） | 18 关结构、6 段过场顺序与文本、终章字段、区域通关触发与只触发一次、多区域排队、说话人配色 / 身份、编年史 30 条四卷、默认存档解锁 2 条 |
+| 端到端 | `e2e/game.spec.ts`（22 项） | 真实浏览器中：主菜单/弹窗/新存档锁定、科技树/英雄名册/编年史/图鉴/成就、困难解锁与回退、建塔/升级/出售/道路不弹菜单/暂停/伤害开关/重开、英雄移动与技能、全局技能、真实点击游玩 l1–l3、英雄切换实玩与经验归属（V1.3）、章节过场自动触发/逐句/跳过/回放（V1.3）、18 关×2 难度完整胜负流程写档、失败结算、刷新保留存档、4 种横屏分辨率布局、竖屏提示与触屏旋转建塔、932×430 宽屏铺满 + 暂停图例、塔卡即点即清与技能键位置回归；**V1.4 新增**：章节翻页（滚轮 ±120 切章与节流、箭头 / 章节条 / 键盘 / 锁定章 / `focusMapLevel` / 锁定简报）、最后一关通关后的「长夜已尽」结算与终章过场 1/9→9/9 与 `seenStory` 含 `cs_finale` 及横幅 / 推荐徽章、终章后主菜单 `menu-cleared` 与重温终章 / 帮助 / 制作信息、竖屏 430×932 引导页与 932×430 地图触屏滑动切章 |
+| 布局 | `scripts/layout-audit.mjs`（V1.4 新增） | 7 分辨率 ×（主菜单 / 地图 / 战斗 / 全部弹窗）元素重叠与超出视口审计 |
+| 资源 | `scripts/gen-og.mjs`、`scripts/screenshots.mjs`、`scripts/build-offline.mjs` | OG 分享卡、27 张文档截图、单文件离线版（18 张美术内联） |
 
 ## 9. 构建与部署
 
