@@ -61,9 +61,13 @@ export interface ResultInfo {
   heroLevelBefore: number;
   heroLevelAfter: number;
   newAchievements: { name: string; desc: string; reward: number }[];
+  /** V1.5: relics that entered the Reliquary (圣物阁) after this battle */
+  newRelics: { name: string; title: string }[];
   nextLevelId: string | null;
   firstClear: boolean;
-  /** V1.4: the last battle (初火之座) was just won — show the end-of-night ribbon */
+  /** V1.4 · l18 cleared: the long night ends — show the "first light" ribbon (part 1 of 2) */
+  midFinale: boolean;
+  /** V1.5 · l36 cleared: the far-fire saga ends — show the "远火长明" ribbon */
   finale: boolean;
 }
 
@@ -790,8 +794,16 @@ export class BattleHud {
       panel.append(ach);
     }
 
+    if (info.newRelics.length) {
+      const rel = h('div', { class: 'result-ach result-relic' });
+      for (const r of info.newRelics) rel.append(h('div', { class: 'ra-item', attrs: { 'data-testid': 'result-relic' }, text: `圣物入阁：${r.name} — ${r.title}` }));
+      panel.append(rel);
+    }
+
     if (info.victory && info.finale) {
-      panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 长夜已尽 · 火已归还人间 — 返回世界地图，迎接「第一缕晨光」' }));
+      panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 远火长明 · 六座远火尽数重燃 — 返回世界地图，迎接「远火长明」' }));
+    } else if (info.victory && info.midFinale) {
+      panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 长夜已尽 · 火已归还人间 — 迎接「第一缕晨光」，远方的钟声已经响起' }));
     }
 
     const actions = h('div', { class: 'result-actions' });

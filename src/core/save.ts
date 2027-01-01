@@ -8,6 +8,7 @@ import {
   heroXpToNext,
   isHeroUnlocked,
 } from '../data/heroes';
+import { RELIC_MAP } from '../data/relics';
 import type { HeroProgress, SaveData } from './types';
 
 export const SAVE_KEY = 'emberguard.save';
@@ -84,6 +85,7 @@ export function defaultSave(): SaveData {
       bossesSlain: [],
     },
     codex: [],
+    relics: [],
     settings: { music: 0.5, sfx: 0.7, muted: false, speed: 1 },
     tutorialDone: false,
   };
@@ -212,6 +214,8 @@ export function migrateSave(raw: unknown): SaveData {
 
   merged.kingdomGold = Math.max(0, Math.floor(merged.kingdomGold || 0));
   merged.codex = [...new Set(merged.codex.filter((id) => !!ENEMY_MAP[id]))];
+  // collectible relics (V1.5): unknown ids are dropped, duplicates collapsed
+  merged.relics = [...new Set((Array.isArray(merged.relics) ? merged.relics : []).filter((id): id is string => typeof id === 'string' && !!RELIC_MAP[id]))];
   merged.settings.music = clamp01(merged.settings.music);
   merged.settings.sfx = clamp01(merged.settings.sfx);
   merged.settings.muted = !!merged.settings.muted;

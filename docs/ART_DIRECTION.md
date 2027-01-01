@@ -1,7 +1,51 @@
 # 美术方向（ART_DIRECTION）
 
-> 版本：V1.4 典藏版（2027-01-01）　|　分辨率基准：960×540 逻辑像素（宽屏横屏自动向两侧延展，上限 1760）　|　风格：原创精致像素风 · 中世纪魔幻
-> 实现位置：`src/render/palette.ts`（13 套主题色板）、`src/render/art.ts`（像素绘制工具箱）、`src/render/actors.ts`（角色精灵）、`src/render/towers.ts`（塔）、`src/render/sprites.ts`（门面 + 道具）、`src/render/renderer.ts`（场景合成、地形 / 道路 / 传送门 / 守火台、宽屏背景与特效）、`src/ui/artUrl.ts`（插画与立绘资源解析）、`public/art/`（18 张 WebP 静态美术）、`src/style.css`（界面视觉与手机紧凑布局）。
+> 版本：V1.5 远火篇（2027-01-01）　|　分辨率基准：960×540 逻辑像素（宽屏横屏自动向两侧延展，上限 1760）　|　风格：原创精致像素风 · 中世纪魔幻
+> 实现位置：`src/render/palette.ts`（19 套主题色板）、`src/render/art.ts`（像素绘制工具箱）、`src/render/actors.ts`（角色精灵：48 敌人 + 6 英雄）、`src/render/towers.ts`（塔）、`src/render/sprites.ts`（门面 + 50 种道具）、`src/render/renderer.ts`（场景合成、地形 / 道路 / 传送门 / 守火台、宽屏背景与特效）、`src/ui/artUrl.ts`（插画与立绘资源解析）、`src/ui/farArt.ts`（远火篇 6 张章节横幅的运行时像素绘制）、`public/art/`（18 张 WebP 静态美术，V1.5 未新增）、`src/style.css`（界面视觉与手机紧凑布局）。
+
+---
+
+## V1.5 更新（2027-01-01）· 远火篇：小巧、精致、零新增资源
+
+> 美术约束（用户要求）：新增精灵**一定要小巧、精致、美术要好**，且**不增加游戏体量**——新增内容全部以代码绘制，`public/art` 仍为 18 张约 2.0 MB。
+
+### 1. 远火篇 6 张章节横幅：`src/ui/farArt.ts`（运行时像素绘制，不新增图片）
+- 画布 320×132（显示裁切带 y≈21..100），逐像素绘制后 ×2 最近邻放大为 data URL 并缓存（`farChapterArt(regionIdx)`）；`hasPaintedChapter(i)` 供 `chapterArtUrl(i)` 在 AI 插画（ch1–6）与代码绘制（ch7–12）之间切换。
+- 构图：天空色带 + 抖动接缝、星点；`glacier` 极光、日蚀 / 天体、`sky` 云带；远近两层山脊；六种地表（`sea / sand / ice / crystal / astral / sky`）；每章一座地标 `landmark()`——沉钟楼（潮汐海岸）、孤城残垣（赤沙荒漠）、冰穹（永冻冰原）、晶簇巨晶（晶簇秘境）、云门与天塔（浮空群岛）、星碑与流星（星陨天穹）；道具放在 `propXs=[212,300,286]`，首领剪影站 `bx=262, GY=96`，另加光点。
+- 迭代记录：首版地平线 HZ=84、主体居中，在 `.chapter-art` 的 `object-fit: cover; object-position: 70% 42%` 下上下被裁、主体被左侧文字遮住 → 重写为 HZ=60、`GY=96`，把主体 / 道具 / 首领集中到 x≈206..312 的右侧带。
+- 取舍：与 AI 生成的六章插画（1280 宽）相比分辨率与笔触略异，属于「零新增资源」下的有意折中，已在 README「已知问题」与制作名单中说明。
+
+### 2. 6 套新主题（`palette.ts` / `ThemeId`，共 19 套）
+| 主题 | 区域 | 地表 | 宽屏背景道具池（`renderer.ts` `kinds`） | 备注 |
+| --- | --- | --- | --- | --- |
+| `tide` | 潮汐海岸 | 海 / 礁石 | `coral, shell, anchor, tidebell, rock` | `darkTheme` |
+| `dune` | 赤沙荒漠 | 沙纹 | `cactus, sandpillar, tent, sunmirror, rock` | 暖色野花 |
+| `glacier` | 永冻冰原 | 裂纹冰面 | `icespire, snowhut, frozenbanner, pine, rock` | `coldTheme` |
+| `crystal` | 晶簇秘境 | 晶面反光 | `prism, crystalarch, gemcluster, obelisk, crystal` | `coldTheme` |
+| `sky` | 浮空群岛 | 云海石板 | `floatrock, cloudpillar, skytower, banner, ruinedpillar` | `coldTheme` |
+| `astral` | 星陨天穹 | 星尘夜空 | `starstele, meteorcore, astralring, obelisk, crystal` | `darkTheme` |
+
+- `coldTheme` 加入 `glacier|sky|crystal`，`darkTheme` 加入 `tide|astral`；新增 `farFlowers`（按主题给野花配色），`renderer.ts` 中 `flowerCols = farFlowers[themeId] ?? (coldTheme ? … : darkTheme ? … : …)`；地表 blob 分支补 sea / sand / ice / crystal / astral / sky。
+
+### 3. 21 种远火篇手工道具（`src/render/sprites.ts` `propPaint`，共 50 种）
+- 潮汐：`shipwreck`（沉船残骸）、`anchor`（船锚）、`coral`（珊瑚）、`tidebell`（潮钟）、`shell`（海贝）。
+- 赤沙：`cactus`、`sandpillar`、`tent`、`sunmirror`。
+- 冰原：`icespire`、`snowhut`、`frozenbanner`。
+- 晶簇：`prism`、`crystalarch`、`gemcluster`。
+- 浮空：`floatrock`、`cloudpillar`、`skytower`。
+- 星穹：`starstele`、`meteorcore`、`astralring`。
+
+### 4. 敌人与英雄像素（`src/render/actors.ts`）
+- 新增 24 个敌人绘制器（18 常规 + 6 首领）：`drowned / siren / crab / sandguard / scorpion / duskpriest / icehusk / frostshade / mammoth / shardling / gemeye / crystalwarden / harpy / cloudknight / stormcaller / starling / voidpriest / meteorite / boss7..boss12`；`ENEMY_SIZE` 多数为 18–30 逻辑像素，小画布保持「小巧、精致」。
+- 新增 `drawMira`（潮歌祭司：海绿色长发与头纱、曳地长袍带波浪下摆、贝壳胸针、螺壳法杖顶端托着一颗潮珠）与 `drawKail`（云隼骑手：随风拖曳的明黄围巾、猎鹰羽披肩与翼形肩甲、额前护目镜、双手双风刃），均约 26×30 逻辑像素，注册进 `heroDrawers`。
+- 关卡卡片缩略图（`LEVEL_ART_IDS` 扩到 36，新增 `drowned / siren / boss7 … starling / meteorite / boss12`）缩放改为按原图尺寸自适应：`>=40 → 1`、`>=22 → 2`、否则 `3`。
+
+### 5. 过场像素立绘（`menus.ts` / `style.css`）
+- `SPEAKER_PORTRAIT` 新增 `弥拉 → hero:mira`、`凯尔 → hero:kail`、`卡珊 → enemy:starling`、`阿比索 → enemy:boss7` … `阿丝特拉 → enemy:boss12`。
+- `storyBody` 对 `hero:` / `enemy:` 前缀的画像走 `spriteDataUrl(pid, 3)` 并加 `.story-portrait.px`（`object-fit: contain; image-rendering: pixelated`），保持战场像素风。
+
+### 6. 界面
+- 章节条 2×6 网格（`.chapter-nav` 66px、`.chapter-chips` `repeat(6, minmax(0,1fr))`、chip 字号缩小）；主菜单 stat-chip 缩小；圣物阁（`.relic-grid` 6 列、`.relic-icon` 圆形渐变、`.relic-detail` 270px、`.relic-badge` 86px）；`@media (max-height:580px) and (orientation:landscape)` 紧凑版（8 列、icon 28px、detail 220px）。
 
 ---
 

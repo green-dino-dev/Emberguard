@@ -1,5 +1,5 @@
 // Layout audit: real Chromium, multiple resolutions, menus / map / modals / battle HUD.
-// Usage: node ../_tools/layout_audit.mjs [url]   (run from Emberguard/)
+// Usage: node scripts/layout-audit.mjs [url]   (run from Emberguard/)
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
@@ -79,22 +79,26 @@ for (const [w, h] of sizes) {
   await page.waitForSelector('[data-testid="screen-map"]');
   await page.waitForTimeout(350);
   r.map = await page.evaluate(auditFn, {
-    groups: ['.map-head > *', '.region-block', '.level-card', '.brief > *', '.tab-btn'],
+    groups: ['.map-head > *', '.chapter-nav', '.chapter-chips', '.chapter-chip', '.level-card', '.brief > *', '.tab-btn'],
     stageSel: '#stage',
   });
   r.mapClip = await page.evaluate(() => {
-    const list = document.querySelector('.region-list');
-    const blocks = [...document.querySelectorAll('.region-block')].map((b) => {
-      const br = b.getBoundingClientRect();
-      const cards = [...b.querySelectorAll('.level-card')].map((c) => c.getBoundingClientRect());
-      const maxBottom = cards.length ? Math.max(...cards.map((c) => c.bottom)) : br.bottom;
-      const txt = [...b.querySelectorAll('.level-name')].every((n) => n.scrollWidth <= n.clientWidth + 1);
-      return { region: b.dataset.region, blockH: Math.round(br.height), clipY: Math.round(Math.max(0, maxBottom - (br.bottom - 2))), textFits: txt };
-    });
+    const nav = document.querySelector('.chapter-nav');
+    const chips = [...document.querySelectorAll('.chapter-chip')].map((c) => c.getBoundingClientRect());
+    const pane = document.querySelector('.chapter-pane:not(.hidden)');
+    const cards = pane ? [...pane.querySelectorAll('.level-card')] : [];
+    const txt = cards.map((c) => c.querySelector('.level-name')).filter(Boolean).every((n) => n.scrollWidth <= n.clientWidth + 1);
+    const banner = pane?.querySelector('.chapter-banner')?.getBoundingClientRect();
     const brief = document.querySelector('.brief');
     return {
-      listScroll: list ? { sh: list.scrollHeight, ch: list.clientHeight } : null,
-      blocks,
+      chapterNav: nav ? { h: Math.round(nav.getBoundingClientRect().height), sh: nav.scrollHeight, ch: nav.clientHeight } : null,
+      chipCount: chips.length,
+      chipsOut: chips.filter((c) => c.right > innerWidth + 1 || c.bottom > innerHeight + 1).length,
+      chipsClip: [...document.querySelectorAll('.chapter-chip')].filter((c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1).length,
+      cards: cards.length,
+      textFits: txt,
+      pane: pane ? { region: pane.dataset.region || pane.dataset.chapter || null, cards: cards.length } : null,
+      banner: banner ? { w: Math.round(banner.width), h: Math.round(banner.height) } : null,
       brief: brief ? { sh: brief.scrollHeight, ch: brief.clientHeight } : null,
     };
   });
@@ -102,7 +106,7 @@ for (const [w, h] of sizes) {
 
   // ---------- modals
   r.modals = {};
-  for (const [btn, kind] of [['btn-heroes', 'heroes'], ['btn-lore', 'lore'], ['btn-codex', 'codex'], ['btn-tech', 'tech'], ['btn-achievements', 'achievements'], ['btn-settings', 'settings']]) {
+  for (const [btn, kind] of [['btn-heroes', 'heroes'], ['btn-lore', 'lore'], ['btn-relics', 'relics'], ['btn-codex', 'codex'], ['btn-tech', 'tech'], ['btn-achievements', 'achievements'], ['btn-settings', 'settings']]) {
     await page.click(`[data-testid="${btn}"]`);
     await page.waitForSelector(`[data-testid="modal-${kind}"]`);
     await page.waitForTimeout(220);
@@ -119,7 +123,7 @@ for (const [w, h] of sizes) {
         docScroll: { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sh: document.documentElement.scrollHeight, ch: document.documentElement.clientHeight },
       };
     });
-    if (['heroes', 'lore'].includes(kind)) await page.screenshot({ path: `${outDir}/${key}-${kind}.png` });
+    if (['heroes', 'lore', 'relics'].includes(kind)) await page.screenshot({ path: `${outDir}/${key}-${kind}.png` });
     await page.click('[data-testid="modal-close"]');
     await page.waitForTimeout(120);
   }

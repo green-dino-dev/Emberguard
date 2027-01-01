@@ -4,7 +4,7 @@
 // Covers: main menu & world map, every modal (incl. hero roster, world
 // chronicle and cutscene player), build / upgrade / sell radial flows, pause
 // & restart, real-click playthrough of levels 1-3, hero switching, story
-// cutscenes & replay, all 18 levels on both difficulties, defeat & retry flow,
+// cutscenes & replay, all 36 levels on both difficulties, defeat & retry flow,
 // hard-mode gating, save persistence across reloads, five resolutions + portrait
 // rotate hint, touch input.
 // ============================================================================
@@ -59,7 +59,15 @@ async function seed(page: Page, opts: SeedOpts = {}): Promise<void> {
     s.activeHero = 'arthur';
     // full-clear seeds have every region finished: mark every chapter cutscene as already watched
     // so the sweep can click level cards without a story modal popping up over the map
-    if (o.unlockAll) s.seenStory = ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale'];
+    if (o.unlockAll) {
+      s.seenStory = ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale', 'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2'];
+      // V1.5 圣物阁: a full-clear profile also owns every codex page and 36 hard clears → 24/24 relics
+      s.codex = ['goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake',
+        'boss1', 'boss2', 'boss3', 'boss4', 'oathbreaker', 'inquisitor', 'chaplain', 'eclipse', 'duskblade', 'boss5', 'boss6',
+        'drowned', 'siren', 'crab', 'boss7', 'sandguard', 'scorpion', 'duskpriest', 'boss8', 'icehusk', 'frostshade', 'mammoth', 'boss9',
+        'shardling', 'gemeye', 'crystalwarden', 'boss10', 'harpy', 'cloudknight', 'stormcaller', 'boss11', 'starling', 'voidpriest', 'meteorite', 'boss12'];
+      s.stats = { ...(s.stats || {}), wins: 72, hardClears: 36, perfectClears: 36 };
+    }
     for (const k of Object.keys(s.tech)) s.tech[k] = o.tech;
     s.tutorialDone = true;
     localStorage.setItem('emberguard.save', JSON.stringify(s));
@@ -101,10 +109,10 @@ async function worldClick(page: Page, wx: number, wy: number): Promise<void> {
   await page.mouse.click(r.l + ((meta.offX + wx) / meta.viewW) * r.w, r.t + ((wy + HUD_H) / VIEW_H) * r.h);
 }
 
-/** V1.4 chapter pager: flip to the level's chapter through the real chapter chip, then click its card */
+/** V1.5 chapter pager (12 chapters): flip to the level's chapter through the real chapter chip, then click its card */
 async function focusLevel(page: Page, levelId: string): Promise<void> {
   const n = Number(levelId.replace(/^l/, ''));
-  const ch = Math.min(6, Math.max(1, Math.ceil(n / 3)));
+  const ch = Math.min(12, Math.max(1, Math.ceil(n / 3)));
   const chip = page.locator(`[data-testid="chapter-${ch}"]`);
   if ((await chip.count()) && !(await chip.evaluate((el) => el.classList.contains('active')))) {
     await chip.click({ timeout: 4000 });
@@ -475,6 +483,8 @@ async function playLevelWithUi(page: Page, levelId: string, opts: { secondsPerRo
 const ALL_LEVELS = [
   'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9',
   'l10', 'l11', 'l12', 'l13', 'l14', 'l15', 'l16', 'l17', 'l18',
+  'l19', 'l20', 'l21', 'l22', 'l23', 'l24', 'l25', 'l26', 'l27',
+  'l28', 'l29', 'l30', 'l31', 'l32', 'l33', 'l34', 'l35', 'l36',
 ];
 
 // ================================================================== tests ===
@@ -509,8 +519,8 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // world map
     await page.click('[data-testid="btn-start"]');
     await expect(page.locator('[data-testid="screen-map"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="level-l"]')).toHaveCount(18);
-    await expect(page.locator('.level-card.locked')).toHaveCount(17);
+    await expect(page.locator('[data-testid^="level-l"]')).toHaveCount(36);
+    await expect(page.locator('.level-card.locked')).toHaveCount(35);
     await expect(page.locator('[data-testid="briefing"]')).toContainText('绿野村口');
     await expect(page.locator('[data-testid="res-hero"]')).toContainText('Lv.1');
     await expect(page.locator('[data-testid="res-hero"]')).toContainText('亚瑟经验');
@@ -531,7 +541,7 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // codex
     await page.click('[data-testid="btn-codex"]');
     await expect(page.locator('[data-testid="modal-codex"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(24);
+    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(48);
     await page.click('[data-testid="codex-ogre"]');
     // an enemy that has not been encountered yet stays classified: only a hint is shown
     await expect(page.locator('[data-testid="codex-detail"]')).toContainText('尚未遭遇');
@@ -539,20 +549,20 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // hero roster: all four heroes are listed, only Arthur is recruited on a fresh save
     await page.click('[data-testid="btn-heroes"]');
     await expect(page.locator('[data-testid="modal-heroes"]')).toBeVisible();
-    await expect(page.locator('.hero-roster')).toHaveCount(4);
-    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 1/4');
+    await expect(page.locator('.hero-roster')).toHaveCount(6);
+    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 1/6');
     await expect(page.locator('[data-testid="active-arthur"]')).toBeDisabled();
     await expect(page.locator('[data-testid="pick-lyra"]')).toBeDisabled();
     await expect(page.locator('[data-testid="hero-lyra"]')).toContainText('通关「翠绿边境」全部关卡后加入');
     await page.click('[data-testid="modal-close"]');
-    // world chronicle: 4 sections, 30 entries, 2 known from the start, locked entries hint how to unlock
+    // world chronicle: 4 sections, 60 entries, 2 known from the start, locked entries hint how to unlock
     await page.click('[data-testid="btn-lore"]');
     await expect(page.locator('[data-testid="modal-lore"]')).toBeVisible();
     await expect(page.locator('.lore-tab')).toHaveCount(4);
-    await expect(page.locator('[data-testid="lore-progress"]')).toContainText('2/30');
-    await expect(page.locator('.lore-item')).toHaveCount(6);
+    await expect(page.locator('[data-testid="lore-progress"]')).toContainText('2/60');
+    await expect(page.locator('.lore-item')).toHaveCount(12);
     await page.click('[data-testid="lore-tab-world"]');
-    await expect(page.locator('.lore-item')).toHaveCount(8);
+    await expect(page.locator('.lore-item')).toHaveCount(16);
     await page.click('[data-testid="lore-item-w_firstflame"]');
     await expect(page.locator('[data-testid="lore-detail"]')).toContainText('初火');
     await expect(page.locator('[data-testid="lore-detail"]')).toContainText('古龙');
@@ -565,7 +575,14 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // achievements
     await page.click('[data-testid="btn-achievements"]');
     await expect(page.locator('[data-testid="modal-achievements"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="ach-"]')).toHaveCount(24);
+    await expect(page.locator('[data-testid^="ach-"]')).toHaveCount(48);
+    await page.click('[data-testid="modal-close"]');
+    // reliquary (V1.5): 24 relics, none collected on a fresh save; locked relics show how to unlock
+    await page.click('[data-testid="btn-relics"]');
+    await expect(page.locator('[data-testid="modal-relics"]')).toBeVisible();
+    await expect(page.locator('[data-testid^="relic-r_"]')).toHaveCount(24);
+    await expect(page.locator('[data-testid="relic-progress"]')).toContainText('0/24');
+    await expect(page.locator('[data-testid="relic-detail"]')).toContainText('通关「贝壳滩」');
     await page.click('[data-testid="modal-close"]');
     // settings from map
     await page.click('[data-testid="btn-settings"]');
@@ -929,7 +946,7 @@ test.describe('Emberguard V1.0 — 实玩第 1–3 关（真实点击）', () =>
     await expect(page.locator('[data-testid="diff-hard"]')).toHaveAttribute('aria-disabled', 'false');
     // Lyra joins the roster once the Verdant region is cleared
     await page.click('[data-testid="btn-heroes"]');
-    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 2/4');
+    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 2/6');
     await expect(page.locator('[data-testid="pick-lyra"]')).toBeEnabled();
     await page.click('[data-testid="modal-close"]');
 
@@ -938,18 +955,23 @@ test.describe('Emberguard V1.0 — 实玩第 1–3 关（真实点击）', () =>
 });
 
 test.describe('Emberguard V1.0 — 全部关卡胜负流程', () => {
-  test('18 关 × 普通/困难 全部可胜利结算并写档', async ({ page }) => {
-    test.setTimeout(2_400_000);
+  test('36 关 × 普通/困难 全部可胜利结算并写档', async ({ page }) => {
+    test.setTimeout(5_400_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto('./');
     await boot(page);
-    // full-progression player: every tech node maxed and the knight at Lv.10 (clears all 18 on hard)
+    // full-progression player: every tech node maxed and the knight at Lv.10 (clears all 36 on hard)
     await seed(page, { unlockAll: true, tech: 9, hero: 10 });
     await page.click('[data-testid="btn-start"]');
     await page.waitForTimeout(300);
     await expect(page.locator('.level-card.locked')).toHaveCount(0);
+    // baseline counters: the sweep must add 36 normal + 36 hard wins on top of whatever the seed had
+    const before = await page.evaluate(() => {
+      const st = (window as any).__EMBER__.debugInfo().save.stats;
+      return { wins: st.wins as number, hard: st.hardClears as number };
+    });
 
     for (const diff of ['normal', 'hard'] as const) {
       for (const id of ALL_LEVELS) {
@@ -989,10 +1011,10 @@ test.describe('Emberguard V1.0 — 全部关卡胜负流程', () => {
       expect(save.levels[id].normal.cleared).toBe(true);
       expect(save.levels[id].hard.cleared).toBe(true);
     }
-    expect(save.stats.wins).toBeGreaterThanOrEqual(36);
-    expect(save.stats.hardClears).toBeGreaterThanOrEqual(18);
-    // all six chapter cutscenes were pre-marked as seen by the full-clear seed
-    expect(save.seenStory.length).toBeGreaterThanOrEqual(6);
+    expect(save.stats.wins).toBeGreaterThanOrEqual(before.wins + 72);
+    expect(save.stats.hardClears).toBeGreaterThanOrEqual(before.hard + 36);
+    // all thirteen chapter cutscenes were pre-marked as seen by the full-clear seed
+    expect(save.seenStory.length).toBeGreaterThanOrEqual(13);
     expect(errors).toEqual([]);
   });
 
@@ -1072,7 +1094,7 @@ test.describe('Emberguard V1.0 — 存档', () => {
     await expect(page.locator('[data-testid="btn-start"]')).toContainText('继续征战');
     await page.click('[data-testid="btn-start"]');
     await expect(page.locator('[data-testid="level-l1"]')).toHaveClass(/cleared/);
-    await expect(page.locator('.level-card.locked')).toHaveCount(16);
+    await expect(page.locator('.level-card.locked')).toHaveCount(34);
     // the map defaults to the next uncleared level (l2); selecting the cleared l1 opens hard mode
     await expect(page.locator('[data-testid="level-l2"]')).toHaveClass(/selected/);
     await page.click('[data-testid="level-l1"]');
@@ -1095,8 +1117,8 @@ test.describe('Emberguard V1.3 — 英雄选择 / 编年史 / 章节过场', () 
     await expect(page.locator('[data-testid="res-hero"]')).toContainText('亚瑟经验');
     await page.click('[data-testid="btn-pick-hero"]');
     await expect(page.locator('[data-testid="modal-heroes"]')).toBeVisible();
-    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 4/4');
-    for (const id of ['arthur', 'lyra', 'sera', 'livia']) {
+    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 6/6');
+    for (const id of ['arthur', 'lyra', 'sera', 'livia', 'mira', 'kail']) {
       await expect(page.locator(`[data-testid="hero-${id}"]`)).toBeVisible();
     }
     await expect(page.locator('[data-testid="pick-lyra"]')).toBeEnabled();
@@ -1200,7 +1222,7 @@ test.describe('Emberguard V1.3 — 英雄选择 / 编年史 / 章节过场', () 
     // still a single seen record, and Lyra joined the roster
     expect(await page.evaluate(() => (window as any).__EMBER__.save.seenStory)).toEqual(['cs_act2']);
     await page.click('[data-testid="btn-heroes"]');
-    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 2/4');
+    await expect(page.locator('[data-testid="hero-tip"]')).toContainText('已招募 2/6');
     await expect(page.locator('[data-testid="pick-lyra"]')).toBeEnabled();
     await page.click('[data-testid="modal-close"]');
     expect(errors).toEqual([]);
@@ -1354,7 +1376,7 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
     // the map marks the next recommended level so a new player always knows where to tap
     await expect(page.locator('.next-badge')).toBeVisible();
     await expect(page.locator('.next-badge')).toContainText('推荐');
-    // the V1.3 header (7 tabs + 3 resource chips + title) must still fit a 932x430 landscape phone
+    // the V1.5 header (8 tabs + 3 resource chips + title) must still fit a 932x430 landscape phone
     const headFit = await page.evaluate(() => {
       const hd = document.querySelector('.map-head')!;
       const hb = document.querySelector('.map-head .head-btns')!.getBoundingClientRect();
@@ -1364,7 +1386,7 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
         vw: innerWidth, tabs: document.querySelectorAll('.map-head .tab-btn').length,
       };
     });
-    expect(headFit.tabs).toBe(7);
+    expect(headFit.tabs).toBe(8);
     expect(headFit.sw).toBeLessThanOrEqual(headFit.cw + 1);
     expect(headFit.hbR).toBeLessThanOrEqual(headFit.vw + 1);
     expect(headFit.resL).toBeGreaterThanOrEqual(0);
@@ -1446,10 +1468,10 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
     await expect(page.locator('[data-testid="chapter-1"]')).toHaveClass(/active/);
     await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('翠绿边境');
     await expect(page.locator('[data-testid="map-wheel-hint"]')).toContainText('切换章节');
-    // one chapter pane is on display at a time: 3 rich cards visible, the other 15 stay in the DOM but hidden
-    await expect(page.locator('.chapter-pane')).toHaveCount(6);
+    // one chapter pane is on display at a time: 3 rich cards visible, the other 33 stay in the DOM but hidden
+    await expect(page.locator('.chapter-pane')).toHaveCount(12);
     await expect(page.locator('.chapter-pane:not(.hidden) .level-card')).toHaveCount(3);
-    await expect(page.locator('.chapter-pane.hidden')).toHaveCount(5);
+    await expect(page.locator('.chapter-pane.hidden')).toHaveCount(11);
 
     // mouse wheel over the chapter pager flips to the next chapter (and back)
     const box = (await page.locator('[data-testid="map-main"]').boundingBox())!;
@@ -1485,6 +1507,22 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
     await page.waitForTimeout(180);
     await expect(page.locator('[data-testid="chapter-5"]')).toHaveClass(/active/);
 
+    // V1.5: the second saga adds chapters 7–12 to the chapter strip (12 chips in a 2 × 6 grid)
+    await expect(page.locator('.chapter-chip')).toHaveCount(12);
+    await page.click('[data-testid="chapter-12"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-12"]')).toHaveClass(/active/);
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('星陨天穹');
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('远火与星穹');
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('未解锁');
+    await expect(page.locator('.chapter-pane:not(.hidden) .level-card.locked')).toHaveCount(3);
+    // the far-land banner art is painted procedurally at runtime (a data URL, no image request)
+    const bannerSrc = await page.locator('[data-testid="chapter-banner"] img.chapter-art').getAttribute('src');
+    expect(bannerSrc?.startsWith('data:image/png;base64,')).toBe(true);
+    await page.click('[data-testid="chapter-5"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-5"]')).toHaveClass(/active/);
+
     // keyboard arrows flip chapters on the map screen
     await page.keyboard.press('ArrowLeft');
     await page.waitForTimeout(180);
@@ -1514,8 +1552,11 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
     await page.evaluate(() => {
       const g = (window as any).__EMBER__;
       const s = JSON.parse(JSON.stringify(g.save));
-      for (const id of Object.keys(s.levels)) s.levels[id] = { normal: { stars: 3, bestLives: 20, cleared: true }, hard: null };
-      s.levels.l18 = { normal: null, hard: null };
+      for (const id of Object.keys(s.levels)) {
+        const n = Number(id.replace(/^l/, ''));
+        // l1..l17 cleared; l18 stays the last stand and the far-land chapters (l19+) are still untouched
+        s.levels[id] = n < 18 ? { normal: { stars: 3, bestLives: 20, cleared: true }, hard: null } : { normal: null, hard: null };
+      }
       for (const k of Object.keys(s.tech)) s.tech[k] = 9;
       for (const h of ['arthur', 'lyra', 'sera', 'livia']) s.heroes[h] = { level: 10, xp: 0 };
       s.hero = { level: 10, xp: 0 };
@@ -1541,7 +1582,8 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
     await page.waitForTimeout(260);
     await expect(page.locator('[data-testid="result-title"]')).toHaveText(/胜\s*利/);
     await expect(page.locator('[data-testid="result-finale"]')).toContainText('长夜已尽');
-    await expect(page.locator('[data-testid="result-next"]')).toHaveCount(0);
+    // V1.5: the victory now leads on to chapter 7 (贝壳滩) as well as back to the map
+    await expect(page.locator('[data-testid="result-next"]')).toBeVisible();
     // back to the map → the finale cutscene auto-plays
     await page.click('[data-testid="result-map"]');
     await expect(page.locator('[data-testid="modal-story"]')).toBeVisible();
@@ -1552,13 +1594,25 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
     await expect(page.locator('[data-testid="story-count"]')).toHaveText('9 / 9');
     await expect(page.locator('[data-testid="story-next"]')).toContainText('结束');
     await page.click('[data-testid="story-next"]');
+    // V1.5: watching the long-night finale chains straight into the far-land opening「远火」(cs_act7)
+    await expect(page.locator('[data-testid="modal-story"]')).toBeVisible();
+    await expect(page.locator('.story-title')).toHaveText('远火');
+    await page.click('[data-testid="story-skip"]');
     await expect(page.locator('[data-testid="modal-story"]')).toHaveCount(0);
-    expect(await page.evaluate(() => (window as any).__EMBER__.save.seenStory)).toContain('cs_finale');
-    // the map is now in the end-of-night state: banner reads 长夜已尽, nothing recommended, l18 cleared
+    const seen = await page.evaluate(() => (window as any).__EMBER__.save.seenStory);
+    expect(seen).toContain('cs_finale');
+    expect(seen).toContain('cs_act7');
+    // the map is now in the end-of-night state: banner reads 长夜已尽, l18 cleared, and the road leads on to chapter 7
     await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('熄火长夜');
     await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('长夜已尽');
     await expect(page.locator('[data-testid="level-l18"]')).toHaveClass(/cleared/);
-    await expect(page.locator('.next-badge')).toHaveCount(0);
+    // the next recommended battle is now the first level of the far-land saga (l19, chapter 7)
+    await expect(page.locator('.next-badge')).toHaveCount(1);
+    await expect(page.locator('[data-testid="level-l19"] .next-badge')).toHaveCount(1);
+    await page.click('[data-testid="chapter-7"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-7"]')).not.toHaveClass(/locked/);
+    await expect(page.locator('[data-testid="level-l19"] .next-badge')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -1569,24 +1623,35 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
     await page.goto('./');
     await boot(page);
     await seed(page, { unlockAll: true, tech: 2, hero: 8 });
-    // the full-clear seed has watched cs_finale → the main menu celebrates and offers a replay
+    // the full-clear seed has watched cs_finale2 → the main menu celebrates and offers a replay of the far-land finale
     await expect(page.locator('[data-testid="menu-cleared"]')).toBeVisible();
+    await expect(page.locator('[data-testid="menu-cleared"]')).toContainText('远火长明');
     await expect(page.locator('[data-testid="btn-replay-finale"]')).toBeVisible();
     await expect(page.locator('[data-testid="btn-help"]')).toBeVisible();
     await expect(page.locator('[data-testid="btn-credits"]')).toBeVisible();
     await expect(page.locator('[data-testid="btn-fullscreen-menu"]')).toBeVisible();
     await page.click('[data-testid="btn-replay-finale"]');
     await expect(page.locator('[data-testid="modal-story"]')).toBeVisible();
-    await expect(page.locator('.story-title')).toHaveText('第一缕晨光');
+    await expect(page.locator('.story-title')).toHaveText('远火长明');
     await page.click('[data-testid="story-skip"]');
     await expect(page.locator('[data-testid="modal-story"]')).toHaveCount(0);
-    // chapter 6 banner switches to the finale state, and no "recommended" badge is left
+    // chapter 6 banner stays in the end-of-night state, chapter 12 reads 远火长明, and no "recommended" badge is left
     await page.click('[data-testid="btn-start"]');
     await page.waitForTimeout(300);
     await page.click('[data-testid="chapter-6"]');
     await page.waitForTimeout(180);
     await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('长夜已尽');
+    await page.click('[data-testid="chapter-12"]');
+    await page.waitForTimeout(180);
+    await expect(page.locator('[data-testid="chapter-banner"]')).toContainText('远火长明');
     await expect(page.locator('.next-badge')).toHaveCount(0);
+    // the reliquary is reachable from the map header and shows the full collection
+    await page.click('[data-testid="btn-relics"]');
+    await expect(page.locator('[data-testid="modal-relics"]')).toBeVisible();
+    await expect(page.locator('[data-testid="relic-progress"]')).toContainText('24/24');
+    await page.click('[data-testid="relic-r_astral_ember"]');
+    await expect(page.locator('[data-testid="relic-detail"]')).toContainText('远火余烬');
+    await page.click('[data-testid="modal-close"]');
     // the new main-menu buttons open the plain-language help and credits dialogs
     await page.click('[data-testid="btn-menu"]');
     await page.waitForTimeout(200);
@@ -1625,7 +1690,7 @@ test.describe('Emberguard V1.4 — 章节翻页地图 / 全屏入口 / 终章', 
       const b = document.querySelector('.brief')!.getBoundingClientRect();
       return { l: m.left, r: m.right, t: m.top, b: m.bottom, br: b.right, bb: b.bottom, vw: innerWidth, vh: innerHeight, chips, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight };
     });
-    expect(fit.chips).toBe(6);
+    expect(fit.chips).toBe(12);
     expect(fit.l).toBeGreaterThanOrEqual(-1);
     expect(fit.r).toBeLessThanOrEqual(fit.vw + 1);
     expect(fit.b).toBeLessThanOrEqual(fit.vh + 1);

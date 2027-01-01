@@ -1,6 +1,36 @@
 # 开发计划与执行记录（DEVELOPMENT_PLAN）
 
-> 版本：V1.4 典藏版（2027-01-01）　|　实际执行方式：按阶段一至十顺序推进（V1.0），随后阶段十一 V1.1 移动端与引导优化、阶段十二 V1.2 美术重制与第四章、阶段十三 V1.3 六章史诗与多英雄、**阶段十四 V1.4 典藏版（章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环、发行交付）**；每阶段完成后自测并进入下一阶段；发现设计不可行时在实现中调整并在本文档记录。
+> 版本：V1.5 远火篇（2027-01-01）　|　实际执行方式：按阶段一至十顺序推进（V1.0），随后阶段十一 V1.1 移动端与引导优化、阶段十二 V1.2 美术重制与第四章、阶段十三 V1.3 六章史诗与多英雄、阶段十四 V1.4 典藏版（章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环、发行交付）、**阶段十五 V1.5 远火篇（内容翻倍、零新增资源）**；每阶段完成后自测并进入下一阶段；发现设计不可行时在实现中调整并在本文档记录。
+
+---
+
+## V1.5 阶段十五执行记录 · 远火篇：内容翻倍、零新增资源（2027-01-01）
+
+**目标（来自用户请求）**：**不增加游戏体量（资源 / 运行开销体积）的前提下，把游戏内容体量翻一倍**，让玩家能在里面待很久、玩得很开心——增加关卡（18 → 36）、增加世界观与故事、增加收藏、增加怪兽数量（24 → 48）、优化怪物与英雄的像素细节并优化地图美术细节；美术「一定不要太大了，要小巧、精致、美术一定要好」。长期约束不变：不破坏旧存档（V1.0–V1.4 兼容）、真实运行与测试、文档与代码一致。
+
+**执行顺序与产出**
+
+1. **第二部六章 18 关**：`regions.ts` 6 → 12（`tide / dune / glacier / crystal / sky / astral`，`unlockAfter` 逐章串联）；`maps.ts` 新增 m19–m36（6 张章末双路图补长 `path2` 并接回主路尾段）；`waves.ts` 新增 l19–l36 各 10–15 波、`FAR_HP`、`NEW_BOSSES`、远火篇 `hard` 倍率与 `autoHardExtra` 六个主题分支；`types.ts` `RegionId` 扩展。
+2. **敌人 24 → 48**：`enemies.ts` 新增 18 种常规敌人与 6 位首领（基础数值按章节曲线下调、desc / hint 同步）；`actors.ts` 新增 24 个绘制器（小画布）+ `ENEMY_SIZE`。
+3. **六位守火人**：`heroes.ts` 新增 `mira 弥拉·潮歌祭司`（`nova` / 自愈 14%）与 `kail 凯尔·云隼骑手`（`slash` / 点燃 / 自愈 16%）；`actors.ts` 新增 `drawMira / drawKail`；`battle.ts` 的 `heroShot` 判定 `mira → 'orb'`，`castHeroSkill` 统一处理眩晕 / 点燃 / 自愈 / 友军治疗。
+4. **圣物阁**：新增 `relics.ts`（24 件：18 关卡 / 首领 + 6 里程碑、四档稀有度、无数值加成）；`SaveData.relics`、`defaultSave`、`migrateSave` 过滤去重；`main.ts` `finishBattle` 在 `evaluateAchievements` 后、`writeSave` 前 `collectRelics(save)`；`api.ts` `ModalKind + 'relics'`、`relicSel`；`menus.ts` `relicsBody`（6 列网格 + 详情 + 线索）与地图头部 `btn-relics`（8 个入口）、主菜单 `chip-relics`；`battleHud.ts` `result-relic`「圣物入阁」。
+5. **故事与世界观翻倍**：`lore.ts` 30 → 60 条（12 / 16 / 16 / 16）；`story.ts` 6 → 13 段（`cs_act7 远火` … `cs_act12 远火与星穹`、`cs_finale2 远火长明`），新说话人 9 位；`menus.ts` `STORY_ART` 13 段、`SPEAKER_PORTRAIT` 新角色走 `hero:` / `enemy:` 像素立绘；双终章：`ResultInfo.midFinale / finale / newRelics`，`battleHud.ts` 两条终章横幅，主菜单 `nightSeen / finaleSeen` 与重温按钮按 `cs_finale2 / cs_finale` 切换，`chapterDoneText` 处理「长夜已尽 / 远火长明」。
+6. **成就 48（科技沿用 12 项）**：`achievements.ts` +24（六章通关、图鉴与编年史续篇、圣物收藏、星数 72 / 108、铁血与英雄建造财富）；`tech.ts` 未改动（仍 12 项 / 3 分支）。
+7. **美术（小画布 + 零新增图片）**：`palette.ts` +6 套主题（19）；`sprites.ts` `propPaint` +21 种远火道具（50）；`renderer.ts` 宽屏背景 `kinds` 按主题取用、`coldTheme / darkTheme`、`farFlowers`、地表 blob；新增 `src/ui/farArt.ts`：远火 6 张章节横幅在 320×132 小画布上逐像素绘制（地标：沉钟楼 / 孤城残垣 / 冰穹 / 晶簇巨晶 / 云门与天塔 / 星碑与流星）再 ×2 放大为 data URL——**`public/art` 仍为 18 张**；首版地平线过低 / 主体居中被左侧文字遮挡，重写为 HZ=60、GY=96 并把主体集中到右侧带后目视确认。
+8. **界面与适配**：`.chapter-nav` 66px、`.chapter-chips` 2×6 网格、chip 字号缩小；主菜单 stat-chip 缩小、lineup 6 人、徽章 V1.5；`#modal-root .modal.modal-relics` 与 `.relic-*` 全量样式及 932×430 紧凑版（8 列）。
+9. **测试**：`tests/core.test.ts`（36）、`tests/story.test.ts`（6）、`tests/heroes.test.ts`（7）、`tests/balance.test.ts`（11，36 关矩阵）全部通过；`e2e/game.spec.ts` 全面适配 36 关 / 12 章 / 圣物阁 / 8 入口 / 双终章。**发现的真实问题与修复**：
+   - 平衡矩阵在远火篇初版下出现被动 / 零成长场景余量不足 → 多轮调 `FAR_HP`（如 `l28: 1.18`）与新敌人基础数值后 11/11 通过；
+   - `l18` 通关后原本不显示「下一关」→ 改为 `midFinale`（仍显示「下一关」通往第七章），`l36` 为 `finale`；
+   - E2E「最后一关通关后」因 V1.5 把 l19–l36 也种成已通关，导致 `cs_act7..12` 提前满足触发条件、过场盖住地图 → 测试种子改为只通关 l1–l17；并补上「看完《第一缕晨光》后紧接连播《远火》」的断言；
+   - E2E「终章之后」圣物阁期望 24/24，实际 22/24：全通种子缺 `stats.hardClears` 与 48 条图鉴 → `seed(unlockAll)` 补齐这两项后为 24/24。
+   - E2E「36 关 × 普通 / 困难」断言 `wins ≥ before + 72` 实得 `before + 36`：应用逻辑无误（手动脚本 72 场后 `wins` 72→144、`hardClears` 36→72），真因是测试 `ALL_LEVELS` 只列了 `l1..l18`，sweep 从未覆盖 l19–l36 → 补全 36 关并把断言改为基于 seed 基线的真实增量；单跑 4.8 m、全量 4.5 m 通过；
+   - 布局审计后目视发现 932×430 / 844×390 下 12 章节条第 2 行的小字被纵向裁切 → 紧凑媒体查询把 `chapter-chip` 改为单行并隐藏 `small`；`layout-audit.mjs` 新增 `chipsClip` 检查，7 档全 0；
+   - 截图 28 / 36 圣物阁只显示 23/24（`V15_SAVE` 继承演示存档 23 条图鉴，缺 `r_bestiary`）→ 为 `V15_SAVE` 写全 48 条图鉴，重拍为 24/24；
+   - 截图脚本从 `V15_SAVE` 切回 `DEMO_SAVE` 时 `setSave` 合并残留 l19–l36 已通关，自动弹出远火过场挡住 `chapter-3` → 该处改 `freshWithSave(page, DEMO_SAVE)`；同时把手机圣物阁编号 `37-` 改为 `36-`（连续 36 张）；
+   - 文档中「科技 21 项（新增 9 项）」与代码不符（`src/data/tech.ts` 实为 12 项 / 3 分支，`tests/balance.test.ts` 输出 `[TECH] 12 nodes, total 2930 kingdom gold`）→ 以代码为准，全部文档改为「12 项（沿用 V1.4）」；「完整 Web 构建约 6.5 MB」误把离线单文件重复计入 → 更正为约 3.4 MB（3,567,639 字节）。
+10. **脚本与交付**：`gen-og.mjs`（V1.5 徽章 / chips）重生成 `og-image.png`；`build-offline.mjs` → `emberguard-v1.5-offline.html`；`layout-audit.mjs`（章节条 + 圣物阁）、`screenshots.mjs`（36 张，含圣物阁 / 远火章页 / 远火战场 / V1.5 主菜单）、`record-demo.mjs`（6 英雄 + 6→7 锁章预览）、`_tools/make_pack.py`（v1.5 发行包）；文档全量更新。
+
+**结果**：`tsc --noEmit` 通过（15.8 s）；`npm run build` 通过（JS 505,114 字节 / gzip 165,806、CSS 82,613 字节 / gzip 16,898，39 modules；`dist/` 合计 3,567,639 字节）；离线单文件 3,335,963 字节（18 张内联，零网络请求）；Vitest 4 文件 60 项通过（249.22 s）；Playwright 22 项通过（11.7 min，含 36 关 × 普通 / 困难 72 场全部真实打完写档）；布局审计 7 分辨率零遮挡零裁切；36 张截图；64.48 s 演示录屏（6,444,752 字节）；发行包 zip 32.99 MB / 103 文件；`public/art` 未新增任何图片。完整实测数字见 `TEST_REPORT.md` §0。
 
 ---
 

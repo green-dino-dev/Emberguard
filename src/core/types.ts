@@ -5,11 +5,14 @@
 export type DamageType = 'physical' | 'magic' | 'true';
 export type TowerId = 'archer' | 'barracks' | 'mage' | 'artillery';
 export type TowerKind = TowerId;
-export type RegionId = 'verdant' | 'frostforge' | 'ember' | 'dragonpeak' | 'crown' | 'longnight';
+export type RegionId =
+  | 'verdant' | 'frostforge' | 'ember' | 'dragonpeak' | 'crown' | 'longnight'
+  | 'tide' | 'dune' | 'glacier' | 'crystal' | 'sky' | 'astral';
 export type Difficulty = 'normal' | 'hard';
 export type ThemeId =
   | 'meadow' | 'autumn' | 'swamp' | 'snow' | 'forge' | 'ice' | 'ash' | 'lava' | 'citadel' | 'storm'
-  | 'capital' | 'throne' | 'night';
+  | 'capital' | 'throne' | 'night'
+  | 'tide' | 'dune' | 'glacier' | 'crystal' | 'sky' | 'astral';
 
 // ---------------------------------------------------------------- towers ----
 export interface SoldierDef {
@@ -124,7 +127,11 @@ export interface EnemyDef {
   family:
     | 'goblin' | 'beast' | 'orc' | 'ogre' | 'shaman' | 'healer' | 'bat' | 'skeleton' | 'axe' | 'golem' | 'cultist' | 'drake'
     | 'oathbreaker' | 'inquisitor' | 'chaplain' | 'eclipse' | 'duskblade'
-    | 'boss1' | 'boss2' | 'boss3' | 'boss4' | 'boss5' | 'boss6';
+    | 'boss1' | 'boss2' | 'boss3' | 'boss4' | 'boss5' | 'boss6'
+    | 'drowned' | 'siren' | 'crab' | 'sandguard' | 'scorpion' | 'duskpriest'
+    | 'icehusk' | 'frostshade' | 'mammoth' | 'shardling' | 'gemeye' | 'crystalwarden'
+    | 'harpy' | 'cloudknight' | 'stormcaller' | 'starling' | 'voidpriest' | 'meteorite'
+    | 'boss7' | 'boss8' | 'boss9' | 'boss10' | 'boss11' | 'boss12';
   hp: number;
   speed: number;
   armor: number;
@@ -380,6 +387,8 @@ export interface SaveData {
     bossesSlain: string[];
   };
   codex: string[];
+  /** collectible relics (V1.5) */
+  relics: string[];
   settings: { music: number; sfx: number; muted: boolean; speed: number; showDamage?: boolean };
   tutorialDone: boolean;
 }

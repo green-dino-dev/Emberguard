@@ -2,7 +2,7 @@ import type { Difficulty, LoreCategory, RegionId, SaveData } from '../core/types
 
 export type ScreenName = 'menu' | 'map' | 'battle';
 export type ModalKind =
-  | 'tech' | 'codex' | 'achievements' | 'heroes' | 'lore'
+  | 'tech' | 'codex' | 'achievements' | 'heroes' | 'lore' | 'relics'
   | 'settings' | 'help' | 'credits' | 'story' | null;
 
 export interface UIApi {
@@ -11,7 +11,7 @@ export interface UIApi {
   mapLevel: string | null;
   mapDiff: Difficulty;
   mapRegion: RegionId | null;
-  /** chapter (region index 0..5) currently shown in the world-map chapter pager */
+  /** chapter (region index 0..11) currently shown in the world-map chapter pager */
   mapChapter: number;
   /** flip the world map to another chapter (clamped); selects a sensible level inside it */
   setMapChapter(idx: number): void;
@@ -22,6 +22,8 @@ export interface UIApi {
   loreSel: string | null;
   /** active lore category tab */
   loreCat: LoreCategory;
+  /** selected relic in the Reliquary (圣物阁) */
+  relicSel: string | null;
   /** hero highlighted in the roster modal */
   heroSel: string | null;
   /** cutscene currently being played (modal === 'story') */

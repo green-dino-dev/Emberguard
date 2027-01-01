@@ -1317,7 +1317,7 @@ export class Battle {
       h.facing = target.x >= h.x ? 1 : -1;
       const dtype = def.damageType ?? 'physical';
       if (ranged) {
-        const style = def.id === 'lyra' ? 'arrow' : def.id === 'sera' ? 'orb' : 'star';
+        const style = def.id === 'lyra' ? 'arrow' : def.id === 'sera' || def.id === 'mira' ? 'orb' : 'star';
         this.emit({ type: 'heroShot', style, x1: h.x, y1: h.y - 14, x2: target.x, y2: target.y - 10 });
         this.hurtEnemy(target, h.dmg, dtype, { kind: 'hero' });
         this.emit({ type: 'hit', kind: 'hero', x: target.x, y: target.y - 10 });

@@ -1,8 +1,69 @@
-# 测试报告（TEST REPORT）— 《烬火王庭：最后的王国》V1.4.0 典藏版
+# 测试报告（TEST REPORT）— 《烬火王庭：最后的王国》V1.5.0 远火篇
 
-> 本报告记录 **V1.4 最终代码** 上实际执行过的检查、测试与人工审查结果。所有数字、耗时与结论均来自真实命令输出，未做任何虚构。V1.0 执行日期：2026-12-28；V1.1（移动端体验优化）2026-12-29（见 §5.1）；V1.2（美术重制 + 第四章 + 体验修复）2026-12-30；V1.3（六章史诗、四位守火人与世界编年史）2026-12-31；**V1.4 典藏版（章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环、离线全量内联、发行交付）执行日期：2027-01-01**——**以 §0 的 V1.4 记录为准**，§0-A（V1.3）、§0-B（V1.2）与 §1–§6 为历史阶段记录。
+> 本报告记录 **V1.5 最终代码** 上实际执行过的检查、测试与人工审查结果。所有数字、耗时与结论均来自真实命令输出，未做任何虚构。V1.0 执行日期：2026-12-28；V1.1（移动端体验优化）2026-12-29；V1.2（美术重制 + 第四章 + 体验修复）2026-12-30；V1.3（六章史诗、四位守火人与世界编年史）2026-12-31；V1.4 典藏版（章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环、离线全量内联、发行交付）2027-01-01；**V1.5 远火篇（不增资源体量、内容翻倍：12 章 36 关、48 敌人、6 英雄、24 圣物、60 编年史、13 过场、48 成就、19 主题、6 张运行时章节横幅）执行日期：2027-01-01**——**以 §0 的 V1.5 记录为准**，§0-A（V1.4）、§0-B（V1.3）与 §1–§6 为历史阶段记录。
 
-## 0. V1.4 测试记录（2027-01-01，最终代码，全部为真实命令输出）
+## 0. V1.5 测试记录（2027-01-01，最终代码，全部为真实命令输出）
+
+### 0.1 质量门禁总表
+
+| 门禁 | 命令 | 实测结果 |
+| --- | --- | --- |
+| 类型检查 | `npx tsc --noEmit` | ✅ 通过，0 错误（`TSC_OK rc=0`，耗时 15.8 s） |
+| 单元 + 英雄 + 平衡 + 故事线 | `npx vitest run` | ✅ **4 个测试文件 / 60 项全部通过**（`tests/core.test.ts` 36 + `tests/heroes.test.ts` 7 + `tests/story.test.ts` 6 + `tests/balance.test.ts` 11；`Duration 249.22s (tests 99%, import 1%)`；分文件：core 820 ms、heroes 2,497 ms、story 104 ms、balance 246,387 ms；退出码 0） |
+| 端到端（生产构建 + preview） | `npx playwright test` | ✅ **22 passed (11.7m)**，单 worker 串行，退出码 0；`Slow test file: e2e/game.spec.ts (11.5m)`。含：实玩第 1–3 关真实点击 (3.6m)、**36 关 × 普通 / 困难全部可胜利结算并写档 (4.5m，真实打满 72 场：`wins` 72→144、`hardClears` 36→72、72 场全胜 0 超时)**、失败结算、刷新不丢档、英雄切换、章节过场、4 档横屏 + 竖屏 + 触屏 + 手机横屏铺满、V1.4 的章节翻页 / 终章通关闭环 / 终章后主菜单 / 竖屏引导与 932×430 地图滑动 |
+| 正式构建 | `npm run build` | ✅ `dist/index.html` 2,945 字节（gzip 1,373）、`assets/index-CIagBLTl.js` **505,114 字节（505.11 KB，gzip 165,806）**、`assets/index-Cnwzck9o.css` **82,613 字节（82.61 KB，gzip 16,898）**；`dist/` 合计 **3,567,639 字节（3.40 MiB）**（含 `og-image.png` 918,516 字节与 `art/` 18 张约 1.96 MB）；JS 39 modules |
+| 单文件离线版 | `node scripts/build-offline.mjs` | ✅ `dist-offline/emberguard-v1.5-offline.html` **3258 KB（3,335,963 字节）**，`inlined art: 18 files`（**未新增任何图片资源**） |
+| 离线 `file://` 实测 | 临时脚本 `_offline-check.mjs`（Chromium `pathToFileURL`，验证后已删除，不入库） | ✅ `reqs: []`（零网络请求）、`failed: []`、`errs: []`；主菜单徽章 `原创像素塔防 · V1.5 远火篇`、`levels: 36`；把 l1–l18 置为已通关后进入地图自动播放《远火》（`storyOpen: { title: '远火', chapter: '第七章 · 黎明之后的钟声' }`）→ 跳过 → 12 章节条、`tide` 章节页横幅为 `data:image/png` 天然尺寸 640×264（320×132 小画布 ×2）、三张卡片 `[open, locked, locked]`；圣物阁弹窗 24 张圣物卡（`relic-r_*`）；全程零请求 |
+| 7 分辨率布局审计 | `node scripts/layout-audit.mjs`（针对 preview 的 dist，退出码 0） | ✅ 7 档（1920×1080、1440×900、1366×768、1280×720、1024×768、932×430、844×390）：`overlaps=0` ×21（7 档 × 菜单 / 地图 / 战斗）、`outside=0` ×21、`fitsV=true` ×49（7 档 × heroes / lore / relics / codex / tech / achievements / settings）、`errs=[]` ×7；地图 `chipCount=12 / chipsOut=0 / chipsClip=0 / cards=3 / textFits=true` ×7；932×430 战斗 `viewW=1170, compact=true`，844×390 `viewW=1169, compact=true`；圣物阁 `bodyScroll`：1280×720 为 542/542（整屏放下）、932×430 为 360/360、844×390 为 320/320 |
+| 正式截图 | `node scripts/screenshots.mjs`（针对最新 dist，耗时 267.4 s） | ✅ **36 张（01–36 连续编号）**，新增 `28-relics.png`、`29-main-menu-v15.png`、`30-chapter-tide.png`、`31-chapter-astral.png`、`32-battle-l19-tide.png`、`33-battle-l25-glacier.png`、`34-battle-l31-sky.png`、`35-battle-l36-astral.png`、`36-mobile-relics-932x430.png`；脚本输出 `desktop console errors: []`、`done` |
+| 演示录屏 | `node scripts/record-demo.mjs`（84.7 s）＋ ffmpeg（`libx264 -crf 24 -pix_fmt yuv420p -movflags +faststart`） | ✅ `autoFinish {"victory":true,"lives":19,...}`、`console errors: []`；`Emberguard_v1.5_demo.mp4` **64.48 s / 1280×720 / 25 fps / H.264 High / 无音轨 / 6,444,752 字节（6.15 MiB）**；抽帧核对：t=8 s 主菜单（V1.5 远火篇徽章 + 六位守火人 + 星辉 32/108 · 圣物 0/24）、t=13 s 第六章「熄火长夜」+ 12 章节条、t=22 s 滚轮停在第四章（7–12 章锁定预览）、t=45 s 雷鸣隘口 2 倍速战斗、t=60 s 胜利结算 |
+| 发行包 | `python _tools/make_pack.py` | ✅ `deliverable/Emberguard_v1.5_publisher_pack/` + `.zip`：**zip 33.0 MB（34,607,007 字节；原始 34.82 MB / 36,512,401 字节；103 个文件）**；`01_game_offline/Emberguard_v1.5_offline.html`（3.18 MB）+ `启动说明.txt`；`02_web_build_dist/`（相对路径构建，不含离线单文件，约 3.4 MB）；`03_press_kit/`（**36 张截图** + 6 章插画 + 10 张立绘 + 封面 / 主视觉 / OG / cover-512）；`04_demo_video/Emberguard_v1.5_demo.mp4`（6.15 MB，64.48 s）；`05_business/` 5 份 md + 5 份 PDF（01 492 / 02 400 / 03 518 / 04 461 / 05 567 KB）；`06_docs/` README + 9 份 docs（不含 business 与源码） |
+| 线上 | GitHub Pages（推送后核对） | GitHub Pages（`main` 推送后自动部署）：工作流 = 类型检查 → `npm test`（60 项，含 `story.test.ts`）→ `npm run build` → 发布；线上冒烟 = 首页徽章「原创像素塔防 · V1.5 远火篇」、圣物阁 24 件、12 章节条 / 36 关、远火章节横幅正常（推送结果与冒烟详见交付回复；线上构建随 `main` 最新提交自动更新） |
+
+### 0.2 本轮修复与调整记录（V1.5，均为实测发现）
+
+| # | 项目 | 说明 |
+| --- | --- | --- |
+| 1 | E2E「36 关 × 普通/困难」只跑了 18 关 | 全量跑时断言 `wins ≥ before + 72` 收到 `before + 36`（seed 后为 108 而非 144）。排查确认应用逻辑无误（临时脚本 72 场后 `wins` 72→144、`hardClears` 36→72），真因是测试顶部 `ALL_LEVELS` 仅列 `l1..l18`，sweep 从未覆盖 l19–l36。修复：`ALL_LEVELS` 补全到 l36；断言改为基于基线的真实增量（`before.wins + 72`、`before.hard + 36`）；单独复跑 4.8 m 通过，全量 4.5 m 通过 |
+| 2 | 小屏下 12 章节条第 2 行文字被纵向裁切 | 844×390 / 932×430 目视发现 `chapter-chip` 两行格子（约 33 px CSS 高）塞了「序号 + 名称 + 未解锁」三行；紧凑媒体查询（`max-height: 580px` 横屏）改为 `flex-direction: row` 单行并隐藏 `small`；`layout-audit.mjs` 新增 `chipsClip`（`scrollHeight/scrollWidth > clientWidth` 计数），重跑 7 档全 0 |
+| 3 | 截图圣物阁显示 23/24 | `V15_SAVE` 沿用 `DEMO_SAVE` 的 23 条图鉴，缺 `r_bestiary`（需 48 条）→ 为 `V15_SAVE` 显式写全 48 条图鉴；重拍后 `28-relics.png` 与 `36-mobile-relics-932x430.png` 均为 **24/24**、四档全亮 |
+| 4 | 截图脚本「02 世界地图」被过场挡住 | `setSave` 是合并写入：从 `V15_SAVE`（36 关全通）切回 `DEMO_SAVE` 后 l19–l36 仍为已通关，远火篇过场自动弹出拦截 `chapter-3` 点击。修复：该处改用 `freshWithSave(page, DEMO_SAVE)`（清空 localStorage 后写入） |
+| 5 | 截图编号跳号 | 新增手机圣物阁原编号 `37-` 而 `36-` 空缺 → 改为 `36-mobile-relics-932x430.png`，截图集为连续 01–36 共 36 张；文档中「35 张」统一改为「36 张」 |
+| 6 | 文档「科技 21 项（新增 9 项）」与代码不符 | 核对 `src/data/tech.ts` 实际仍为 V1.4 的 **12 项 / 3 分支**（`tests/balance.test.ts` 输出 `[TECH] 12 nodes, total 2930 kingdom gold`），本轮未新增科技。以代码为准：README、CHANGELOG、ARCHITECTURE、GAME_DESIGN、DEVELOPMENT_PLAN 与全部 business 文档统一改为「12 项（沿用 V1.4，未改动）」 |
+| 7 | 体量数字校正 | 文档原写「完整 Web 构建约 6.5 MB」实为把离线单文件重复计入 → 更正为约 **3.4 MB（3,567,639 字节）**；离线单文件、JS/CSS 字节数按最终构建同步（3,335,963 / 505,114 / 82,613） |
+| 8 | 离线单文件与 `og-image` | CSS 改动后重新生成离线单文件（3,335,963 字节）并复跑 `file://` 冒烟；`og-image.png` 918,516 字节为 V1.5 徽章与 chips 版本 |
+
+### 0.3 测试增量（V1.5）
+
+- `tests/core.test.ts`（**36 项**）：内容完整性更新为 12 区域 / 36 关（每关 8–15 波、多路与足够建塔点）/ 48 敌人（36 常规 + 12 首领）/ 48 成就 / 60 编年史 / 13 过场 / 24 圣物 / 6 英雄 / 12 科技；新增 V1.4 旧档（version 2、无 `relics` 字段）经 `migrateSave` 得 `relics: []`、`collectRelics` 幂等、`relicProgress` 统计。
+- `tests/story.test.ts`（**6 项**）：13 段过场 id 顺序（`cs_act2..cs_finale, cs_act7..cs_act12, cs_finale2`）、触发与去重、多区域同时完成时的链式排队、说话人配色/角色与每句非空、编年史 60 条（12/16/16/16）与新档默认解锁 2 条。
+- `tests/heroes.test.ts`（**7 项**）：6 位英雄（含 `mira` / `kail`）均可用均衡计划通关 l1；技能字段完整。
+- `tests/balance.test.ts`（**11 项**）：数据表（塔 / 英雄 / 科技 12 节点全满 2930 金币 / 逐关波数与血量 / 精英与首领 TTK）；36 关矩阵：NORMAL 无成长 36/36、HARD 半成长 36/36、HARD 满成长 36/36、HARD 零成长门槛（l1 / l2 / l4 胜，l3 与 l5–l36 全败）、NORMAL 单塔（弓 25 / 法 21 / 兵营 4 / 火炮 7，均不满通）、HARD 满成长单塔（弓 35 缺 l8、法 29 缺 7 关）、容错（无成长 ×8 36/36；只移动英雄 1/36；纯被动 0/36）、确定性（l3 胜、余命 11、击杀 236、模拟 359.43 s）。
+- `e2e/game.spec.ts`（**22 项**，全部通过）：保留 V1.0–V1.4 的 22 项并适配 36 关 / 12 章 / 圣物阁；完整数据见 `BALANCE.md`「V1.5 更新」。
+
+### 0.4 截图与录屏人工审查（V1.5，已逐张目视新增图）
+
+- `29-main-menu-v15.png`：徽章「原创像素塔防 · V1.5 远火篇」、尾声状态「✦ 远火长明 · 长夜已尽，六火重燃」、按钮「继续征战 / 设置 / 玩法说明 / 制作信息 / 全屏 / ✦ 重温终章」、状态条「星辉 108/108 · 亚瑟 Lv.12 · 王国金币 3600 · 编年史 60/60 · 圣物 24/24」、六位守火人像素队列；
+- `28-relics.png`：圣物阁「已收集 24/24 件圣物」、四档计数 凡品 6/6 · 珍品 7/7 · 秘宝 8/8 · 传说 3/3、6 列 × 4 行卡面、选中「远火余烬（传说）」详情文案与「✓ 已入阁 · 击败『蚀星之母阿丝特拉』」；`36-mobile-relics-932x430.png` 在 932×430 上 8 列 × 3 行、右侧详情完整、无裁切；
+- `30-chapter-tide.png`：第七章「潮汐海岸」——代码绘制的沉钟楼横幅（320×132 ×2 最近邻）、12 章节条第 7 章金框、三张关卡卡（贝壳滩 / 沉船湾 / 沉钟楼，均 3★ 已通关）、右侧简报与「开始战斗」；
+- `31-chapter-astral.png`：第十二章「星陨天穹」——星碑与流星横幅、状态「远火长明」「困难 3/3」、星陨回廊 / 群星之墓 / 蚀星之渊三张卡，第 34/35/36 战；
+- `32-battle-l19-tide.png`：潮汐海岸青蓝水下地表 + 珊瑚 / 沉船锚 / 贝壳道具 + 礁甲巨蟹与溺亡水手 + 第 2 波提示条；
+- `33-battle-l25-glacier.png`：永冻冰原的冰蓝地表 + 冰柱 / 冰屋 / 雪旗 + 冰壳行尸与霜影；
+- `34-battle-l31-sky.png`：断桥云渡的云海桥面 + 浮空岩 / 云柱 / 天塔 + 云海骑士与逐风鹰身女妖；
+- `35-battle-l36-astral.png`：蚀星之渊的暗紫星陨地表 + 陨星巨构 / 星碑 / 星环 + 陨星巨像；四张远火战场 HUD 与 V1.4 一致（含英雄控制台与底部提示条）；
+- 抽检 `02-world-map.png`（回退为 18 关进度后落在第三章，6 章时的高亮与右侧简报正确）、`26-mobile-map-932x430.png`（932×430 下 12 章节条两行 6 列单行文字、无裁切）、`20-hero-roster.png` 与 `22-story-cutscene.png` 在新截图集中重新生成；
+- 录屏抽帧见 0.1：t=8 / 13 / 22 / 45 / 60 s 五个时间点均符合预期。
+
+### 0.5 离线与发行包核对
+
+- `dist-offline/art/` 文件清单（18）：`keyart-main.webp`、`cover.webp`、`chapters/ch1..6.webp`（6）、`portraits/{arthur,lyra,sera,livia,boss1..boss6}.webp`（10）；`dist-offline/emberguard-v1.5-offline.html` 3,335,963 字节；`dist-offline/` 合计 6,903,582 字节（含离线单文件 + 可部署 Web 构建）。
+- 发行包 zip 解压清单核对：103 个文件，含 `00_START_HERE.txt`、`01_game_offline/`（离线 html + 启动说明）、`02_web_build_dist/`（index.html、assets、art、favicon.svg、og-image.png，**不含**离线 html 与源码）、`03_press_kit/`（36 截图 + 6 章节插画 + 10 立绘 + cover.webp / keyart-main.webp / og-image.png / cover-512.png）、`04_demo_video/Emberguard_v1.5_demo.mp4`（64.48 s / 6.15 MB）、`05_business/`（01–05 md + 5 份 pdf）、`06_docs/`（README + 9 份 docs，**不含** `business/` 与源码）。
+- 商务 PDF 均由 `scripts/md2pdf.mjs` 现场生成：01（492 KB）、02（400 KB）、03（518 KB）、04（461 KB）、05（567 KB）。
+- V1.5 未新增任何随包图片素材（`public/art` 仍 18 张、2.0 MB）：远火篇 6 张章节横幅与两位新英雄像素形象均在运行时由代码绘制；`03_press_kit` 的截图 / 插画 / 立绘数量与 V1.4 素材一致、仅截图由 27 张增至 36 张。
+
+---
+
+## 0-A. V1.4 测试记录（2027-01-01，历史）
 
 ### 0.1 质量门禁总表
 

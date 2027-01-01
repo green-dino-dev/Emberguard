@@ -504,7 +504,537 @@ story: [
     ],
   },
 
+  // =================================================== 第二部 · 远火篇 (V1.5)
+  // ======================================================== ACT VII · 潮汐海岸
+  {
+    id: 'l19', index: 18, region: 'tide', name: '贝壳滩', subtitle: '第十九战 · 退潮时分',
+    desc: '黎明后的第一个清晨，西海的潮水退去，露出一条通向沉没港湾的旧栈道。溺亡水手在礁石间列队，潮歌海妖盘踞在半空。沿着贝壳滩向沉钟的方向推进。',
+    story: [
+      { text: '天亮了。可西边的海面上，却传来一阵不该存在的钟声。' },
+      { who: '卡珊', text: '六座远火……第一座，就沉在潮汐海岸的钟楼里。钟声是在唤守钟的人。' },
+      { who: '亚瑟', text: '那就去应一声。' },
+    ],
+    theme: 'tide', map: MAPS.m19, startGold: 1300, lives: 20, prepTime: 18, rewardBase: 64, rewardStep: 9, rewardGold: 430,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '溺亡水手护甲高、潮歌海妖是飞行单位。开局先补齐弓箭塔对空，再以法师塔处理礁甲巨蟹。',
+    waves: [
+      w([g('drowned', 6, 1.1)]),
+      w([g('drowned', 5, 1.0), g('siren', 3, 1.3, 3)]),
+      w([g('crab', 3, 1.8), g('drowned', 5, 0.95, 2)]),
+      w([g('siren', 5, 1.15), g('drowned', 6, 0.95, 3)]),
+      w([g('crab', 3, 1.7), g('siren', 4, 1.2, 2), g('drowned', 5, 0.95, 4)]),
+      w([g('drowned', 8, 0.85), g('siren', 5, 1.1, 3), g('crab', 2, 1.8, 5)]),
+      w([g('crab', 4, 1.55), g('siren', 5, 1.05, 2), g('drowned', 6, 0.9, 4)], { boss: true, hint: '礁甲巨蟹与海妖同时压上：法师清蟹，弓手点海妖' }),
+      w([g('drowned', 9, 0.8), g('siren', 6, 1.0, 2), g('crab', 2, 1.8, 5)]),
+      w([g('crab', 5, 1.45), g('drowned', 7, 0.85, 2), g('siren', 5, 1.05, 4)]),
+      w([g('siren', 8, 0.9), g('drowned', 9, 0.8, 3), g('crab', 2, 1.7, 6)]),
+      w([g('crab', 6, 1.4), g('siren', 6, 1.0, 2), g('drowned', 7, 0.85, 4)]),
+      w([g('drowned', 10, 0.75), g('crab', 4, 1.5, 2), g('siren', 5, 1.0, 4)]),
+      w([g('crab', 6, 1.35), g('siren', 7, 0.95, 1), g('drowned', 10, 0.7, 3)], { boss: true, hint: '潮水总攻：巨蟹开路，海妖压后' }),
+    ],
+  },
+  {
+    id: 'l20', index: 19, region: 'tide', name: '沉船湾', subtitle: '第二十战 · 残桅之下',
+    desc: '海湾里搁浅着上百艘旧船，残桅像一片枯死的森林。敌人会从南北两道潮沟同时涌入——守住汇合口，别让它们摸到栈桥尽头。',
+    story: [
+      { text: '退潮后的沉船湾，桅杆密密麻麻地立着，像一片铁与木的坟场。' },
+      { who: '莱拉', text: '它们在从两边往这边聚，像是被钟声赶过来的。' },
+      { who: '弥拉', text: '不是赶。是来「应钟」的……它们等了一百年，就等有人再敲一次。' },
+      { who: '亚瑟', text: '那就快一点，别让它们等太久。' },
+    ],
+    theme: 'tide', map: MAPS.m20, startGold: 1340, lives: 20, prepTime: 18, rewardBase: 66, rewardStep: 9, rewardGold: 450,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '两条潮沟在湾心汇合，把主力塔群放在汇合点之后能同时覆盖两路；出口前的弯道留给兵营。',
+    waves: [
+      w([g('drowned', 6, 1.1, 0, 0), g('siren', 2, 1.3, 3, 1)]),
+      w([g('crab', 3, 1.8, 0, 0), g('drowned', 5, 0.95, 0, 1)]),
+      w([g('siren', 5, 1.15, 0, 1), g('drowned', 6, 0.95, 0, 0)]),
+      w([g('crab', 4, 1.6, 0, 0), g('siren', 4, 1.15, 2, 1), g('drowned', 4, 1.0, 4, 0)]),
+      w([g('drowned', 8, 0.85, 0, 0), g('siren', 5, 1.05, 2, 1), g('crab', 2, 1.7, 6, 1)]),
+      w([g('crab', 5, 1.5, 0, 0), g('drowned', 6, 0.9, 2, 1), g('siren', 4, 1.1, 4, 1)]),
+      w([g('siren', 4, 1.1, 0, 0), g('drowned', 6, 0.9, 0, 0), g('siren', 4, 1.1, 3, 1), g('drowned', 5, 0.9, 3, 1)], { boss: true, hint: '双路同时压上：两边出口都要有塔' }),
+      w([g('crab', 6, 1.45, 0, 0), g('siren', 5, 1.05, 2, 1), g('drowned', 6, 0.9, 4, 1)]),
+      w([g('drowned', 9, 0.8, 0, 0), g('crab', 3, 1.6, 0, 1), g('siren', 5, 1.05, 3, 1)]),
+      w([g('crab', 4, 1.55, 0, 0), g('drowned', 7, 0.85, 2, 0), g('siren', 7, 0.95, 3, 1), g('crab', 2, 1.6, 8, 1)]),
+      w([g('drowned', 10, 0.78, 0, 0), g('crab', 4, 1.5, 2, 0), g('siren', 5, 1.0, 4, 1)]),
+      w([g('siren', 8, 0.9, 0, 1), g('drowned', 8, 0.82, 2, 0), g('crab', 4, 1.5, 5, 0)]),
+      w([g('crab', 7, 1.35, 0, 0), g('drowned', 9, 0.8, 2, 1), g('siren', 6, 1.0, 4, 1)]),
+      w([g('drowned', 10, 0.75, 0, 0), g('crab', 5, 1.45, 2, 1), g('siren', 8, 0.9, 3, 1), g('siren', 3, 1.2, 8, 0)], { boss: true, hint: '沉船湾总攻：双路潮水一起涌来' }),
+    ],
+  },
+  {
+    id: 'l21', index: 20, region: 'tide', name: '沉钟楼', subtitle: '第二十一战 · 潮声与沉钟',
+    desc: '沉钟楼孤零零地立在退潮后的礁盘中央，青铜巨钟半悬在楼顶，钟舌已经被海盐焊死。钟声从北面的潮口传来——沉钟领主阿比索拖着整条钟链，站在了楼道前。',
+    story: [
+      { who: '阿比索', text: '一百年……我每天敲一次。没有人应。' },
+      { who: '亚瑟', text: '我们听到了。所以来了。' },
+      { who: '阿比索', text: '那就让我看看——你们配不配接过这口钟。' },
+      { who: '卡珊', text: '楼顶那簇青焰就是第一座远火。敲响沉钟，火就会认主。' },
+    ],
+    theme: 'tide', map: MAPS.m21, startGold: 1380, lives: 20, prepTime: 20, rewardBase: 68, rewardStep: 10, rewardGold: 520,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '北侧潮口直插楼心，路程很短，务必先在那里放兵营与对空塔。阿比索会召唤潮歌海妖——把陨星审判留给海妖群。',
+    waves: [
+      w([g('drowned', 6, 1.05, 0, 0), g('siren', 2, 1.3, 3, 0)]),
+      w([g('crab', 3, 1.75, 0, 0), g('siren', 4, 1.15, 2, 0), g('drowned', 3, 1.0, 5, 0)]),
+      w([g('drowned', 8, 0.85, 0, 0), g('siren', 3, 1.2, 3, 0)]),
+      w([g('crab', 4, 1.6, 0, 0), g('siren', 5, 1.1, 2, 0), g('drowned', 3, 1.0, 5, 0)]),
+      w([g('drowned', 8, 0.85, 0, 0), g('siren', 5, 1.05, 3, 0), g('crab', 2, 1.7, 6, 1)]),
+      w([g('crab', 5, 1.5, 0, 0), g('siren', 5, 1.05, 2, 1), g('drowned', 5, 0.9, 5, 0)]),
+      w([g('siren', 8, 0.9, 0, 1), g('drowned', 8, 0.85, 2, 0), g('crab', 2, 1.7, 6, 0)]),
+      w([g('drowned', 10, 0.78, 0, 0), g('crab', 4, 1.55, 2, 0), g('siren', 4, 1.1, 4, 1)]),
+      w([g('crab', 6, 1.45, 0, 0), g('siren', 6, 1.0, 2, 1), g('drowned', 7, 0.85, 4, 0)]),
+      w([g('siren', 9, 0.88, 0, 1), g('drowned', 10, 0.78, 2, 0), g('crab', 3, 1.6, 5, 0)]),
+      w([g('drowned', 11, 0.75, 0, 0), g('crab', 5, 1.45, 2, 0), g('siren', 6, 1.0, 4, 1)]),
+      w([g('crab', 7, 1.35, 0, 0), g('siren', 8, 0.9, 2, 1), g('drowned', 9, 0.8, 4, 0)]),
+      w([g('drowned', 12, 0.72, 0, 0), g('siren', 9, 0.88, 2, 1), g('crab', 4, 1.5, 5, 0)], { boss: true, hint: '沉钟前的最后一波' }),
+      w([g('boss7', 1, 1, 2, 0, 0.5), g('siren', 6, 1.0, 4, 1), g('drowned', 5, 0.9, 6, 0), g('crab', 2, 1.7, 8, 1)], { boss: true, hint: '沉钟领主的投影：只有本体一半力量' }),
+      w([g('boss7', 1, 1, 2, 0), g('siren', 8, 0.95, 4, 1), g('drowned', 8, 0.85, 6, 0), g('crab', 4, 1.55, 8, 1)], { boss: true, hint: '终战：沉钟领主·阿比索 · 护甲 12 / 魔抗 50%，半血狂暴' }),
+    ],
+  },
+  // ======================================================== ACT VIII · 赤沙荒漠
+  {
+    id: 'l22', index: 21, region: 'dune', name: '沙脊古道', subtitle: '第二十二战 · 风里的盐',
+    desc: '钟声把队伍引向南方。赤沙没过脚踝，风里带着盐和铁锈的味道。沙卫木乃伊沿着古道的残桩缓缓走来，赤沙巨蝎在沙脊下游弋，暮沙祭司的祷词让倒下的人重新站起。',
+    story: [
+      { text: '海在身后退成一条细线，眼前只剩下红色的沙。' },
+      { who: '塞拉', text: '这里的星象不对劲……天上的星星，比王都少了一颗。' },
+      { who: '卡珊', text: '第二座远火在沙海深处。可这片沙下面，埋着一座不肯落日的城。' },
+    ],
+    theme: 'dune', map: MAPS.m22, startGold: 1400, lives: 20, prepTime: 18, rewardBase: 68, rewardStep: 10, rewardGold: 470,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '赤沙巨蝎速度极快且半血狂暴，在弯道处用兵营卡位；暮沙祭司一次治疗 5 人，需要优先点杀。',
+    waves: [
+      w([g('sandguard', 5, 1.1)]),
+      w([g('sandguard', 4, 1.05), g('scorpion', 2, 0.95, 3)]),
+      w([g('scorpion', 5, 0.9), g('sandguard', 3, 1.1, 3), g('duskpriest', 1, 1, 5)]),
+      w([g('sandguard', 5, 1.0), g('scorpion', 3, 0.9, 3)]),
+      w([g('scorpion', 6, 0.85), g('sandguard', 4, 1.05, 2), g('duskpriest', 2, 2.4, 4)]),
+      w([g('sandguard', 7, 0.92), g('scorpion', 3, 0.9, 3), g('duskpriest', 1, 1, 6)]),
+      w([g('scorpion', 8, 0.8), g('sandguard', 5, 1.0, 2), g('duskpriest', 2, 2.4, 4)], { boss: true, hint: '暮沙祭司在后方持续治疗：用陨星审判优先点杀' }),
+      w([g('sandguard', 8, 0.88), g('scorpion', 5, 0.85, 3), g('duskpriest', 1, 1, 6)]),
+      w([g('scorpion', 9, 0.78), g('sandguard', 5, 0.98, 2), g('duskpriest', 2, 2.4, 4)]),
+      w([g('sandguard', 9, 0.85), g('scorpion', 6, 0.82, 3), g('duskpriest', 2, 2.4, 5)]),
+      w([g('scorpion', 10, 0.75), g('sandguard', 7, 0.92, 2), g('duskpriest', 2, 2.4, 4)]),
+      w([g('sandguard', 11, 0.8), g('scorpion', 6, 0.8, 3), g('duskpriest', 3, 2.3, 5)]),
+      w([g('scorpion', 10, 0.72), g('sandguard', 9, 0.85, 2), g('duskpriest', 3, 2.3, 4)], { boss: true, hint: '沙脊总攻：巨蝎绕弯，木乃伊压路' }),
+    ],
+  },
+  {
+    id: 'l23', index: 22, region: 'dune', name: '孤城残垣', subtitle: '第二十三战 · 不落的黄昏',
+    desc: '沙丘之间露出一截截断墙与半埋的拱门。残阳悬在城头，海市蜃楼里能看见旧日的街市。两条沙道从东西两面穿城而过，在残破的中庭汇合。',
+    story: [
+      { text: '一座城从沙里露出半截，屋檐下还挂着风干的花环。' },
+      { who: '莉薇娅', text: '这里的人……都还在。只是被黄昏留住了。' },
+      { who: '亚瑟', text: '那就把天捅亮。先守住中庭。' },
+    ],
+    theme: 'dune', map: MAPS.m23, startGold: 1440, lives: 20, prepTime: 18, rewardBase: 70, rewardStep: 10, rewardGold: 490,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '两条沙道在城中庭汇合。中庭之后是主要火力区；祭司常随第二路而来，留好范围技能。',
+    waves: [
+      w([g('sandguard', 4, 1.1, 0, 0), g('scorpion', 2, 0.95, 3, 1)]),
+      w([g('scorpion', 4, 0.92, 0, 1), g('sandguard', 4, 1.08, 0, 0)]),
+      w([g('sandguard', 5, 1.0, 0, 0), g('duskpriest', 1, 1, 4, 0), g('scorpion', 3, 0.9, 0, 1)]),
+      w([g('scorpion', 5, 0.88, 0, 1), g('sandguard', 4, 1.02, 2, 0), g('duskpriest', 1, 1, 4, 1)]),
+      w([g('sandguard', 6, 0.95, 0, 0), g('scorpion', 4, 0.88, 2, 1), g('duskpriest', 1, 1, 5, 0)]),
+      w([g('scorpion', 7, 0.82, 0, 1), g('sandguard', 5, 0.95, 2, 0), g('duskpriest', 2, 2.4, 4, 1)]),
+      w([g('sandguard', 6, 0.95, 0, 0), g('scorpion', 4, 0.85, 2, 0), g('sandguard', 4, 1.0, 3, 1), g('duskpriest', 2, 2.4, 6, 1)], { boss: true, hint: '双路并进：别让后排祭司把两路都奶起来' }),
+      w([g('scorpion', 8, 0.8, 0, 1), g('sandguard', 6, 0.92, 2, 0), g('duskpriest', 2, 2.4, 4, 0)]),
+      w([g('sandguard', 8, 0.88, 0, 0), g('scorpion', 5, 0.85, 2, 1), g('duskpriest', 2, 2.4, 4, 1)]),
+      w([g('scorpion', 9, 0.78, 0, 1), g('sandguard', 7, 0.9, 2, 0), g('duskpriest', 2, 2.4, 5, 1), g('scorpion', 2, 1.0, 8, 0)]),
+      w([g('sandguard', 9, 0.85, 0, 0), g('scorpion', 6, 0.82, 2, 1), g('duskpriest', 3, 2.3, 4, 0)]),
+      w([g('scorpion', 10, 0.75, 0, 1), g('sandguard', 8, 0.86, 2, 0), g('duskpriest', 2, 2.4, 5, 0), g('duskpriest', 1, 1, 8, 1)]),
+      w([g('sandguard', 10, 0.82, 0, 0), g('scorpion', 7, 0.8, 2, 1), g('duskpriest', 3, 2.3, 4, 1), g('scorpion', 2, 1.0, 8, 0)]),
+      w([g('scorpion', 10, 0.74, 0, 1), g('sandguard', 10, 0.84, 2, 0), g('duskpriest', 3, 2.3, 4, 0), g('duskpriest', 2, 2.4, 8, 1)], { boss: true, hint: '孤城总攻：两路同时压到中庭' }),
+    ],
+  },
+  {
+    id: 'l24', index: 23, region: 'dune', name: '沙海王庭', subtitle: '第二十四战 · 法老的孤城',
+    desc: '孤城最深处的宫殿从沙里完整地站了起来，金顶在残阳下亮得刺眼。沙海法老赫普图坐在金棺之上，身边的赤沙巨蝎尾针滴着沙。他身后，是第二座远火。',
+    story: [
+      { who: '赫普图', text: '你们看，太阳还在。孤城还在。寡人的子民，一个都没有走。' },
+      { who: '亚瑟', text: '可他们一整天都在等天黑。' },
+      { who: '赫普图', text: '……等天黑，又如何？至少他们还在。' },
+      { who: '莉薇娅', text: '让他们走吧，法老。日出不是终结——是第二天还能再点一次灯。' },
+    ],
+    theme: 'dune', map: MAPS.m24, startGold: 1480, lives: 20, prepTime: 20, rewardBase: 72, rewardStep: 10, rewardGold: 560,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '北侧沙道直通王庭深处，先在那里布防。法老护甲 13、魔抗 48%，会召唤赤沙巨蝎——兵营拖住，法师塔与灼烧持续输出。',
+    waves: [
+      w([g('sandguard', 4, 1.1, 0, 0), g('scorpion', 3, 0.95, 2, 1)]),
+      w([g('scorpion', 5, 0.9, 0, 1), g('sandguard', 4, 1.05, 0, 0), g('duskpriest', 1, 1, 5, 0)]),
+      w([g('sandguard', 6, 0.98, 0, 0), g('scorpion', 3, 0.9, 3, 1)]),
+      w([g('scorpion', 6, 0.88, 0, 1), g('sandguard', 5, 1.0, 2, 0), g('duskpriest', 2, 2.4, 4, 0)]),
+      w([g('sandguard', 7, 0.94, 0, 0), g('scorpion', 4, 0.88, 2, 1), g('duskpriest', 1, 1, 5, 1)]),
+      w([g('scorpion', 8, 0.82, 0, 1), g('sandguard', 6, 0.95, 2, 0), g('duskpriest', 2, 2.4, 4, 0)]),
+      w([g('sandguard', 8, 0.9, 0, 0), g('scorpion', 5, 0.85, 2, 1), g('duskpriest', 2, 2.4, 5, 1)]),
+      w([g('scorpion', 9, 0.78, 0, 1), g('sandguard', 7, 0.92, 2, 0), g('duskpriest', 2, 2.4, 4, 0)]),
+      w([g('sandguard', 10, 0.85, 0, 0), g('scorpion', 5, 0.84, 2, 1), g('duskpriest', 3, 2.3, 4, 1)]),
+      w([g('scorpion', 10, 0.76, 0, 1), g('sandguard', 8, 0.88, 2, 0), g('duskpriest', 3, 2.3, 4, 0)]),
+      w([g('sandguard', 11, 0.82, 0, 0), g('scorpion', 7, 0.8, 2, 1), g('duskpriest', 3, 2.3, 4, 1)]),
+      w([g('scorpion', 11, 0.74, 0, 1), g('sandguard', 10, 0.84, 2, 0), g('duskpriest', 3, 2.3, 5, 0)]),
+      w([g('sandguard', 12, 0.8, 0, 0), g('scorpion', 8, 0.78, 2, 1), g('duskpriest', 4, 2.2, 4, 1)], { boss: true, hint: '法老禁卫：双祭司群在后排同时吟唱' }),
+      w([g('boss8', 1, 1, 2, 0, 0.5), g('scorpion', 6, 0.85, 4, 1), g('sandguard', 4, 1.0, 6, 0), g('duskpriest', 2, 2.4, 8, 1)], { boss: true, hint: '沙海法老的投影：只有本体一半力量' }),
+      w([g('boss8', 1, 1, 2, 0), g('scorpion', 8, 0.82, 4, 1), g('sandguard', 6, 0.95, 6, 0), g('duskpriest', 3, 2.3, 8, 1)], { boss: true, hint: '终战：沙海法老·赫普图 · 护甲 13 / 魔抗 48%，半血狂暴' }),
+    ],
+  },
+  // ======================================================== ACT IX · 永冻冰原
+  {
+    id: 'l25', index: 24, region: 'glacier', name: '冰河渡口', subtitle: '第二十五战 · 霜歌初起',
+    desc: '越过大漠，寒潮在一个晚上里冻住了整条河。冰壳行尸踩着蓝白色的冰面缓缓走来，霜影贴着雪地呼啸而过，冻原长毛象在远处发出一声悠长的低鸣。',
+    story: [
+      { text: '风忽然变冷了。沙粒在脚下凝成了白色的晶。' },
+      { who: '塞拉', text: '又一颗星灭了……就在正北。' },
+      { who: '卡珊', text: '第三座远火在永冻冰原的冰穹下面。那里的雪，三百年没有化过。' },
+    ],
+    theme: 'glacier', map: MAPS.m25, startGold: 1500, lives: 20, prepTime: 18, rewardBase: 72, rewardStep: 10, rewardGold: 510,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '霜影飞行且魔抗 50%，必须靠弓箭塔与游侠；长毛象生命极高且半血狂暴，用兵营卡在弯道再集火。',
+    waves: [
+      w([g('icehusk', 4, 1.15)]),
+      w([g('icehusk', 3, 1.1), g('frostshade', 3, 1.0, 3)]),
+      w([g('frostshade', 5, 0.95), g('icehusk', 3, 1.05, 3)]),
+      w([g('icehusk', 5, 1.05), g('frostshade', 3, 0.98, 3)]),
+      w([g('frostshade', 5, 0.92), g('icehusk', 4, 1.02, 2), g('mammoth', 1, 1, 6)]),
+      w([g('icehusk', 6, 0.98), g('frostshade', 4, 0.95, 3)]),
+      w([g('mammoth', 2, 2.4), g('frostshade', 6, 0.88, 2), g('icehusk', 3, 1.02, 4)], { boss: true, hint: '冻原长毛象半血狂暴：用兵营拖住，陨星审判留给它' }),
+      w([g('icehusk', 7, 0.92), g('frostshade', 5, 0.9, 2)]),
+      w([g('frostshade', 8, 0.85), g('icehusk', 6, 0.95, 2), g('mammoth', 1, 1, 6)]),
+      w([g('icehusk', 8, 0.9), g('frostshade', 5, 0.88, 2), g('mammoth', 1, 1, 5)]),
+      w([g('mammoth', 2, 2.3), g('icehusk', 6, 0.94, 2), g('frostshade', 5, 0.88, 4)]),
+      w([g('icehusk', 9, 0.86), g('frostshade', 7, 0.82, 2), g('mammoth', 1, 1, 6)]),
+      w([g('mammoth', 3, 2.2), g('frostshade', 7, 0.8, 2), g('icehusk', 7, 0.88, 4)], { boss: true, hint: '霜牙谷总攻：长毛象结伴而来' }),
+    ],
+  },
+  {
+    id: 'l26', index: 25, region: 'glacier', name: '霜牙谷', subtitle: '第二十六战 · 雪原的牙',
+    desc: '两排冰峰像巨兽的獠牙一样夹着一条雪谷。霜影会从两侧冰壁上俯冲下来，长毛象群踏碎了谷底的冰河——两条雪道在谷心汇合。',
+    story: [
+      { text: '冰壁上的裂缝会动。仔细看，是霜影贴着雪面滑了过去。' },
+      { who: '莱拉', text: '它们从两边一起下来。谷心那个风口，是必经之路。' },
+      { who: '亚瑟', text: '让它们有来无回。' },
+    ],
+    theme: 'glacier', map: MAPS.m26, startGold: 1540, lives: 20, prepTime: 18, rewardBase: 74, rewardStep: 10, rewardGold: 530,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '两条雪道在霜牙谷心汇合。对空火力放在谷心能覆盖两路霜影，兵营放在汇合后的直道上拖住长毛象。',
+    waves: [
+      w([g('icehusk', 4, 1.1, 0, 0), g('frostshade', 2, 1.0, 3, 1)]),
+      w([g('frostshade', 4, 0.95, 0, 1), g('icehusk', 4, 1.08, 0, 0)]),
+      w([g('icehusk', 5, 1.0, 0, 0), g('frostshade', 3, 0.95, 2, 0), g('mammoth', 1, 1, 6, 1)]),
+      w([g('frostshade', 6, 0.9, 0, 1), g('icehusk', 4, 1.02, 2, 0)]),
+      w([g('mammoth', 1, 1, 0, 1), g('icehusk', 6, 0.96, 2, 0), g('frostshade', 4, 0.92, 4, 1)]),
+      w([g('icehusk', 7, 0.92, 0, 0), g('frostshade', 5, 0.88, 2, 1), g('mammoth', 1, 1, 7, 0)]),
+      w([g('frostshade', 6, 0.88, 0, 0), g('icehusk', 5, 0.96, 2, 0), g('mammoth', 2, 2.4, 4, 1), g('frostshade', 2, 1.0, 8, 1)], { boss: true, hint: '两路同时压上：谷心与出口都不能空' }),
+      w([g('icehusk', 8, 0.9, 0, 0), g('frostshade', 6, 0.85, 3, 1), g('mammoth', 1, 1, 7, 1)]),
+      w([g('frostshade', 9, 0.82, 0, 1), g('icehusk', 7, 0.9, 2, 0), g('mammoth', 1, 1, 6, 0)]),
+      w([g('icehusk', 9, 0.86, 0, 0), g('mammoth', 2, 2.3, 3, 1), g('frostshade', 5, 0.85, 5, 0)]),
+      w([g('frostshade', 10, 0.8, 0, 1), g('icehusk', 8, 0.88, 2, 0), g('mammoth', 1, 1, 7, 1)]),
+      w([g('mammoth', 2, 2.3, 0, 1), g('icehusk', 9, 0.86, 2, 0), g('frostshade', 7, 0.82, 5, 1)]),
+      w([g('icehusk', 10, 0.84, 0, 0), g('frostshade', 8, 0.8, 3, 1), g('mammoth', 2, 2.2, 6, 0)]),
+      w([g('mammoth', 2, 2.2, 0, 0), g('frostshade', 9, 0.8, 2, 1), g('icehusk', 9, 0.84, 4, 0), g('frostshade', 2, 1.0, 9, 1)], { boss: true, hint: '霜牙谷总攻：双路长毛象与霜影齐至' }),
+    ],
+  },
+  {
+    id: 'l27', index: 26, region: 'glacier', name: '冰穹之下', subtitle: '第二十七战 · 永冬之心',
+    desc: '冰穹像一口倒扣的巨碗罩在冰原尽头，穹顶之下封着第三座远火，淡蓝色的火苗在冰里一动不动。永冬巨像凛霜立在穹心，它的胸腔里透出一点微弱的暖光。',
+    story: [
+      { who: '凛霜', text: '……冷。看守。冷。看守。' },
+      { who: '莉薇娅', text: '它不是在守火。它是在替所有人记住暖——只是记得太久了，把自己也冻住了。' },
+      { who: '亚瑟', text: '那就把暖还给它。' },
+      { who: '卡珊', text: '第三座远火就在它身后。击碎冰穹，火会自己醒来。' },
+    ],
+    theme: 'glacier', map: MAPS.m27, startGold: 1580, lives: 20, prepTime: 20, rewardBase: 76, rewardStep: 11, rewardGold: 600,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '北侧冰缝直插穹心，路程极短，先用兵营与箭塔封住出口。凛霜护甲 14、魔抗 50%——真实伤害技能与法师塔是主力。',
+    waves: [
+      w([g('icehusk', 3, 1.05, 0, 0), g('frostshade', 2, 0.95, 3, 0)]),
+      w([g('icehusk', 4, 1.0, 0, 1), g('frostshade', 3, 0.92, 0, 0), g('icehusk', 3, 1.0, 2, 0)]),
+      w([g('icehusk', 5, 0.95, 0, 0), g('frostshade', 3, 0.9, 3, 0)]),
+      w([g('mammoth', 1, 1, 0, 0), g('icehusk', 4, 0.96, 2, 1), g('frostshade', 3, 0.9, 4, 0)]),
+      w([g('icehusk', 5, 0.92, 0, 0), g('frostshade', 5, 0.86, 2, 0), g('icehusk', 3, 0.96, 2, 1), g('mammoth', 1, 1, 7, 0)]),
+      w([g('icehusk', 6, 0.9, 0, 0), g('frostshade', 4, 0.86, 2, 0), g('mammoth', 1, 1, 6, 1)]),
+      w([g('mammoth', 2, 2.3, 0, 0), g('frostshade', 5, 0.82, 2, 0), g('icehusk', 5, 0.92, 4, 1)], { boss: true, hint: '冰穹守卫：长毛象开路，霜影压后' }),
+      w([g('icehusk', 7, 0.86, 0, 0), g('frostshade', 5, 0.82, 2, 0), g('mammoth', 1, 1, 7, 1)]),
+      w([g('frostshade', 8, 0.78, 0, 0), g('icehusk', 6, 0.88, 2, 0), g('mammoth', 1, 1, 7, 1)]),
+      w([g('icehusk', 8, 0.84, 0, 0), g('mammoth', 2, 2.2, 3, 1), g('frostshade', 5, 0.8, 5, 0)]),
+      w([g('frostshade', 9, 0.76, 0, 0), g('icehusk', 7, 0.86, 2, 0), g('mammoth', 2, 2.2, 5, 1)]),
+      w([g('mammoth', 2, 2.1, 0, 0), g('icehusk', 8, 0.84, 2, 0), g('frostshade', 6, 0.8, 5, 0)]),
+      w([g('icehusk', 8, 0.82, 0, 0), g('frostshade', 7, 0.76, 2, 0), g('mammoth', 2, 2.1, 5, 1)], { boss: true, hint: '冰穹前的最后一波' }),
+      w([g('boss9', 1, 1, 2, 0, 0.5), g('icehusk', 4, 0.95, 4, 0), g('frostshade', 4, 0.86, 6, 0), g('mammoth', 1, 1, 8, 1)], { boss: true, hint: '永冬巨像的投影：只有本体一半力量' }),
+      w([g('boss9', 1, 1, 2, 0), g('icehusk', 5, 0.92, 4, 0), g('frostshade', 5, 0.84, 6, 0), g('mammoth', 2, 2.2, 8, 1)], { boss: true, hint: '终战：永冬巨像·凛霜 · 护甲 14 / 魔抗 50%，半血狂暴' }),
+    ],
+  },
+  // ======================================================== ACT X · 晶簇秘境
+  {
+    id: 'l28', index: 27, region: 'crystal', name: '晶簇回廊', subtitle: '第二十八战 · 会回声的森林',
+    desc: '冰穹裂开一道缝，缝里长出一片紫黑色的晶体森林。晶簇从地面一直长到穹顶，每走一步都有回声在晶面之间弹来弹去。晶屑虫在脚下沙沙作响，宝石瞳怪悬在半空，一动不动地盯着来客。',
+    story: [
+      { text: '所有的晶体都在微微发光，像是无数只半睁的眼睛。' },
+      { who: '塞拉', text: '这里的星光是向下流的……晶核在吸天上的光。' },
+      { who: '卡珊', text: '第四座远火就长在晶核里。小心，这些东西会「学」你的样子。' },
+    ],
+    theme: 'crystal', map: MAPS.m28, startGold: 1600, lives: 20, prepTime: 18, rewardBase: 76, rewardStep: 10, rewardGold: 550,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '晶屑虫数量极多，火炮塔的范围伤害最划算；宝石瞳怪是飞行单位，晶甲卫士双抗极高，需要灼烧与真实伤害。',
+    waves: [
+      w([g('shardling', 14, 0.45)]),
+      w([g('shardling', 12, 0.45), g('gemeye', 2, 1.3, 3)]),
+      w([g('crystalwarden', 2, 1.7), g('shardling', 10, 0.48, 2)]),
+      w([g('gemeye', 4, 1.2), g('shardling', 14, 0.45, 2)]),
+      w([g('crystalwarden', 3, 1.6), g('gemeye', 4, 1.15, 2), g('shardling', 10, 0.5, 4)]),
+      w([g('shardling', 22, 0.4), g('gemeye', 5, 1.1, 2), g('crystalwarden', 1, 1, 5)]),
+      w([g('crystalwarden', 4, 1.55), g('gemeye', 5, 1.1, 2), g('shardling', 14, 0.46, 4)], { boss: true, hint: '晶甲卫士双抗极高：优先用灼烧与真实伤害处理' }),
+      w([g('gemeye', 8, 1.0), g('shardling', 18, 0.42, 2), g('crystalwarden', 2, 1.6, 6)]),
+      w([g('crystalwarden', 4, 1.5), g('shardling', 20, 0.4, 2), g('gemeye', 5, 1.05, 4)]),
+      w([g('gemeye', 10, 0.95), g('shardling', 22, 0.38, 2), g('crystalwarden', 3, 1.55, 5)]),
+      w([g('crystalwarden', 5, 1.45), g('gemeye', 8, 0.98, 2), g('shardling', 16, 0.42, 4)]),
+      w([g('shardling', 26, 0.36), g('crystalwarden', 4, 1.5, 2), g('gemeye', 8, 0.95, 5)]),
+      w([g('crystalwarden', 6, 1.4), g('gemeye', 9, 0.92, 2), g('shardling', 18, 0.4, 4)], { boss: true, hint: '晶簇回廊总攻：卫士成排，瞳怪压后' }),
+    ],
+  },
+  {
+    id: 'l29', index: 28, region: 'crystal', name: '晶核裂谷', subtitle: '第二十九战 · 千万只眼睛',
+    desc: '回廊尽头是一道深不见底的裂谷，裂缝两侧的晶壁上嵌满了半睁的竖瞳。两条晶桥从裂谷两端伸向中央的晶核平台，宝石瞳怪会从任意一侧浮上来。',
+    story: [
+      { text: '裂谷里没有风。可所有的竖瞳，都在同一刻转向了同一个方向。' },
+      { who: '莱拉', text: '它们在看我们……不对，是在看我们身后的火。' },
+      { who: '亚瑟', text: '那就让它们看清楚。' },
+    ],
+    theme: 'crystal', map: MAPS.m29, startGold: 1640, lives: 20, prepTime: 18, rewardBase: 78, rewardStep: 11, rewardGold: 570,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '两条晶桥在晶核平台汇合。平台之后是火力重叠区；宝石瞳怪数量多，别把全部输出都压在单一伤害类型上。',
+    waves: [
+      w([g('shardling', 12, 0.46, 0, 0), g('gemeye', 2, 1.3, 3, 1)]),
+      w([g('crystalwarden', 2, 1.7, 0, 0), g('shardling', 12, 0.46, 2, 1)]),
+      w([g('gemeye', 5, 1.15, 0, 1), g('shardling', 14, 0.44, 2, 0), g('crystalwarden', 1, 1, 5, 0)]),
+      w([g('shardling', 18, 0.4, 0, 0), g('gemeye', 4, 1.15, 2, 1), g('crystalwarden', 1, 1, 5, 1)]),
+      w([g('crystalwarden', 3, 1.6, 0, 0), g('gemeye', 5, 1.1, 2, 1), g('shardling', 14, 0.45, 3, 0)]),
+      w([g('gemeye', 8, 1.0, 0, 1), g('shardling', 20, 0.38, 2, 0), g('crystalwarden', 2, 1.6, 6, 0)]),
+      w([g('crystalwarden', 3, 1.55, 0, 0), g('gemeye', 4, 1.1, 2, 0), g('crystalwarden', 2, 1.6, 4, 1), g('gemeye', 4, 1.1, 6, 1)], { boss: true, hint: '两桥同时压上：晶核平台前后都要有塔' }),
+      w([g('shardling', 24, 0.36, 0, 0), g('gemeye', 7, 1.0, 2, 1), g('crystalwarden', 2, 1.6, 5, 1)]),
+      w([g('crystalwarden', 4, 1.5, 0, 0), g('shardling', 20, 0.38, 2, 1), g('gemeye', 6, 1.0, 4, 0)]),
+      w([g('gemeye', 9, 0.95, 0, 1), g('crystalwarden', 3, 1.55, 2, 0), g('shardling', 22, 0.36, 5, 0)]),
+      w([g('shardling', 26, 0.35, 0, 0), g('crystalwarden', 4, 1.5, 2, 1), g('gemeye', 7, 0.98, 4, 1)]),
+      w([g('crystalwarden', 5, 1.45, 0, 0), g('gemeye', 8, 0.95, 2, 1), g('shardling', 20, 0.36, 4, 0)]),
+      w([g('gemeye', 10, 0.92, 0, 1), g('shardling', 24, 0.34, 2, 0), g('crystalwarden', 4, 1.5, 5, 1)]),
+      w([g('crystalwarden', 4, 1.45, 0, 0), g('crystalwarden', 3, 1.5, 3, 1), g('gemeye', 8, 0.95, 4, 1), g('shardling', 16, 0.38, 6, 0)], { boss: true, hint: '晶核裂谷总攻：两桥的卫士同时抵达平台' }),
+    ],
+  },
+  {
+    id: 'l30', index: 29, region: 'crystal', name: '晶核之座', subtitle: '第三十战 · 深渊的看门人',
+    desc: '晶核平台中央悬着一颗缓缓搏动的紫色晶体，第四座远火就封在晶核正中。晶核守卫棱光从千万片晶面中站了起来，每一片晶面里都映着同一个持剑的人。',
+    story: [
+      { who: '棱光', text: '……不能……再往里了。' },
+      { who: '亚瑟', text: '里面有什么？' },
+      { who: '棱光', text: '……什么也没有。只有晶核在长。可我……得守着。' },
+      { who: '塞拉', text: '它不是敌人，亚瑟。它是这座秘境唯一还在做梦的东西。' },
+    ],
+    theme: 'crystal', map: MAPS.m30, startGold: 1680, lives: 20, prepTime: 20, rewardBase: 80, rewardStep: 11, rewardGold: 640,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '北侧晶道直插晶核，路程很短，先用兵营与对空塔封住。棱光魔抗高达 60% 并会召唤宝石瞳怪——物理输出与对空火力缺一不可。',
+    waves: [
+      w([g('shardling', 12, 0.45, 0, 0), g('gemeye', 1, 1.25, 3, 0)]),
+      w([g('crystalwarden', 2, 1.6, 0, 0), g('shardling', 10, 0.46, 2, 0)]),
+      w([g('gemeye', 3, 1.1, 0, 0), g('shardling', 12, 0.42, 0, 0), g('crystalwarden', 1, 1, 5, 1)]),
+      w([g('crystalwarden', 2, 1.55, 0, 0), g('gemeye', 4, 1.06, 2, 0), g('shardling', 8, 0.46, 4, 0), g('crystalwarden', 1, 1, 5, 1)]),
+      w([g('shardling', 16, 0.4, 0, 0), g('gemeye', 4, 1.04, 2, 0), g('crystalwarden', 2, 1.55, 5, 1)]),
+      w([g('crystalwarden', 3, 1.5, 0, 0), g('gemeye', 5, 1.0, 2, 0), g('shardling', 12, 0.42, 4, 0)]),
+      w([g('crystalwarden', 3, 1.5, 0, 0), g('gemeye', 5, 1.0, 2, 0), g('shardling', 12, 0.42, 4, 0)]),
+      w([g('gemeye', 6, 0.96, 0, 0), g('crystalwarden', 3, 1.5, 2, 0), g('shardling', 14, 0.4, 4, 0)]),
+      w([g('crystalwarden', 4, 1.46, 0, 0), g('shardling', 16, 0.38, 2, 0), g('gemeye', 5, 0.96, 4, 0)]),
+      w([g('shardling', 18, 0.36, 0, 0), g('crystalwarden', 4, 1.46, 2, 0), g('gemeye', 6, 0.94, 4, 0)]),
+      w([g('crystalwarden', 4, 1.42, 0, 0), g('gemeye', 6, 0.92, 2, 0), g('shardling', 14, 0.38, 4, 0)]),
+      w([g('gemeye', 8, 0.9, 0, 0), g('crystalwarden', 4, 1.44, 2, 0), g('shardling', 16, 0.36, 4, 0)]),
+      w([g('crystalwarden', 5, 1.4, 0, 0), g('shardling', 18, 0.34, 2, 0), g('gemeye', 7, 0.92, 4, 0)], { boss: true, hint: '晶核前的最后一波' }),
+      w([g('boss10', 1, 1, 2, 0, 0.5), g('crystalwarden', 2, 1.55, 4, 0), g('gemeye', 4, 1.02, 5, 0), g('shardling', 8, 0.42, 7, 0)], { boss: true, hint: '晶核守卫的投影：只有本体一半力量' }),
+      w([g('boss10', 1, 1, 2, 0), g('crystalwarden', 3, 1.5, 4, 0), g('gemeye', 5, 0.98, 5, 0), g('shardling', 10, 0.4, 7, 0)], { boss: true, hint: '终战：晶核守卫·棱光 · 护甲 14 / 魔抗 50%，半血狂暴' }),
+    ],
+  },
+  // ======================================================== ACT XI · 浮空群岛
+  {
+    id: 'l31', index: 30, region: 'sky', name: '断桥云渡', subtitle: '第三十一战 · 云海之上',
+    desc: '晶核的光芒散尽后，脚下的大地忽然消失了——只剩一条悬在云海之上的断桥。逐风鹰身女妖在桥索之间穿梭，云海骑士踏着雷光，从桥的另一端缓缓走来。',
+    story: [
+      { text: '桥下是翻涌的云海，抬头却是万丈星空。' },
+      { who: '卡珊', text: '第五座远火悬在浮空群岛最高的地方。要想到那里，得先过云门。' },
+      { who: '凯尔', text: '云门啊……我小时候在那儿掏过鹰巢。走吧，我带路。' },
+    ],
+    theme: 'sky', map: MAPS.m31, startGold: 1700, lives: 20, prepTime: 18, rewardBase: 80, rewardStep: 11, rewardGold: 590,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '断桥前半段以重甲的云海骑士为主，先用法师塔与灼烧破防；鹰身女妖成群出现时，对空火力必须已经就位。',
+    waves: [
+      w([g('cloudknight', 2, 1.5), g('harpy', 2, 0.95, 3)]),
+      w([g('cloudknight', 2, 1.45), g('harpy', 3, 0.9, 3)]),
+      w([g('cloudknight', 3, 1.4), g('harpy', 3, 0.88, 3)]),
+      w([g('cloudknight', 2, 1.42), g('harpy', 5, 0.82, 2), g('stormcaller', 1, 1, 6)]),
+      w([g('cloudknight', 3, 1.36), g('harpy', 4, 0.84, 2), g('stormcaller', 1, 1, 6)]),
+      w([g('cloudknight', 3, 1.34), g('harpy', 6, 0.78, 2), g('stormcaller', 1, 1, 6)]),
+      w([g('cloudknight', 4, 1.28), g('harpy', 5, 0.8, 2), g('stormcaller', 1, 1, 6)], { boss: true, hint: '云海骑士开路、女妖压后：留好范围技能清女妖' }),
+      w([g('cloudknight', 4, 1.26), g('harpy', 5, 0.78, 2), g('stormcaller', 1, 1, 6)]),
+      w([g('cloudknight', 4, 1.24), g('harpy', 7, 0.72, 2), g('stormcaller', 2, 2.3, 5)]),
+      w([g('cloudknight', 5, 1.2), g('harpy', 6, 0.74, 2), g('stormcaller', 2, 2.3, 5)]),
+      w([g('cloudknight', 4, 1.22), g('harpy', 8, 0.68, 2), g('stormcaller', 2, 2.3, 5)]),
+      w([g('cloudknight', 5, 1.18), g('harpy', 8, 0.66, 2), g('stormcaller', 2, 2.3, 5)]),
+      w([g('cloudknight', 5, 1.15), g('harpy', 10, 0.6, 2), g('stormcaller', 3, 2.2, 5)], { boss: true, hint: '断桥总攻：女妖遮天，骑士压桥' }),
+    ],
+  },
+  {
+    id: 'l32', index: 31, region: 'sky', name: '雷池浮岛', subtitle: '第三十二战 · 踏雷而行',
+    desc: '断桥通向一座被雷云环绕的浮岛。岛上的雷池翻滚着紫白色的电光，云海骑士在雷光里列阵，唤雷祭司的祷声让整片云层都压低了三分。两条雷桥从浮岛两侧伸向云门。',
+    story: [
+      { text: '脚下的浮石在微微震动，雷光顺着铁链一节一节往下爬。' },
+      { who: '塞拉', text: '雷云里有东西在回应我的星火……它不欢迎我们。' },
+      { who: '凯尔', text: '飓霆老爷子脾气不好，但讲道理。只要你别先掉下去。' },
+    ],
+    theme: 'sky', map: MAPS.m32, startGold: 1740, lives: 20, prepTime: 18, rewardBase: 82, rewardStep: 11, rewardGold: 610,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '两条雷桥在浮岛中央汇合，主力塔群放在汇合点之后；唤雷祭司会给整队回血，优先用范围技能清掉。',
+    waves: [
+      w([g('cloudknight', 2, 1.48, 0, 0), g('harpy', 2, 0.95, 3, 1)]),
+      w([g('cloudknight', 2, 1.45, 0, 1), g('harpy', 3, 0.9, 2, 0)]),
+      w([g('cloudknight', 2, 1.42, 0, 0), g('harpy', 4, 0.84, 2, 1), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 3, 1.38, 0, 0), g('harpy', 4, 0.84, 2, 1), g('stormcaller', 1, 1, 6, 1)]),
+      w([g('cloudknight', 3, 1.36, 0, 1), g('harpy', 5, 0.8, 2, 0), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 4, 1.3, 0, 0), g('harpy', 5, 0.78, 2, 1), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 3, 1.34, 0, 0), g('harpy', 3, 0.82, 2, 0), g('cloudknight', 2, 1.4, 3, 1), g('harpy', 3, 0.82, 5, 1)], { boss: true, hint: '两桥同时压上：汇合点之后才是火力重叠区' }),
+      w([g('cloudknight', 4, 1.28, 0, 0), g('harpy', 6, 0.74, 2, 1), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 4, 1.26, 0, 1), g('harpy', 7, 0.72, 2, 0), g('stormcaller', 2, 2.3, 5, 1)]),
+      w([g('cloudknight', 5, 1.22, 0, 0), g('harpy', 7, 0.7, 2, 1), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 4, 1.22, 0, 0), g('harpy', 9, 0.66, 2, 1), g('stormcaller', 2, 2.3, 5, 1)]),
+      w([g('cloudknight', 5, 1.2, 0, 1), g('harpy', 8, 0.66, 2, 0), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 5, 1.16, 0, 0), g('harpy', 10, 0.6, 2, 1), g('stormcaller', 3, 2.2, 5, 0)]),
+      w([g('cloudknight', 5, 1.14, 0, 0), g('harpy', 9, 0.62, 2, 1), g('stormcaller', 3, 2.2, 4, 1), g('cloudknight', 1, 1, 8, 0)], { boss: true, hint: '雷池总攻：双桥的骑士与女妖一起抵达' }),
+    ],
+  },
+  {
+    id: 'l33', index: 32, region: 'sky', name: '云门', subtitle: '第三十三战 · 雷云领主',
+    desc: '雷池尽头，两座云峰之间悬着一道由雷光织成的巨门。雷云领主飓霆立于云门之巅，身后的雷电像披风一样垂下。第五座远火的光芒，就从门后透出来。',
+    story: [
+      { who: '飓霆', text: '一千年了。走过来的人很多，走过去的一个也没有。' },
+      { who: '亚瑟', text: '我不是要走过去。我是来请门后的火，去照亮别的地方。' },
+      { who: '飓霆', text: '……那就让我看看，你的火够不够亮。' },
+      { who: '凯尔', text: '老爷子，这回我可带了个像样的对手来！' },
+    ],
+    theme: 'sky', map: MAPS.m33, startGold: 1780, lives: 20, prepTime: 20, rewardBase: 84, rewardStep: 12, rewardGold: 680,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '北侧云隙直插云门中段，务必第一时间布防。飓霆护甲 15、魔抗 52%，召唤鹰身女妖群——把陨星审判留给女妖。',
+    waves: [
+      w([g('cloudknight', 2, 1.45, 0, 0), g('harpy', 2, 0.92, 3, 0)]),
+      w([g('cloudknight', 2, 1.42, 0, 1), g('harpy', 2, 0.88, 2, 0)]),
+      w([g('cloudknight', 2, 1.36, 0, 0), g('harpy', 3, 0.86, 2, 0), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 3, 1.34, 0, 0), g('harpy', 3, 0.84, 2, 0), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 3, 1.32, 0, 0), g('harpy', 4, 0.8, 2, 0), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 3, 1.28, 0, 1), g('harpy', 4, 0.78, 2, 0), g('stormcaller', 1, 1, 6, 0)]),
+      w([g('cloudknight', 4, 1.26, 0, 0), g('harpy', 4, 0.78, 2, 0), g('stormcaller', 1, 1, 5, 0)]),
+      w([g('cloudknight', 4, 1.24, 0, 0), g('harpy', 5, 0.74, 2, 0), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 4, 1.2, 0, 1), g('harpy', 5, 0.74, 2, 0), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 4, 1.2, 0, 0), g('harpy', 6, 0.7, 2, 0), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 5, 1.18, 0, 0), g('harpy', 6, 0.7, 2, 0), g('stormcaller', 2, 2.3, 5, 0)]),
+      w([g('cloudknight', 5, 1.16, 0, 0), g('harpy', 7, 0.66, 2, 0), g('stormcaller', 2, 2.3, 5, 1)]),
+      w([g('cloudknight', 5, 1.12, 0, 0), g('harpy', 7, 0.64, 2, 0), g('stormcaller', 3, 2.2, 5, 0)], { boss: true, hint: '云门前的最后一波' }),
+      w([g('boss11', 1, 1, 2, 0, 0.5), g('harpy', 4, 0.8, 4, 0), g('cloudknight', 2, 1.3, 6, 0), g('stormcaller', 2, 2.3, 8, 1)], { boss: true, hint: '雷云领主的投影：只有本体一半力量' }),
+      w([g('boss11', 1, 1, 2, 0), g('harpy', 5, 0.74, 4, 0), g('cloudknight', 3, 1.24, 6, 0), g('stormcaller', 2, 2.3, 8, 1)], { boss: true, hint: '终战：雷云领主·飓霆 · 护甲 15 / 魔抗 52%，半血狂暴' }),
+    ],
+  },
+  // ======================================================== ACT XII · 星陨天穹
+  {
+    id: 'l34', index: 33, region: 'astral', name: '星陨回廊', subtitle: '第三十四战 · 落进夜里的火',
+    desc: '穿过云门，脚下不再有云，只有一条由星屑铺成的长廊。陨星幼体像下雨一样从穹顶坠落，虚空祭司立在星碑之间低语，陨星巨像拖着长长的焰尾缓缓走过。',
+    story: [
+      { text: '这里没有天，也没有地。只有一条发光的走廊，通向星空最深处。' },
+      { who: '塞拉', text: '所有的星都在往那边掉……不，是被吸过去的。' },
+      { who: '卡珊', text: '第六座远火就在路的尽头。也是最后一座。' },
+    ],
+    theme: 'astral', map: MAPS.m34, startGold: 1800, lives: 20, prepTime: 18, rewardBase: 84, rewardStep: 11, rewardGold: 630,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '陨星巨像生命高、护甲高，用兵营与灼烧拖住；陨星幼体成群飞行，别让对空出现空档；虚空祭司魔抗 55%，优先用物理爆发点杀。',
+    waves: [
+      w([g('meteorite', 1, 1, 0), g('starling', 4, 0.72, 3)]),
+      w([g('meteorite', 1, 1, 0), g('starling', 6, 0.66, 2), g('voidpriest', 1, 1, 6)]),
+      w([g('meteorite', 2, 2.3, 0), g('starling', 4, 0.72, 3)]),
+      w([g('meteorite', 1, 1, 0), g('starling', 8, 0.62, 2), g('voidpriest', 1, 1, 6)]),
+      w([g('meteorite', 2, 2.3, 0), g('starling', 6, 0.66, 2), g('voidpriest', 1, 1, 6)]),
+      w([g('meteorite', 1, 1, 0), g('starling', 10, 0.58, 2), g('voidpriest', 2, 2.3, 5)]),
+      w([g('meteorite', 2, 2.2, 0), g('starling', 8, 0.6, 2), g('voidpriest', 2, 2.3, 5)], { boss: true, hint: '虚空祭司在后方大量治疗：用真实伤害与物理爆发优先点杀' }),
+      w([g('meteorite', 2, 2.2, 0), g('starling', 8, 0.6, 2), g('voidpriest', 2, 2.3, 5)]),
+      w([g('meteorite', 2, 2.2, 0), g('starling', 10, 0.56, 2), g('voidpriest', 2, 2.3, 5)]),
+      w([g('meteorite', 3, 2.1, 0), g('starling', 8, 0.58, 2), g('voidpriest', 2, 2.3, 5)]),
+      w([g('meteorite', 2, 2.2, 0), g('starling', 12, 0.54, 2), g('voidpriest', 3, 2.2, 5)]),
+      w([g('meteorite', 3, 2.05, 0), g('starling', 10, 0.56, 2), g('voidpriest', 3, 2.2, 5)]),
+      w([g('meteorite', 3, 2.0, 0), g('starling', 12, 0.52, 2), g('voidpriest', 3, 2.2, 5)], { boss: true, hint: '星陨回廊总攻：巨像踏星而来' }),
+    ],
+  },
+  {
+    id: 'l35', index: 34, region: 'astral', name: '群星之墓', subtitle: '第三十五战 · 熄灭的名字',
+    desc: '回廊两侧立满了星碑，每一块碑上都刻着一颗已经熄灭的星。两条星桥从碑林两头通向墓心，虚空祭司的祷声在碑面之间来回碰撞，像有无数人在替群星念诵悼词。',
+    story: [
+      { text: '星碑上刻满了名字。越往深处走，碑面上的字越新。' },
+      { who: '莉薇娅', text: '这些……都是被「抱住」的星。' },
+      { who: '亚瑟', text: '那就别再添新的名字了。' },
+    ],
+    theme: 'astral', map: MAPS.m35, startGold: 1840, lives: 20, prepTime: 18, rewardBase: 86, rewardStep: 12, rewardGold: 650,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '两条星桥在墓心汇合。陨星巨像走得不快，把它留在火力圈里慢慢磨；虚空祭司成对出现时，用陨星审判一口气砸掉。',
+    waves: [
+      w([g('meteorite', 1, 1, 0, 0), g('starling', 4, 0.72, 3, 1)]),
+      w([g('meteorite', 1, 1, 0, 1), g('starling', 6, 0.66, 2, 0), g('voidpriest', 1, 1, 6, 0)]),
+      w([g('meteorite', 2, 2.3, 0, 0), g('starling', 5, 0.72, 3, 1)]),
+      w([g('meteorite', 1, 1, 0, 1), g('starling', 8, 0.62, 2, 0), g('voidpriest', 1, 1, 6, 1)]),
+      w([g('meteorite', 2, 2.3, 0, 0), g('starling', 7, 0.66, 2, 1), g('voidpriest', 1, 1, 6, 1)]),
+      w([g('meteorite', 2, 2.3, 0, 1), g('starling', 8, 0.6, 2, 0), g('voidpriest', 2, 2.3, 5, 1)]),
+      w([g('meteorite', 2, 2.2, 0, 0), g('voidpriest', 2, 2.3, 3, 0), g('meteorite', 1, 1, 4, 1), g('starling', 6, 0.64, 6, 1)], { boss: true, hint: '两桥同时压上：墓心之后是火力重叠区' }),
+      w([g('meteorite', 2, 2.2, 0, 0), g('starling', 9, 0.56, 2, 1), g('voidpriest', 2, 2.3, 5, 0)]),
+      w([g('meteorite', 3, 2.2, 0, 1), g('starling', 9, 0.56, 2, 0), g('voidpriest', 2, 2.3, 5, 1)]),
+      w([g('meteorite', 4, 2.1, 0, 0), g('starling', 8, 0.58, 2, 1), g('voidpriest', 3, 2.2, 5, 0)]),
+      w([g('meteorite', 2, 2.2, 0, 1), g('starling', 10, 0.54, 2, 0), g('voidpriest', 3, 2.2, 5, 0)]),
+      w([g('meteorite', 3, 2.05, 0, 0), g('starling', 9, 0.56, 2, 1), g('voidpriest', 3, 2.2, 5, 0)]),
+      w([g('meteorite', 4, 2.0, 0, 1), g('starling', 12, 0.52, 2, 0), g('voidpriest', 3, 2.2, 5, 1)]),
+      w([g('voidpriest', 3, 2.2, 0, 1), g('starling', 13, 0.52, 2, 0), g('meteorite', 3, 2.05, 4, 1), g('voidpriest', 2, 2.3, 9, 0)], { boss: true, hint: '群星之墓总攻：双桥的祭司与巨像同时抵达' }),
+    ],
+  },
+  {
+    id: 'l36', index: 35, region: 'astral', name: '蚀星之渊', subtitle: '第三十六战 · 远火与星穹',
+    desc: '六座远火汇成的光路在这里到了尽头。星穹像一块被凿穿的夜幕，缺口中央悬着一个蜷缩的巨大身影——蚀星之母阿丝特拉。她缓缓张开双臂，要把最后一簇火拥进怀里。',
+    story: [
+      { who: '阿丝特拉', text: '……冷。好冷。把火……给我。' },
+      { who: '亚瑟', text: '火不能给你。给了你，它就会灭。' },
+      { who: '阿丝特拉', text: '……那就一起冷着。一起，不要有光。' },
+      { who: '塞拉', text: '她不是要毁掉世界，亚瑟。她只是从没被人教会怎么取暖。' },
+      { who: '亚瑟', text: '那就教她。以烬火之名——把火，点给所有还冷着的人。' },
+    ],
+    theme: 'astral', map: MAPS.m36, startGold: 1880, lives: 20, prepTime: 20, rewardBase: 88, rewardStep: 12, rewardGold: 800,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '终局之战：北侧星隙直插中段，务必第一时间布防。阿丝特拉护甲 16、魔抗 55%，会召唤陨星幼体——物理法术两条输出线都要齐备，把陨星审判留给幼体群。',
+    waves: [
+      w([g('meteorite', 1, 1, 0, 0), g('starling', 3, 0.72, 3, 0)]),
+      w([g('meteorite', 1, 1, 0, 0), g('starling', 5, 0.66, 2, 0), g('voidpriest', 1, 1, 6, 0)]),
+      w([g('meteorite', 1, 1, 0, 1), g('voidpriest', 1, 1, 4, 0), g('starling', 4, 0.7, 3, 0)]),
+      w([g('meteorite', 1, 1.1, 0, 0), g('starling', 6, 0.64, 2, 0), g('voidpriest', 1, 1, 6, 0)]),
+      w([g('meteorite', 2, 2.2, 0, 0), g('starling', 5, 0.66, 2, 0), g('voidpriest', 1, 1, 6, 1)]),
+      w([g('meteorite', 2, 2.2, 0, 0), g('starling', 6, 0.62, 2, 0), g('voidpriest', 2, 2.3, 5, 1)]),
+      w([g('meteorite', 2, 2.1, 0, 0), g('starling', 7, 0.6, 2, 0), g('voidpriest', 2, 2.3, 5, 0)]),
+      w([g('meteorite', 2, 2.1, 0, 0), g('starling', 7, 0.6, 2, 0), g('voidpriest', 2, 2.3, 5, 1)]),
+      w([g('meteorite', 3, 2.0, 0, 0), g('starling', 7, 0.58, 2, 0), g('voidpriest', 2, 2.3, 5, 1)]),
+      w([g('meteorite', 2, 2.0, 0, 1), g('starling', 8, 0.56, 2, 0), g('voidpriest', 3, 2.2, 5, 0)]),
+      w([g('meteorite', 3, 2.0, 0, 0), g('starling', 8, 0.56, 2, 0), g('voidpriest', 3, 2.2, 5, 1)]),
+      w([g('meteorite', 3, 1.95, 0, 0), g('starling', 9, 0.54, 2, 0), g('voidpriest', 3, 2.2, 5, 0)]),
+      w([g('meteorite', 3, 1.95, 0, 0), g('starling', 9, 0.54, 2, 0), g('voidpriest', 3, 2.2, 5, 1)], { boss: true, hint: '蚀星之渊的最后一波' }),
+      w([g('boss12', 1, 1, 2, 0, 0.5), g('starling', 5, 0.64, 4, 0), g('voidpriest', 2, 2.3, 6, 0), g('meteorite', 2, 2.1, 8, 1)], { boss: true, hint: '蚀星之母的投影：只有本体一半力量' }),
+      w([g('boss12', 1, 1, 2, 0), g('starling', 6, 0.6, 4, 0), g('voidpriest', 2, 2.3, 6, 0), g('meteorite', 2, 2.1, 8, 1)], { boss: true, hint: '终局：蚀星之母·阿丝特拉 · 护甲 16 / 魔抗 55%，半血狂暴' }),
+    ],
+  },
 ];
+
+// Act VII–XII tuning (V1.5): 远火篇的波次血量倍率（首领数值在 ENEMIES.ts 直接调）
+const FAR_HP: Record<string, number> = {
+  l19: 1.15, l20: 1.15, l21: 1.0,
+  l22: 1.12, l23: 1.0, l24: 1.12,
+  l25: 1.15, l26: 1.05, l27: 1.06,
+  l28: 1.18, l29: 1.1, l30: 0.95,
+  l31: 0.9, l32: 0.85, l33: 0.86,
+  l34: 0.85, l35: 0.96, l36: 0.78,
+};
+const NEW_BOSSES = new Set(['boss7', 'boss8', 'boss9', 'boss10', 'boss11', 'boss12']);
 
 // Act IV tuning: the dragonpeak garrison is battle-hardened (wave HP scales up per level;
 // the final elder dragon is tuned directly in ENEMIES). Keeps normal winnable with an 8-tower
@@ -514,10 +1044,10 @@ const DRAGONPEAK_HP: Record<string, number> = { l10: 1.4, l11: 1.35, l12: 1.05 }
 // tuned as a block (bosses are tuned directly in ENEMIES.ts).
 const LATE_HP: Record<string, number> = { l13: 1.7, l14: 1.3, l15: 1.4, l16: 1.15, l17: 0.85, l18: 1.0 };
 for (const l of LEVELS) {
-  const m = DRAGONPEAK_HP[l.id] ?? LATE_HP[l.id];
+  const m = DRAGONPEAK_HP[l.id] ?? LATE_HP[l.id] ?? FAR_HP[l.id];
   if (!m) continue;
   for (const wv of l.waves) for (const grp of wv.groups) {
-    if (grp.type === 'boss4' || grp.type === 'boss5' || grp.type === 'boss6') continue;
+    if (grp.type === 'boss4' || grp.type === 'boss5' || grp.type === 'boss6' || NEW_BOSSES.has(grp.type)) continue;
     grp.hpMult = (grp.hpMult ?? 1) * m;
   }
 }
@@ -557,6 +1087,31 @@ export function autoHardExtra(level: LevelDef, waveIdx: number): SpawnGroup[] {
       return waveIdx % 2 === 0
         ? [g('eclipse', 3 + k, 0.5, 2.5, 1 - p)]
         : [g('duskblade', 2 + k, 0.6, 2.5, p)];
+    // ---- V1.5 far lands ----------------------------------------------------
+    case 'tide':
+      return waveIdx % 2 === 0
+        ? [g('siren', 1 + Math.floor(k / 2), 1.3, 2.5, 1 - p)]
+        : [g('drowned', 1 + Math.floor(k / 2), 1.0, 2.5, p)];
+    case 'dune':
+      return waveIdx % 2 === 0
+        ? [g('scorpion', 1 + k, 0.65, 2.5, 1 - p)]
+        : [g('sandguard', 1 + Math.floor(k / 2), 1.0, 2.5, p)];
+    case 'glacier':
+      return waveIdx % 2 === 0
+        ? [g('frostshade', 1 + k, 0.45, 2.5, 1 - p)]
+        : [g('icehusk', 1 + Math.floor(k / 2), 1.1, 2.5, p)];
+    case 'crystal':
+      return waveIdx % 2 === 0
+        ? [g('shardling', 3 + k, 0.34, 2.5, 1 - p)]
+        : [g('gemeye', 1 + Math.floor(k / 2), 1.3, 2.5, p)];
+    case 'sky':
+      return waveIdx % 2 === 0
+        ? [g('harpy', 1 + k, 0.5, 2.5, 1 - p)]
+        : [g('cloudknight', 1 + Math.floor(k / 2), 1.15, 2.5, p)];
+    case 'astral':
+      return waveIdx % 2 === 0
+        ? [g('starling', 2 + k, 0.35, 2.5, 1 - p)]
+        : [g('voidpriest', 1, 1.2, 2.5, p)];
   }
 }
 
@@ -594,7 +1149,7 @@ export function waveTotalHp(level: LevelDef, waveIdx: number, difficulty: Diffic
   return Math.round(total);
 }
 
-export const REGION_ORDER: RegionId[] = ['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight'];
+export const REGION_ORDER: RegionId[] = ['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight', 'tide', 'dune', 'glacier', 'crystal', 'sky', 'astral'];
 export function levelsOfRegion(region: RegionId): LevelDef[] {
   return LEVELS.filter((l) => l.region === region);
 }

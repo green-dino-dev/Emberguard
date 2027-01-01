@@ -32,15 +32,16 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 </style></head><body><div class="card">
   ${art ? `<img class="art" src="${art}">` : ''}
   <div class="shade"></div>
-  <div class="badge">原创像素塔防 · V1.4 典藏版</div>
+  <div class="badge">原创像素塔防 · V1.5 远火篇</div>
   <div class="title">烬火王庭</div>
   <div class="sub">EMBERGUARD · 最后的王国</div>
-  <div class="tag">圣火将熄，王座待守。四位守火人、六章十八战，从边境杀回王都，揭开白袍圣座的阴谋，守住年轻的国王，在初火之座迎来黎明。</div>
+  <div class="tag">圣火将熄，王座待守。六位守火人、十二章三十六战，从边境杀回王都，再越过六片远土点亮六座远火，让长夜之后仍有黎明。</div>
   <div class="chips">
     <div class="chip"><b>4</b> 系防御塔 · <b>24</b> 形态</div>
-    <div class="chip"><b>24</b> 怪物 · <b>6</b> 首领</div>
-    <div class="chip"><b>6</b> 章节 · <b>18</b> 关卡</div>
-    <div class="chip"><b>4</b> 位可选英雄 · <b>30</b> 条编年史</div>
+    <div class="chip"><b>36</b> 怪物 · <b>12</b> 首领</div>
+    <div class="chip"><b>12</b> 章节 · <b>36</b> 关卡</div>
+    <div class="chip"><b>6</b> 位可选英雄 · <b>24</b> 件圣物</div>
+    <div class="chip"><b>60</b> 条编年史 · <b>13</b> 段过场</div>
     <div class="chip">PC / 手机触屏</div>
   </div>
 </div></body></html>`;

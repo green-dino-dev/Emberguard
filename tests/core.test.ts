@@ -126,9 +126,11 @@ describe('save system', () => {
     expect(s.hero).toEqual({ level: 1, xp: 0 });
     expect(s.heroes).toEqual({
       arthur: { level: 1, xp: 0 }, lyra: { level: 1, xp: 0 }, sera: { level: 1, xp: 0 }, livia: { level: 1, xp: 0 },
+      mira: { level: 1, xp: 0 }, kail: { level: 1, xp: 0 },
     });
     expect(s.activeHero).toBe('arthur');
     expect(s.seenStory).toEqual([]);
+    expect(s.relics).toEqual([]);
     expect(CURRENT_VERSION).toBe(2);
     expect(s.kingdomGold).toBe(0);
     expect(s.tutorialDone).toBe(false);
@@ -146,6 +148,9 @@ describe('save system', () => {
     expect(s.heroes.lyra).toEqual({ level: 1, xp: 0 });
     expect(s.heroes.sera).toEqual({ level: 1, xp: 0 });
     expect(s.heroes.livia).toEqual({ level: 1, xp: 0 });
+    expect(s.heroes.mira).toEqual({ level: 1, xp: 0 });
+    expect(s.heroes.kail).toEqual({ level: 1, xp: 0 });
+    expect(s.relics).toEqual([]);
     expect(s.seenStory).toEqual([]);
     expect(s.kingdomGold).toBe(120);
     expect(s.levels.l1.normal?.cleared).toBe(true);
@@ -169,8 +174,18 @@ describe('save system', () => {
     expect(s.activeHero).toBe('lyra');
     // seenStory is sanitised to a unique string list on load
     s.seenStory = ['cs_act2', 'cs_act2', 42 as unknown as string, 'cs_finale'];
+    // relics are sanitised the same way: unknown ids and duplicates are dropped
+    s.relics = ['r_tide_shell', 'r_tide_shell', 'not_a_relic', 7 as unknown as string];
     const back = migrateSave(JSON.parse(JSON.stringify(s)));
     expect(back.seenStory).toEqual(['cs_act2', 'cs_finale']);
+    expect(back.relics).toEqual(['r_tide_shell']);
+    // a V1.4 save (version 2, no relics field) loads cleanly and gains an empty collection
+    const old = migrateSave({ version: 2, activeHero: 'sera', heroes: { sera: { level: 4, xp: 10 } }, levels: { l1: { normal: { stars: 3, bestLives: 20, cleared: true } } } });
+    expect(old.version).toBe(2);
+    expect(old.relics).toEqual([]);
+    expect(old.heroes.sera).toEqual({ level: 4, xp: 10 });
+    expect(old.heroes.mira).toEqual({ level: 1, xp: 0 });
+    expect(old.levels.l1.normal?.cleared).toBe(true);
   });
 
   it('unlocks the optional heroes by clearing their home region', () => {
@@ -190,6 +205,16 @@ describe('save system', () => {
     for (const id of ['l7', 'l8', 'l9']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
     expect(isHeroUnlocked(s, 'livia')).toBe(true);
     expect(unlockedHeroCount(s)).toBe(4);
+    // V1.5 heroes sit deeper in the far lands
+    expect(isHeroUnlocked(s, 'mira')).toBe(false);
+    expect(isHeroUnlocked(s, 'kail')).toBe(false);
+    for (const id of ['l19', 'l20', 'l21']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(isHeroUnlocked(s, 'mira')).toBe(true);
+    expect(unlockedHeroCount(s)).toBe(5);
+    expect(isHeroUnlocked(s, 'kail')).toBe(false);
+    for (const id of ['l28', 'l29', 'l30']) s.levels[id].normal = { stars: 3, bestLives: 20, cleared: true };
+    expect(isHeroUnlocked(s, 'kail')).toBe(true);
+    expect(unlockedHeroCount(s)).toBe(6);
     expect(isHeroUnlocked(s, 'ghost')).toBe(false);
   });
 
@@ -318,8 +343,8 @@ describe('progression rules', () => {
   });
 
   it('region metadata covers all levels', () => {
-    expect(REGIONS.length).toBe(6);
-    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight']);
+    expect(REGIONS.length).toBe(12);
+    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight', 'tide', 'dune', 'glacier', 'crystal', 'sky', 'astral']);
     const all = new Set(LEVELS.map((l) => l.id));
     for (const reg of REGIONS) {
       expect(reg.unlockAfter === null || all.has(LEVELS.find((l) => l.region === reg.unlockAfter)!.id)).toBe(true);
@@ -333,6 +358,15 @@ describe('progression rules', () => {
     expect(isLevelUnlocked('l13', firstTwelve)).toBe(true);
     expect(isLevelUnlocked('l16', firstFifteen)).toBe(true);
     expect(isLevelUnlocked('l16', firstTwelve)).toBe(false);
+    // the far lands unlock one region at a time after the long night
+    const firstEighteen = new Set(LEVELS.slice(0, 18).map((l) => l.id));
+    expect(isRegionUnlocked('tide', firstEighteen)).toBe(true);
+    expect(isRegionUnlocked('dune', firstEighteen)).toBe(false);
+    expect(isRegionUnlocked('dune', new Set([...firstEighteen, 'l19', 'l20', 'l21']))).toBe(true);
+    expect(isLevelUnlocked('l19', firstEighteen)).toBe(true);
+    expect(isLevelUnlocked('l22', firstEighteen)).toBe(false);
+    expect(isLevelUnlocked('l36', new Set(LEVELS.slice(0, 35).map((l) => l.id)))).toBe(true);
+    expect(isRegionUnlocked('astral', new Set(LEVELS.slice(0, 33).map((l) => l.id)))).toBe(true);
     for (const l of LEVELS) expect(isLevelUnlocked(l.id, all)).toBe(true);
   });
 });
@@ -410,12 +444,15 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(TOWER_MAP.archer.name).toBeTruthy();
   });
 
-  it('has at least 18 regular enemies + 6 bosses covering every required archetype', () => {
-    expect(REGULAR_ENEMIES.length).toBeGreaterThanOrEqual(18);
-    expect(BOSS_ENEMIES.length).toBe(6);
-    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 6);
-    expect(ENEMIES.length).toBe(24);
-    for (const id of ['oathbreaker', 'inquisitor', 'chaplain', 'eclipse', 'duskblade', 'boss5', 'boss6']) {
+  it('has 36 regular enemies + 12 bosses covering every required archetype', () => {
+    expect(REGULAR_ENEMIES.length).toBe(36);
+    expect(BOSS_ENEMIES.length).toBe(12);
+    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 12);
+    expect(ENEMIES.length).toBe(48);
+    for (const id of ['oathbreaker', 'inquisitor', 'chaplain', 'eclipse', 'duskblade', 'boss5', 'boss6',
+      'drowned', 'siren', 'crab', 'boss7', 'sandguard', 'scorpion', 'duskpriest', 'boss8',
+      'icehusk', 'frostshade', 'mammoth', 'boss9', 'shardling', 'gemeye', 'crystalwarden', 'boss10',
+      'harpy', 'cloudknight', 'stormcaller', 'boss11', 'starling', 'voidpriest', 'meteorite', 'boss12']) {
       expect(ENEMY_MAP[id], `missing ${id}`).toBeTruthy();
     }
     const all: EnemyDef[] = ENEMIES;
@@ -443,9 +480,9 @@ describe('content integrity (V1.0 checklist)', () => {
     for (const e of ENEMIES) expect(e.id).toMatch(/^[a-z_0-9]+$/);
   });
 
-  it('has 6 regions, 18 levels with 8-15 waves each, multi-path maps and enough build spots', () => {
-    expect(LEVELS.length).toBe(18);
-    expect(REGIONS.length).toBe(6);
+  it('has 12 regions, 36 levels with 8-15 waves each, multi-path maps and enough build spots', () => {
+    expect(LEVELS.length).toBe(36);
+    expect(REGIONS.length).toBe(12);
     for (const reg of REGIONS) expect(LEVELS.filter((l) => l.region === reg.id).length).toBe(3);
     expect(LEVELS.map((l) => l.index)).toEqual(LEVELS.map((_, i) => i));
     let multiPath = 0;
@@ -471,14 +508,16 @@ describe('content integrity (V1.0 checklist)', () => {
         expect(g.count).toBeGreaterThan(0);
       }
     }
-    expect(multiPath).toBeGreaterThanOrEqual(6);
-    expect(bossWaves).toBeGreaterThanOrEqual(6);
-    expect(bossLevels).toBeGreaterThanOrEqual(6);
-    expect(storyLevels).toBeGreaterThanOrEqual(9);
+    expect(multiPath).toBeGreaterThanOrEqual(12);
+    expect(bossWaves).toBeGreaterThanOrEqual(12);
+    expect(bossLevels).toBeGreaterThanOrEqual(12);
+    expect(storyLevels).toBeGreaterThanOrEqual(18);
     expect(LEVEL_MAP.l1.waves.length).toBeGreaterThanOrEqual(10);
     // finale fields the end boss in two consecutive waves
     const finaleBosses = LEVEL_MAP.l18.waves.filter((wv) => wv.groups.some((g) => g.type === 'boss6')).length;
     expect(finaleBosses).toBe(2);
+    const farFinaleBosses = LEVEL_MAP.l36.waves.filter((wv) => wv.groups.some((g) => g.type === 'boss12')).length;
+    expect(farFinaleBosses).toBe(2);
   });
 
   it('hard mode adds pressure without breaking wave previews', () => {
@@ -499,8 +538,8 @@ describe('content integrity (V1.0 checklist)', () => {
   });
 
   it('hero roster and global skills match the design', () => {
-    expect(HEROES.map((h) => h.id)).toEqual(['arthur', 'lyra', 'sera', 'livia']);
-    const [arthur, lyra, sera, livia] = HEROES;
+    expect(HEROES.map((h) => h.id)).toEqual(['arthur', 'lyra', 'sera', 'livia', 'mira', 'kail']);
+    const [arthur, lyra, sera, livia, mira, kail] = HEROES;
     expect(arthur.skillName).toBe('圣焰斩');
     expect(arthur.attackType).toBe('melee');
     expect(arthur.damageType).toBe('physical');
@@ -518,7 +557,14 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(lyra.unlockRegion).toBe('verdant');
     expect(sera.unlockRegion).toBe('frostforge');
     expect(livia.unlockRegion).toBe('ember');
-    expect(Object.keys(HERO_MAP).sort()).toEqual(['arthur', 'livia', 'lyra', 'sera']);
+    expect(mira.attackType).toBe('ranged');
+    expect(mira.damageType).toBe('magic');
+    expect(mira.skillKind).toBe('nova');
+    expect(mira.unlockRegion).toBe('tide');
+    expect(kail.attackType).toBe('melee');
+    expect(kail.skillKind).toBe('slash');
+    expect(kail.unlockRegion).toBe('crystal');
+    expect(Object.keys(HERO_MAP).sort()).toEqual(['arthur', 'kail', 'livia', 'lyra', 'mira', 'sera']);
     for (const h of HEROES) {
       expect(h.skillRadius).toBeGreaterThan(0);
       expect(h.respawn).toBeGreaterThan(0);
@@ -531,7 +577,7 @@ describe('content integrity (V1.0 checklist)', () => {
       expect(h.skillDesc.length).toBeGreaterThan(10);
     }
     // ranged heroes never block the road; only the melee knight does
-    expect(HEROES.filter((h) => h.attackType === 'melee').map((h) => h.id)).toEqual(['arthur']);
+    expect(HEROES.filter((h) => h.attackType === 'melee').map((h) => h.id)).toEqual(['arthur', 'kail']);
     expect(GLOBAL_SKILLS.map((s) => s.id)).toEqual(['guardian', 'meteor']);
     for (const s of GLOBAL_SKILLS) {
       expect(s.cooldown).toBeGreaterThan(0);
@@ -540,19 +586,20 @@ describe('content integrity (V1.0 checklist)', () => {
     }
   });
 
-  it('has 24 achievements with positive rewards', () => {
-    expect(ACHIEVEMENTS.length).toBe(24);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(24);
+  it('has 48 achievements with positive rewards', () => {
+    expect(ACHIEVEMENTS.length).toBe(48);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(48);
     for (const a of ACHIEVEMENTS) expect(a.reward).toBeGreaterThan(0);
-    for (const id of ['a_companions', 'a_hero_max', 'a_lore', 'a_act5', 'a_act6', 'a_veteran', 'a_iron']) {
+    for (const id of ['a_companions', 'a_hero_max', 'a_lore', 'a_act5', 'a_act6', 'a_veteran', 'a_iron',
+      'a_act7', 'a_act8', 'a_act9', 'a_act10', 'a_act11', 'a_act12', 'a_relic1', 'a_relic2', 'a_relic3', 'a_relic_all', 'a_hard_all', 'a_codex3', 'a_lore4']) {
       expect(ACHIEVEMENT_MAP[id], `missing achievement ${id}`).toBeTruthy();
     }
   });
 
-  it('collects the 30-entry world chronicle across four sections as the campaign advances', () => {
-    expect(LORE.length).toBe(30);
+  it('collects the 60-entry world chronicle across four sections as the campaign advances', () => {
+    expect(LORE.length).toBe(60);
     expect(LORE_CATEGORIES.map((c) => c.id)).toEqual(['chapter', 'world', 'figure', 'secret']);
-    expect(new Set(LORE.map((e) => e.id)).size).toBe(30);
+    expect(new Set(LORE.map((e) => e.id)).size).toBe(60);
     for (const c of LORE_CATEGORIES) {
       expect(LORE.filter((e) => e.cat === c.id).length).toBeGreaterThanOrEqual(6);
       expect(c.name.length).toBeGreaterThan(0);
@@ -569,7 +616,7 @@ describe('content integrity (V1.0 checklist)', () => {
     s.levels.l1.normal = { stars: 3, bestLives: 20, cleared: true };
     expect(loreProgress(s).got).toBe(3);
     for (const l of LEVELS) s.levels[l.id].normal = { stars: 3, bestLives: 20, cleared: true };
-    expect(loreProgress(s).got).toBe(30);
+    expect(loreProgress(s).got).toBe(60);
     for (const c of LORE_CATEGORIES) {
       const p = loreProgress(s, c.id);
       expect(p.got).toBe(p.total);
@@ -577,8 +624,9 @@ describe('content integrity (V1.0 checklist)', () => {
   });
 
   it('triggers chapter cutscenes once when a region is cleared', () => {
-    expect(CUTSCENES.length).toBe(6);
-    expect(CUTSCENES.map((c) => c.id)).toEqual(['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale']);
+    expect(CUTSCENES.length).toBe(13);
+    expect(CUTSCENES.map((c) => c.id)).toEqual(['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale',
+      'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2']);
     for (const c of CUTSCENES) {
       expect(c.lines.length).toBeGreaterThanOrEqual(6);
       expect(c.title.length).toBeGreaterThan(0);
@@ -601,7 +649,8 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(s.seenStory.filter((x) => x === c.id).length).toBe(1);
     // clearing everything makes every chapter cutscene eligible, in story order
     for (const l of LEVELS) s.levels[l.id].normal = { stars: 3, bestLives: 20, cleared: true };
-    expect(eligibleCutscenes(s).map((x) => x.id)).toEqual(['cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale']);
+    expect(eligibleCutscenes(s).map((x) => x.id)).toEqual(['cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale',
+      'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2']);
   });
 
   it('evaluates achievements once and grants rewards', () => {

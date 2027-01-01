@@ -101,6 +101,43 @@ export const THEME_PALETTES: Record<ThemeId, ThemePalette> = {
     tint: '#b8ccff', foliageA: '#1c2a44', foliageB: '#3d5a8a', rock: '#2c3654', rockLight: '#5a6a96',
     accent: '#ffd76a', glow: '#9fe0ff', waterKind: 'ice',
   },
+  // ---- V1.5 · 第二部「远火」六片远土 ----
+  tide: {
+    ground: '#2f5a62', groundAlt: '#386a72', groundDark: '#244850', speck: '#8fd0c8',
+    path: '#c8b48a', pathAlt: '#b8a47c', pathEdge: '#7a6a4e', pathEdgeDark: '#4e4332',
+    tint: '#c8f0f0', foliageA: '#1f4a4a', foliageB: '#3f8a7a', rock: '#5a6e78', rockLight: '#93aab4',
+    accent: '#ffd76a', glow: '#ffd76a', waterKind: 'water',
+  },
+  dune: {
+    ground: '#c9a05a', groundAlt: '#d6b06a', groundDark: '#ab8446', speck: '#f6e0a0',
+    path: '#e8cf9a', pathAlt: '#dcc28a', pathEdge: '#a3814e', pathEdgeDark: '#6e5432',
+    tint: '#ffe8b0', foliageA: '#8a6a3a', foliageB: '#c89a4a', rock: '#a8804e', rockLight: '#d8b47e',
+    accent: '#f2c84b', glow: '#ffe08a', waterKind: 'water',
+  },
+  glacier: {
+    ground: '#a8c4d8', groundAlt: '#bcd6e6', groundDark: '#88a6be', speck: '#f4fbff',
+    path: '#8a9cb0', pathAlt: '#7c8ea2', pathEdge: '#5c6c80', pathEdgeDark: '#3e4a5c',
+    tint: '#daf0ff', foliageA: '#3a5a70', foliageB: '#bfe0f0', rock: '#6a8298', rockLight: '#a8c0d4',
+    accent: '#6fe0e8', glow: '#b8f0ff', waterKind: 'ice',
+  },
+  crystal: {
+    ground: '#2a2a4a', groundAlt: '#34345c', groundDark: '#1e1e38', speck: '#b88cf0',
+    path: '#6a6a96', pathAlt: '#5c5c84', pathEdge: '#3c3c5c', pathEdgeDark: '#242440',
+    tint: '#d8c8ff', foliageA: '#3a2c6a', foliageB: '#7a5ac8', rock: '#4a4a72', rockLight: '#8484b6',
+    accent: '#c88cf8', glow: '#9fe0ff', waterKind: 'ice',
+  },
+  sky: {
+    ground: '#6a86b4', groundAlt: '#7a96c4', groundDark: '#566e98', speck: '#ffffff',
+    path: '#e0e8f6', pathAlt: '#d0d8e8', pathEdge: '#94a2c0', pathEdgeDark: '#667292',
+    tint: '#e8f2ff', foliageA: '#3a5a7c', foliageB: '#7fa8d0', rock: '#7a8cac', rockLight: '#c0d0e8',
+    accent: '#9ad8ff', glow: '#ffe08a', waterKind: 'water',
+  },
+  astral: {
+    ground: '#201c38', groundAlt: '#2a2648', groundDark: '#151228', speck: '#b8a8ff',
+    path: '#6a5e9a', pathAlt: '#5c5288', pathEdge: '#3c3462', pathEdgeDark: '#221c40',
+    tint: '#cfc4ff', foliageA: '#2e2856', foliageB: '#6a58b8', rock: '#3a3460', rockLight: '#7a6eb0',
+    accent: '#ffd76a', glow: '#c8b8ff', waterKind: 'ash',
+  },
 };
 
 export const UI_COLORS = {

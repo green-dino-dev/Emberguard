@@ -1,8 +1,51 @@
 # 系统设计（SYSTEM_DESIGN）
 
-> 版本：V1.4 典藏版（2027-01-01）　|　实现入口：`src/game/battle.ts`（战斗）、`src/main.ts`（流程 / 视口 / 输入 / 全屏 / 过场调度 / 地图翻页状态）、`src/ui/*`（交互，含 `artUrl.ts` 美术资源解析）、`src/render/renderer.ts`（场景与地形、传送门、守火台）
+> 版本：V1.5 远火篇（2027-01-01）　|　实现入口：`src/game/battle.ts`（战斗）、`src/main.ts`（流程 / 视口 / 输入 / 全屏 / 过场调度 / 地图翻页状态 / 圣物同步）、`src/ui/*`（交互，含 `artUrl.ts` 资源解析与 `farArt.ts` 远火章幅）、`src/render/renderer.ts`（场景与地形、传送门、守火台）
 > 本文档描述每个系统的状态、规则、数据流与边界条件；与代码一一对应，便于后续维护与扩展。
-> V1.4 主要新增：世界地图章节翻页器状态机（§16）、终章闭环与尾声状态（§3.5 / §16.3）、界面适配规则（§17）、资源解析层（§18）。玩法数值、战斗内核、存档结构（v2，§14）与 V1.3 相同。
+> V1.5 主要新增：圣物阁（§19）、双终章与尾声状态（§20）、英雄技能统一规则（§21）、远火章节横幅 `farArt.ts`（§22）、`relics` 存档字段与 36 关迁移（§14 增补）。V1.4 的章节翻页器、终章闭环、适配 2.0 与资源解析层仍有效，只是章节数由 6 变为 12。
+
+---
+
+## V1.5 更新（2027-01-01）· 圣物阁、双终章、六英雄与 12 章
+
+### 19. 圣物阁（`src/data/relics.ts` + `menus.ts` `relicsBody`）
+- **数据**：`RELICS: RelicDef[]`（24 件）= 18 件关卡 / 首领圣物（`unlocked: s => cleared(s, 'lNN')`）+ 6 件里程碑（`allLevelsCleared`、`s.stats.hardClears >= 18`、`totalNormalStars(s) >= 108`、`HEROES.every(h => isHeroUnlocked(s, h.id))`、`s.codex.length >= 48`、`loreProgress(s).got >= 45`）。`RelicDef = { id, name, title, desc, rarity, glyph, tint, how, unlocked }`；`RELIC_RARITY = { common: 凡品, rare: 珍品, epic: 秘宝, legendary: 传说 }`。
+- **不变量**：圣物不参与任何战斗计算（`battle.ts` 不引用 `relics.ts`），因此加入圣物前后平衡矩阵结果完全一致。
+- **获取流程**：`Game.finishBattle()` 顺序为 `evaluateAchievements(save, summary)` → `collectRelics(save)` → `writeSave(save)` → `ResultInfo.newRelics = newRelics.map(id => ({ name, title }))`；`collectRelics` 幂等（只追加 `save.relics` 中尚不存在的达标圣物，返回新入阁 id 数组）；`relicProgress(save)` 实时计算 `{ got, total }`。
+- **界面状态**：`UIApi.relicSel: string | null`（`Game` 字段）；`relicsBody(api)` 渲染规则：
+  - `owned(id) = save.relics.includes(id) || RELIC_MAP[id]?.unlocked(save)`（旧档未同步时也能显示已达标圣物）；
+  - 若 `api.relicSel` 为空或不在 `RELIC_MAP` → 默认选中「第一件已拥有的圣物」，否则 `RELICS[0]`；
+  - 卡片 `data-testid="relic-<id>"`，类 `relic-card r-<rarity> [on|locked] [selected]`，点击 `api.play('click') → api.relicSel = id → api.rerender()`；
+  - 右侧详情 `data-testid="relic-detail"`（大图标 `.relic-badge`、名称、称号、稀有度、`desc`、`data-testid="relic-how"` 获取条件：已得显示 `how`，未得显示「🔒 尚未获得 · {how}」）。
+- **入口**：地图头部 `btn-relics`「❖ 圣物阁」（`api.openModal('relics')`，8 个 tab）；`ModalKind` 增 `'relics'`；主菜单 `chip-relics` 显示 `relicProgress(save).got/24`；结算 `result-relic` 显示「圣物入阁：…」。
+
+### 20. 双终章与尾声状态
+- **结算字段**（`ResultInfo`）：`midFinale = victory && lv.id === 'l18'`、`finale = victory && lv.id === 'l36'`、`newRelics`。`battleHud.showResult` 优先级：`finale` → `.result-finale`「✦ 远火长明 · 六座远火尽数重燃 — 返回世界地图，迎接『远火长明』」且不显示「下一关」；`else if midFinale` →「✦ 长夜已尽 · 火已归还人间 — 迎接『第一缕晨光』，远方的钟声已经响起」且「下一关」可见（`nextLevelId = l19`，因为 `l18` 通关后 `tide` 已解锁）。
+- **过场触发**：`regionCleared(s, 'longnight') → cs_finale`（V1.4 既有）；`regionCleared(s, 'tide' | 'dune' | 'glacier' | 'crystal' | 'sky' | 'astral') → cs_act7..cs_act12`；`cs_finale2` 的 `when = regionCleared(s, 'astral')`，`eligibleCutscenes` 按 `CUTSCENES` 数组顺序返回，`finishStory()` 在自动播放模式下取 `pendingCutscene(save)` 实现链式连播，全部看完后 `if (this.screen !== 'battle') this.rerender()`。
+- **尾声判断**（`menus.ts` 主菜单）：`nightSeen = save.seenStory.includes('cs_finale')`、`finaleSeen = save.seenStory.includes('cs_finale2')`。
+  - `finaleSeen` → 徽章/文案「✦ 远火长明 · 长夜已尽，六火重燃」；`else if nightSeen` →「✦ 长夜已尽 · 远方的火还没有灭」；
+  - 重温按钮 `btn-replay-finale` 的 `replayId = finaleSeen ? 'cs_finale2' : 'cs_finale'`（标题分别为《远火长明》/《第一缕晨光》）。
+- **章节状态**（`chapterDoneText(id, allCleared)`）：`longnight → nightSeen ? '长夜已尽' : '已通关'`；`astral → finaleSeen ? '远火长明' : '已通关'`；其余为「已通关」。
+- **`▶ 推荐`**：仅出现在「首个已解锁且未普通通关的关卡」；36 关全通后消失。
+
+### 21. 英雄技能统一规则（`battle.ts` `castHeroSkill`）
+- 条件：`h.alive && h.skillCd <= 0 && h.stunUntil <= time && phase ∉ {victory, defeat}`。
+- 效果：对 `hypot(e - h) <= def.skillRadius` 的存活敌人造成 `h.dmg × def.skillMult` 的 `def.skillType ?? 'true'` 伤害（`kind: 'heroSkill'`）；存活者按 `skillStun` 眩晕、按 `skillBurnDps / skillBurnDur` 点燃；随后 `h.hp += h.maxHp × def.skillHealPct`（所有英雄施法自愈）；若 `skillAllyHealPct > 0`（仅莉薇娅）再治疗圈内受伤士兵并 `emit('heal')`；`h.skillCd = h.skillCdMax`、`h.skillAnim = 0.45`、`stats.heroSkillCasts++`、`emit('heroSkill', { x, y, r })`。
+- 新英雄：弥拉 `skillKind: 'nova'`（魔法、眩晕 1.8s、`skillHealPct 0.14`、CD 23s，普攻 `splash 40 / flyHit / projSpeed 350`，`heroShot` 判定 `'orb'`）；凯尔 `skillKind: 'slash'`（物理、点燃 20×3s、`skillHealPct 0.16`、CD 18s，`attackInterval 0.62`）。
+- 解锁：`isHeroUnlocked(save, id)` = `unlockRegion` 区域的关卡全部普通通关；`mira → tide`、`kail → crystal`。
+
+### 22. 远火章节横幅（`src/ui/farArt.ts`）
+- `farChapterArt(regionIdx)`：`regionIdx` 6..11 → 在 320×132 离屏 canvas 上像素绘制（`FAR_SCENES[regionIdx]` 配置地表 / 地标 / 天体 / 光点 / 首领）→ ×2 最近邻放大 → `canvas.toDataURL('image/png')`，结果按 regionIdx 缓存在模块级 `Map`。
+- `PAINTED_CHAPTERS = 6`；`hasPaintedChapter(regionIdx)`：`true` 表示该章有随包发布的 AI 插画（`regionIdx` 0..5，即 `chapters/ch1–ch6.webp`）；`chapterArtUrl(i)` 实现为 `hasPaintedChapter(i) ? artUrl('chapters/ch' + (i+1) + '.webp') : farChapterArt(i)`——远火篇（i = 6..11）一律走运行时绘制的 `farChapterArt(i)`。
+- 零新增资源：不写入 `public/art`，离线单文件版无需内联任何新图；E2E 断言远火章幅 `img.chapter-art` 的 `src` 以 `data:image/png;base64,` 开头。
+
+### 23. 12 章下的地图状态
+- `REGIONS.length = 12`，`setMapChapter(idx)` 的钳制范围随之为 `0..11`；`mapChapter` 初始定位到当前选中关卡所在章；章节条 `.chapter-chip` 12 个（CSS `grid-template-columns: repeat(6, minmax(0,1fr))` 两行）；`.chapter-pane` 12 个、非当前加 `.hidden`。
+- `focusMapLevel(levelId)` 不校验解锁（测试 / 推荐入口）；`l19` 在 `l18` 普通通关前锁定、之后解锁（`isRegionUnlocked('tide', clearedNormal)`）。
+
+### 14 增补 · 存档 v2 的 `relics` 字段
+- `SaveData.relics: string[]`；`defaultSave().relics = []`；`migrateSave`：`merged.relics = [...new Set((Array.isArray(merged.relics) ? merged.relics : []).filter(id => typeof id === 'string' && !!RELIC_MAP[id]))]`（未知 id 丢弃、重复合并）；`CURRENT_VERSION` 仍为 `2`。
+- `LEVELS` 36 条，旧档缺少的 `l19–l36` 由 `mergeDefaults` 自动补默认；`stats.bossesSlain` 等字段不变。
 
 ---
 

@@ -57,7 +57,7 @@ const DEMO_SAVE = {
   tech: { tw_dmg: 3, tw_range: 2, tw_barracks: 2, tw_discount: 1, tw_spec: 1, hero_might: 2, hero_vit: 2, sk_meteor: 1, sk_guardian: 1, kd_bounty: 2, kd_blessing: 1, kd_ward: 1 },
   kingdomGold: 1460,
   hero: { level: 9, xp: 180 },
-  heroes: { arthur: { level: 9, xp: 180 }, lyra: { level: 7, xp: 120 }, sera: { level: 6, xp: 80 }, livia: { level: 5, xp: 40 } },
+  heroes: { arthur: { level: 9, xp: 180 }, lyra: { level: 7, xp: 120 }, sera: { level: 6, xp: 80 }, livia: { level: 5, xp: 40 }, mira: { level: 4, xp: 30 }, kail: { level: 3, xp: 20 } },
   activeHero: 'arthur',
   seenStory: ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6'],
   codex: [
@@ -135,9 +135,13 @@ async function main() {
   await page.click('[data-testid="btn-start"]');
   await page.waitForSelector('[data-testid="screen-map"]');
   await wait(page, 1700); // chapter 6 (the long night) opens first on this near-complete save
-  // flip chapters with the real mouse wheel over the chapter pager: 6 → 5 → 4
+  // flip chapters with the real mouse wheel over the chapter pager: 6 → 7 (V1.5 locked preview) → 6 → 5 → 4
   const mapBox = await page.locator('[data-testid="map-main"]').boundingBox();
   await page.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
+  await page.mouse.wheel(0, 120);
+  await wait(page, 1500); // chapter 7 · tide coast (V1.5 preview, locked on this save)
+  await page.mouse.wheel(0, -120);
+  await wait(page, 1200); // back to chapter 6
   await page.mouse.wheel(0, -120);
   await wait(page, 1350); // chapter 5 · the white capital
   await page.mouse.wheel(0, -120);

@@ -106,7 +106,7 @@ describe('balance data tables (source data for docs/BALANCE.md)', () => {
     const m = getTowerStats('mage', 4, null);
     const c = getTowerStats('artillery', 4, null);
     const ttk: Record<string, number> = {};
-    for (const id of ['ogre', 'orc_armored', 'golem', 'drake', 'shaman', 'boss1', 'boss2', 'boss3', 'boss4', 'boss5', 'boss6']) {
+    for (const id of ['ogre', 'orc_armored', 'golem', 'drake', 'shaman', 'boss1', 'boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss7', 'boss8', 'boss9', 'boss10', 'boss11', 'boss12']) {
       const e = ENEMY_MAP[id];
       const dps =
         unitDps(a.dmg, a.rate, a.damageType, e.armor, e.mr) +
@@ -130,7 +130,7 @@ describe('balance data tables (source data for docs/BALANCE.md)', () => {
 
 // ============================================================== scenarios ===
 describe('difficulty & strategy matrix (normal + hard, meta progression)', () => {
-  it('NORMAL · balanced mixed defence with zero meta clears all 18 levels', () => {
+  it('NORMAL · balanced mixed defence with zero meta clears all 36 levels', () => {
     const rows = runRow((l) => balancedPlan(l, 10), 'normal', NO_META);
     report('normal balanced x10, no meta', rows);
     expect(rows.every((r) => r.win), fmt(rows)).toBe(true);
@@ -143,7 +143,7 @@ describe('difficulty & strategy matrix (normal + hard, meta progression)', () =>
     expect(rows[8].stars).toBeLessThan(3);
   }, 240_000);
 
-  it('HARD · half-invested tech tree + knight Lv.6 clears all 18 levels', () => {
+  it('HARD · half-invested tech tree + knight Lv.6 clears all 36 levels', () => {
     const rows = runRow((l) => balancedPlan(l, 10), 'hard', { tech: halfTech(), heroLevel: 6 });
     report('hard balanced x10, half tech + hero Lv6', rows);
     expect(rows.every((r) => r.win), fmt(rows)).toBe(true);
@@ -160,7 +160,7 @@ describe('difficulty & strategy matrix (normal + hard, meta progression)', () =>
   it('HARD · zero tech / knight Lv.1 cannot pass the late levels (progression gate is real)', () => {
     const rows = runRow((l) => balancedPlan(l, 10), 'hard', NO_META);
     report('hard balanced x10, zero meta', rows);
-    const late = rows.slice(4); // l5..l18
+    const late = rows.slice(4); // l5..l36
     expect(late.every((r) => !r.win), fmt(late)).toBe(true);
   }, 240_000);
 

@@ -2,6 +2,7 @@ import type { AchievementDef, SaveData } from '../core/types';
 import { LEVELS } from './waves';
 import { isHeroUnlocked, HEROES } from './heroes';
 import { loreProgress } from './lore';
+import { relicProgress } from './relics';
 
 export interface BattleSummary {
   levelId: string;
@@ -109,12 +110,12 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => clearedNormal(s, 'dragonpeak'), progress: (s) => `${clearedCountIn(s, 'dragonpeak')}/3`,
   },
   {
-    id: 'a_allstar', name: '星辉满堂', desc: '在普通难度下集齐全部 54 颗星。', icon: 'crownstar', reward: 100,
-    check: (s) => totalNormalStars(s) >= 54, progress: (s) => `${totalNormalStars(s)}/54`,
+    id: 'a_allstar', name: '星辉满堂', desc: '在普通难度下集齐全部 108 颗星。', icon: 'crownstar', reward: 180,
+    check: (s) => totalNormalStars(s) >= 108, progress: (s) => `${totalNormalStars(s)}/108`,
   },
   // ------------------------------------------------------------ V1.3 新增 --
   {
-    id: 'a_companions', name: '同行的灯火', desc: '集齐全部 4 位可选英雄（亚瑟、莱拉、塞拉、莉薇娅）。', icon: 'companions', reward: 60,
+    id: 'a_companions', name: '同行的灯火', desc: '集齐全部 6 位可选英雄（亚瑟、莱拉、塞拉、莉薇娅、弥拉、凯尔）。', icon: 'companions', reward: 80,
     check: (s) => unlockedCompanions(s) >= HEROES.length, progress: (s) => `${unlockedCompanions(s)}/${HEROES.length}`,
   },
   {
@@ -140,6 +141,105 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
   {
     id: 'a_iron', name: '铁血长歌', desc: '以困难难度通关 9 场战斗。', icon: 'sword', reward: 80,
     check: (s) => s.stats.hardClears >= 9, progress: (s) => `${Math.min(s.stats.hardClears, 9)}/9`,
+  },
+  // ------------------------------------------------------------ V1.5 新增 --
+  {
+    id: 'a_act7', name: '潮声知音', desc: '通关「潮汐海岸」的全部关卡。', icon: 'wave', reward: 220,
+    check: (s) => clearedNormal(s, 'tide'), progress: (s) => `${clearedCountIn(s, 'tide')}/3`,
+  },
+  {
+    id: 'a_act8', name: '沙海行者', desc: '通关「赤沙荒漠」的全部关卡。', icon: 'sun', reward: 240,
+    check: (s) => clearedNormal(s, 'dune'), progress: (s) => `${clearedCountIn(s, 'dune')}/3`,
+  },
+  {
+    id: 'a_act9', name: '永冬破冰者', desc: '通关「永冻冰原」的全部关卡。', icon: 'snow', reward: 260,
+    check: (s) => clearedNormal(s, 'glacier'), progress: (s) => `${clearedCountIn(s, 'glacier')}/3`,
+  },
+  {
+    id: 'a_act10', name: '晶光破壁', desc: '通关「晶簇秘境」的全部关卡。', icon: 'gem', reward: 280,
+    check: (s) => clearedNormal(s, 'crystal'), progress: (s) => `${clearedCountIn(s, 'crystal')}/3`,
+  },
+  {
+    id: 'a_act11', name: '云海过客', desc: '通关「浮空群岛」的全部关卡。', icon: 'cloud', reward: 300,
+    check: (s) => clearedNormal(s, 'sky'), progress: (s) => `${clearedCountIn(s, 'sky')}/3`,
+  },
+  {
+    id: 'a_act12', name: '远火守望者', desc: '通关「星陨天穹」的全部关卡，集齐六座远火。', icon: 'flame', reward: 400,
+    check: (s) => clearedNormal(s, 'astral'), progress: (s) => `${clearedCountIn(s, 'astral')}/3`,
+  },
+  {
+    id: 'a_codex2', name: '图鉴大成', desc: '怪物图鉴收录 36 种敌人。', icon: 'book', reward: 60,
+    check: (s) => s.codex.length >= 36, progress: (s) => `${Math.min(s.codex.length, 36)}/36`,
+  },
+  {
+    id: 'a_codex3', name: '万怪图录', desc: '怪物图鉴收录全部 48 种敌人。', icon: 'book', reward: 120,
+    check: (s) => s.codex.length >= 48, progress: (s) => `${Math.min(s.codex.length, 48)}/48`,
+  },
+  {
+    id: 'a_lore2', name: '拾史者·续', desc: '在世界编年史中收录 30 条记载。', icon: 'scroll', reward: 60,
+    check: (s) => loreProgress(s).got >= 30, progress: (s) => `${Math.min(loreProgress(s).got, 30)}/30`,
+  },
+  {
+    id: 'a_lore3', name: '编年史家', desc: '在世界编年史中收录 45 条记载。', icon: 'scroll', reward: 100,
+    check: (s) => loreProgress(s).got >= 45, progress: (s) => `${Math.min(loreProgress(s).got, 45)}/45`,
+  },
+  {
+    id: 'a_lore4', name: '全卷通读', desc: '在世界编年史中收录全部 60 条记载。', icon: 'scroll', reward: 150,
+    check: (s) => loreProgress(s).got >= 60, progress: (s) => `${Math.min(loreProgress(s).got, 60)}/60`,
+  },
+  {
+    id: 'a_relic1', name: '收藏家', desc: '在圣物阁中收藏 6 件圣物。', icon: 'relic', reward: 40,
+    check: (s) => relicProgress(s).got >= 6, progress: (s) => `${Math.min(relicProgress(s).got, 6)}/6`,
+  },
+  {
+    id: 'a_relic2', name: '宝库主人', desc: '在圣物阁中收藏 12 件圣物。', icon: 'relic', reward: 80,
+    check: (s) => relicProgress(s).got >= 12, progress: (s) => `${Math.min(relicProgress(s).got, 12)}/12`,
+  },
+  {
+    id: 'a_relic3', name: '圣物阁主', desc: '在圣物阁中收藏 18 件圣物。', icon: 'relic', reward: 120,
+    check: (s) => relicProgress(s).got >= 18, progress: (s) => `${Math.min(relicProgress(s).got, 18)}/18`,
+  },
+  {
+    id: 'a_relic_all', name: '二十四圣物', desc: '集齐圣物阁中的全部 24 件圣物。', icon: 'relic', reward: 200,
+    check: (s) => relicProgress(s).got >= 24, progress: (s) => `${Math.min(relicProgress(s).got, 24)}/24`,
+  },
+  {
+    id: 'a_stars72', name: '星辉渐满', desc: '在普通难度下集齐 72 颗星。', icon: 'star', reward: 100,
+    check: (s) => totalNormalStars(s) >= 72, progress: (s) => `${Math.min(totalNormalStars(s), 72)}/72`,
+  },
+  {
+    id: 'a_hard_far', name: '远土铁血', desc: '以困难难度通关 18 场战斗。', icon: 'sword', reward: 120,
+    check: (s) => s.stats.hardClears >= 18, progress: (s) => `${Math.min(s.stats.hardClears, 18)}/18`,
+  },
+  {
+    id: 'a_hard_all', name: '铁血满贯', desc: '以困难难度通关全部 36 场战斗。', icon: 'sword', reward: 220,
+    check: (s) => s.stats.hardClears >= 36, progress: (s) => `${Math.min(s.stats.hardClears, 36)}/36`,
+  },
+  {
+    id: 'a_veteran2', name: '百战不殆', desc: '累计赢得 60 场战斗。', icon: 'battle', reward: 100,
+    check: (s) => s.stats.wins >= 60, progress: (s) => `${Math.min(s.stats.wins, 60)}/60`,
+  },
+  {
+    id: 'a_newheroes', name: '远土同行', desc: '让潮歌祭司弥拉与云隼骑手凯尔都加入队伍。', icon: 'companions', reward: 80,
+    check: (s) => isHeroUnlocked(s, 'mira') && isHeroUnlocked(s, 'kail'),
+    progress: (s) => `${(isHeroUnlocked(s, 'mira') ? 1 : 0) + (isHeroUnlocked(s, 'kail') ? 1 : 0)}/2`,
+  },
+  {
+    id: 'a_kills', name: '千军万马', desc: '累计击杀 5000 名敌人。', icon: 'skull', reward: 80,
+    check: (s) => s.stats.kills >= 5000, progress: (s) => `${Math.min(s.stats.kills, 5000)}/5000`,
+  },
+  {
+    id: 'a_towers', name: '筑城大师', desc: '累计建造 150 座防御塔。', icon: 'hammer', reward: 80,
+    check: (s) => s.stats.towersBuilt >= 150, progress: (s) => `${Math.min(s.stats.towersBuilt, 150)}/150`,
+  },
+  {
+    id: 'a_gold2', name: '富可敌国', desc: '在战斗中共计获取 50000 金币。', icon: 'coin', reward: 80,
+    check: (s) => s.stats.goldEarned >= 50000, progress: (s) => `${Math.min(Math.floor(s.stats.goldEarned), 50000)}/50000`,
+  },
+  {
+    id: 'a_hero_team', name: '英雄集结', desc: '将全部 6 位英雄的局外等级都提升至 6 级。', icon: 'hero', reward: 120,
+    check: (s) => HEROES.every((h) => (s.heroes?.[h.id]?.level ?? 1) >= 6),
+    progress: (s) => `${HEROES.filter((h) => (s.heroes?.[h.id]?.level ?? 1) >= 6).length}/${HEROES.length}`,
   },
 ];
 

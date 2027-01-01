@@ -49,8 +49,8 @@ describe('playable heroes (V1.3)', () => {
     }
   });
 
-  it('ranged heroes (Lyra / Sera / Livia) fire projectiles and never block the road; Arthur is melee', () => {
-    const styles: Record<string, string> = { lyra: 'arrow', sera: 'orb', livia: 'star' };
+  it('ranged heroes (Lyra / Sera / Livia / Mira) fire projectiles and never block the road; Arthur and Kail are melee', () => {
+    const styles: Record<string, string> = { lyra: 'arrow', sera: 'orb', livia: 'star', mira: 'orb' };
     for (const def of HEROES) {
       const b = freshBattle(def.id);
       b.callNextWave();

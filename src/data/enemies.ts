@@ -1,7 +1,7 @@
 import type { EnemyDef } from '../core/types';
 
 // ---------------------------------------------------------------------------
-// 18 regular enemies + 6 bosses = 24 entries
+// 36 regular enemies + 12 bosses = 48 entries (V1.5)
 // ---------------------------------------------------------------------------
 export const ENEMIES: EnemyDef[] = [
   {
@@ -197,6 +197,204 @@ export const ENEMIES: EnemyDef[] = [
     enrage: true,
   },
 
+  // =================================================== 第二部 · 远火篇 (V1.5)
+  // ---------------------------------------------------- 第七章 · 潮汐海岸 ---
+  {
+    id: 'drowned', name: '溺亡水手', title: '沉钟湾的旧船员', family: 'drowned',
+    desc: '在海底走了百年的水手，护甲厚重，步伐缓慢而执拗。',
+    lore: '沉钟沉没那夜，整支船队的水手都没有上岸。潮水把他们的名字洗掉了，只留下湿透的粗布外套和一双不肯停下的靴子。',
+    hint: '护甲 6、生命偏高。法师塔与灼烧能有效穿透；兵营可以稳稳拖住他们。',
+    hp: 560, speed: 38, armor: 6, mr: 0.2, dmg: 34, attackInterval: 1.4, gold: 30, region: 'tide', scale: 1.2,
+  },
+  {
+    id: 'siren', name: '潮歌海妖', title: '礁滩上的歌声', family: 'siren',
+    desc: '盘旋在半空的潮歌海妖，以歌声化作水刃远程袭击士兵与英雄，魔抗很高。',
+    lore: '她们的歌声不是用来迷惑水手的，而是用来给沉钟伴唱。每当钟声响起，礁石间便会有成千上万个声音跟着应和。',
+    hint: '飞行、远程魔法、魔抗 50%。用弓箭塔与游侠物理输出优先点杀。',
+    hp: 260, speed: 58, armor: 2, mr: 0.5, dmg: 18, attackInterval: 1.25, gold: 24, region: 'tide', flying: true, scale: 1.15,
+    ranged: { range: 90, dmg: 22, interval: 1.9, projSpeed: 260, dmgType: 'magic' },
+  },
+  {
+    id: 'crab', name: '礁甲巨蟹', title: '潮间带的铁壳', family: 'crab',
+    desc: '背着整块礁石爬行的巨蟹，护甲极高，双螯能轻易夹碎士兵的盾牌。',
+    lore: '它们原本只是礁滩上的普通螃蟹。沉钟漏出的微光泡了它们一百年，壳便长成了石头，钳子也长成了铁。',
+    hint: '护甲 10 但魔抗极低。法师塔与炼金破甲是主力，物理塔需要专精与科技支撑。',
+    hp: 720, speed: 30, armor: 10, mr: 0.05, dmg: 38, attackInterval: 1.7, gold: 34, region: 'tide', scale: 1.3,
+  },
+  {
+    id: 'boss7', name: '沉钟领主·阿比索', title: '潮汐大君', family: 'boss7',
+    desc: '盘踞在沉钟楼顶的潮汐大君，双抗极高。它敲响沉钟震晕防线，并召唤潮歌海妖助战。',
+    lore: '阿比索曾是沉钟湾的守钟人。城市沉没时，他把自己和钟链在了一起——一百年来，他每天敲一次钟，问海里还有没有人活着。直到今天，终于有人敲响了另一口钟回应他。',
+    hint: '第七位首领：护甲 12、魔抗 50%，会召唤潮歌海妖并在半血后狂暴。先清飞行，再以圣殿骑士拖住它，陨星审判留给海妖群。',
+    hp: 27000, speed: 24, armor: 12, mr: 0.5, dmg: 140, attackInterval: 1.5, gold: 640, livesCost: 5, region: 'tide', boss: true, scale: 2.1,
+    slam: { radius: 84, dmg: 100, interval: 6.0, stun: 2.6, firstDelay: 5 },
+    summon: { type: 'siren', count: 1, interval: 9, firstDelay: 5, maxTotal: 9 },
+    enrage: true,
+  },
+  // ---------------------------------------------------- 第八章 · 赤沙荒漠 ---
+  {
+    id: 'sandguard', name: '沙卫木乃伊', title: '孤城的守夜兵', family: 'sandguard',
+    desc: '裹着浸盐亚麻布的古城卫士，护甲与魔抗都不低，沉默地守着早已不存在的城墙。',
+    lore: '孤城陷落那夜，法老下令所有卫士把名字写进裹尸布，然后继续站岗。沙丘吞没了城，却没有吞没他们的队形。',
+    hint: '护甲 8、魔抗 30%。混合输出最稳妥；优先清理后排的暮沙祭司，别让他们被一次次治好。',
+    hp: 640, speed: 40, armor: 8, mr: 0.3, dmg: 36, attackInterval: 1.4, gold: 30, region: 'dune', scale: 1.2,
+  },
+  {
+    id: 'scorpion', name: '赤沙巨蝎', title: '沙下的伏兵', family: 'scorpion',
+    desc: '从沙脊下游走而出的巨型蝎子，速度极快，尾针带毒，受伤后愈发狂暴。',
+    lore: '它们从不走已经走过的路。沙脊上的每一道裂纹，都是它们在下面换气的痕迹。',
+    hint: '速度 76 且半血狂暴。用兵营与冰冻以外的控制拖住，再以高爆发在弯道集火。',
+    hp: 320, speed: 76, armor: 2, mr: 0.2, dmg: 30, attackInterval: 1.1, gold: 20, region: 'dune', scale: 1.2, enrage: true,
+  },
+  {
+    id: 'duskpriest', name: '暮沙祭司', title: '残阳的祷者', family: 'duskpriest',
+    desc: '为周围友军持续恢复生命的祭司，一次最多治疗 5 名友军，魔抗很高。',
+    lore: '他们信奉的不是太阳，而是日落那一刻——因为只有那时，整片沙海才会安静下来，听他们祷告。',
+    hint: '治疗范围 88、最多 5 人且魔抗 50%。用陨星审判或物理爆发优先点杀，再处理前排。',
+    hp: 300, speed: 44, armor: 2, mr: 0.5, dmg: 14, attackInterval: 1.5, gold: 28, region: 'dune', scale: 1.1,
+    heal: { amount: 26, radius: 88, interval: 2.0, maxTargets: 5 },
+  },
+  {
+    id: 'boss8', name: '沙海法老·赫普图', title: '孤城的最后一位王', family: 'boss8',
+    desc: '把自己炼进金棺的沙海法老，护甲与魔抗极高。他以沙暴震爆眩晕防线，并召唤赤沙巨蝎助战。',
+    lore: '赫普图不甘心让孤城随沙丘一起被遗忘，于是把整座城、所有子民和他自己一起封进了黄昏。只要残阳不落，孤城就还在——他是这么相信的。',
+    hint: '第八位首领：护甲 13、魔抗 48%，会召唤赤沙巨蝎并在半血后狂暴。兵营拖住，法师塔与灼烧持续输出，留好陨星审判清蝎群。',
+    hp: 30000, speed: 26, armor: 13, mr: 0.48, dmg: 148, attackInterval: 1.5, gold: 680, livesCost: 5, region: 'dune', boss: true, scale: 2.1,
+    slam: { radius: 86, dmg: 105, interval: 5.9, stun: 2.4, firstDelay: 5 },
+    summon: { type: 'scorpion', count: 1, interval: 8, firstDelay: 5, maxTotal: 10 },
+    enrage: true,
+  },
+  // ---------------------------------------------------- 第九章 · 永冻冰原 ---
+  {
+    id: 'icehusk', name: '冰壳行尸', title: '冻在雪里的旧人', family: 'icehusk',
+    desc: '被冰壳包裹的霜原住民，护甲很高、行动缓慢，像一座会走路的冰雕。',
+    lore: '永冻冰原的暴风雪会在一个呼吸间把人冻成冰壳。大多数冰壳只是站着，只有少数还记得自己要去哪里——于是它们继续往前走。',
+    hint: '护甲 9、魔抗偏低。法师塔与灼烧能有效处理，兵营可稳稳拦截。',
+    hp: 760, speed: 34, armor: 9, mr: 0.15, dmg: 36, attackInterval: 1.5, gold: 34, region: 'glacier', scale: 1.25,
+  },
+  {
+    id: 'frostshade', name: '霜影', title: '雪原上的蓝影', family: 'frostshade',
+    desc: '贴着雪面掠过的幽蓝影子，飞行、极快，且魔抗高达 50%。',
+    lore: '它们是冻死在雪原上的旅人最后一口呼吸，凝在风里，成了没有重量的影子。',
+    hint: '飞行且魔抗 50%。法师塔收效甚微，请用弓箭塔、游侠或物理技能应对。',
+    hp: 300, speed: 70, armor: 2, mr: 0.5, dmg: 18, attackInterval: 1.05, gold: 24, region: 'glacier', flying: true, scale: 1.15,
+  },
+  {
+    id: 'mammoth', name: '冻原长毛象', title: '冰河的活城墙', family: 'mammoth',
+    desc: '披着厚重白毛的远古巨象，生命极高、体型庞大，受伤后会发狂地冲垮防线。',
+    lore: '它们记得冰原还没有冻住时的样子。那时这里是一片草原，而它们只是慢慢地走。',
+    hint: '高生命、半血狂暴。需要兵营与专精塔持续输出，把陨星审判留给它们结伴出现的那一波。',
+    hp: 1150, speed: 28, armor: 8, mr: 0.2, dmg: 44, attackInterval: 1.8, gold: 46, region: 'glacier', scale: 1.4, enrage: true,
+  },
+  {
+    id: 'boss9', name: '永冬巨像·凛霜', title: '冰穹下的守火者', family: 'boss9',
+    desc: '由整块冰穹雕成的远古巨像，护甲 14、魔抗 50%。它踏碎冰河震晕防线，并召唤冰壳行尸。',
+    lore: '冰穹下压着第三座远火。霜原的先民造出凛霜，本意不是让它看守火焰，而是让它在最冷的夜里替所有人记住暖。三百年后它只记得「看守」，忘了「暖」。',
+    hint: '第九位首领：护甲 14、魔抗 50%，会召唤冰壳行尸并在半血后狂暴。真实伤害技能与法师塔是主力，兵营负责拖住它的脚步。',
+    hp: 33000, speed: 23, armor: 14, mr: 0.5, dmg: 152, attackInterval: 1.6, gold: 720, livesCost: 5, region: 'glacier', boss: true, scale: 2.15,
+    slam: { radius: 88, dmg: 110, interval: 5.8, stun: 2.6, firstDelay: 5 },
+    summon: { type: 'icehusk', count: 1, interval: 9, firstDelay: 5, maxTotal: 9 },
+    enrage: true,
+  },
+  // ---------------------------------------------------- 第十章 · 晶簇秘境 ---
+  {
+    id: 'shardling', name: '晶屑虫', title: '晶簇间的沙沙声', family: 'shardling',
+    desc: '成群爬行的晶屑小虫，生命不高但数量极多、速度不慢。',
+    lore: '它们啃食晶簇脱落的碎屑，也啃食倒在晶簇间的旅人。晶簇秘境里那阵永不停歇的沙沙声，就是它们在进食。',
+    hint: '单个很弱但数量庞大。火炮塔的范围伤害与法师塔的链电能快速清场。',
+    hp: 200, speed: 74, armor: 1, mr: 0.2, dmg: 14, attackInterval: 0.95, gold: 10, region: 'crystal', scale: 1.0,
+  },
+  {
+    id: 'gemeye', name: '宝石瞳怪', title: '晶面后的注视', family: 'gemeye',
+    desc: '悬浮在晶簇之间的独眼怪物，飞行并发射折射光束，魔法抗性很高。',
+    lore: '没人知道是瞳怪长出了晶石，还是晶石长出了眼睛。它们只在无人注视时眨眼——可你总觉得，它们一直在看你。',
+    hint: '飞行、远程魔法、魔抗 50%。用弓箭塔与游侠点杀，别让它们把后排士兵打成筛子。',
+    hp: 320, speed: 54, armor: 2, mr: 0.5, dmg: 20, attackInterval: 1.25, gold: 26, region: 'crystal', flying: true, scale: 1.15,
+    ranged: { range: 96, dmg: 26, interval: 1.9, projSpeed: 280, dmgType: 'magic' },
+  },
+  {
+    id: 'crystalwarden', name: '晶甲卫士', title: '棱光之盾', family: 'crystalwarden',
+    desc: '通体由晶石凝成的重甲卫士，护甲 12、魔抗 40%，双抗都非常出色。',
+    lore: '每一尊晶甲卫士都曾是走进晶簇秘境、再也没能走出去的冒险者。晶核把他们的铠甲重新长了一遍——连同铠甲里的人。',
+    hint: '护甲 12、魔抗 40% 的双抗壁垒。需要破甲后的物理输出、灼烧与真实伤害技能慢慢磨；兵营负责把它们留在火力圈里。',
+    hp: 1000, speed: 36, armor: 12, mr: 0.4, dmg: 42, attackInterval: 1.55, gold: 42, region: 'crystal', scale: 1.3,
+  },
+  {
+    id: 'boss10', name: '晶核守卫·棱光', title: '深渊的看门人', family: 'boss10',
+    desc: '由千万片晶面拼合而成的守卫，护甲 14、魔抗 50%。它折射震爆眩晕防线，并召唤宝石瞳怪。',
+    lore: '棱光不是生命，它是晶核为了守护自己而折射出来的一个念头：不能让任何人走到最里面。可它守着的「最里面」，其实空无一物——只有晶核在安静地生长。',
+    hint: '第十位首领：护甲 14、魔抗 50%，会召唤宝石瞳怪并在半血后狂暴。带足对空火力，再用真实伤害与灼烧压低它的血线。',
+    hp: 35000, speed: 25, armor: 14, mr: 0.5, dmg: 158, attackInterval: 1.55, gold: 760, livesCost: 5, region: 'crystal', boss: true, scale: 2.15,
+    slam: { radius: 88, dmg: 115, interval: 5.7, stun: 2.6, firstDelay: 5 },
+    summon: { type: 'gemeye', count: 1, interval: 8, firstDelay: 5, maxTotal: 10 },
+    enrage: true,
+  },
+  // ---------------------------------------------------- 第十一章 · 浮空群岛 -
+  {
+    id: 'harpy', name: '逐风鹰身女妖', title: '断桥上的掠影', family: 'harpy',
+    desc: '贴着云海飞行的鹰身女妖，速度极快，专挑防线的空档俯冲。',
+    lore: '她们把巢筑在断桥最险的地方，风越大，歌声越亮。浮空群岛的旅人说，听见笑声的时候，她们已经过去了。',
+    hint: '飞行、速度 70。务必保证弓箭塔与法师塔的数量，否则很容易被成群的鹰身女妖漏过去。',
+    hp: 290, speed: 70, armor: 2, mr: 0.35, dmg: 20, attackInterval: 1.05, gold: 20, region: 'sky', flying: true, scale: 1.15,
+  },
+  {
+    id: 'cloudknight', name: '云海骑士', title: '踏雷的重甲', family: 'cloudknight',
+    desc: '乘着雷光行进的云海骑士，护甲 10，受伤后攻势会变得极为凶猛。',
+    lore: '他们曾是浮空群岛的仪仗队，飓霆接管云门之后，仪仗队换了旗号，长枪却还是那杆长枪。',
+    hint: '护甲 10 且半血狂暴。法师塔与灼烧破防，兵营用专精圣殿骑士拖住，别让他们冲到出口。',
+    hp: 1050, speed: 42, armor: 10, mr: 0.3, dmg: 44, attackInterval: 1.4, gold: 44, region: 'sky', scale: 1.3, enrage: true,
+  },
+  {
+    id: 'stormcaller', name: '唤雷祭司', title: '云门的祷者', family: 'stormcaller',
+    desc: '在云海上诵念雷文的祭司，持续为周围友军恢复生命，一次最多治疗 5 名友军。',
+    lore: '他们的祷词并没有让天打雷——他们只是把云层里本来就有的电，劝到了自己这边。',
+    hint: '治疗范围 92、最多 5 人且魔抗 50%。用陨星审判或物理爆发优先点杀。',
+    hp: 380, speed: 46, armor: 3, mr: 0.5, dmg: 16, attackInterval: 1.45, gold: 32, region: 'sky', scale: 1.1,
+    heal: { amount: 32, radius: 92, interval: 2.0, maxTargets: 5 },
+  },
+  {
+    id: 'boss11', name: '雷云领主·飓霆', title: '云门的守门人', family: 'boss11',
+    desc: '统领整片雷云的浮空领主，护甲 15、魔抗 52%。它以雷光震爆眩晕防线，并召唤成群的鹰身女妖。',
+    lore: '飓霆在云门前坐了一千年。它见过无数人试图闯过去，也见过无数人从云海里掉下去。它并非残忍，只是从没有人能证明自己值得通过——直到那个举着剑、眼里有远火颜色的人走上来。',
+    hint: '第十一位首领：护甲 15、魔抗 52%，会召唤鹰身女妖并在半血后狂暴。对空火力必须充足，陨星审判留给女妖群，真实伤害留给它。',
+    hp: 38000, speed: 27, armor: 15, mr: 0.52, dmg: 165, attackInterval: 1.5, gold: 800, livesCost: 5, region: 'sky', boss: true, scale: 2.2,
+    slam: { radius: 90, dmg: 120, interval: 5.6, stun: 2.8, firstDelay: 5 },
+    summon: { type: 'harpy', count: 2, interval: 9, firstDelay: 5, maxTotal: 14 },
+    enrage: true,
+  },
+  // ---------------------------------------------------- 第十二章 · 星陨天穹 -
+  {
+    id: 'starling', name: '陨星幼体', title: '落进夜里的火星', family: 'starling',
+    desc: '成群从星穹坠落的幼年陨星，飞行、速度极快，魔抗不低。',
+    lore: '每一颗星星熄灭的时候，都会抖落一些还没来得及长大的火星。它们不知道自己要落在哪里，只知道要往有光的地方飞。',
+    hint: '飞行、数量多且速度很快。弓箭塔与法师塔的范围输出是关键，及时用陨星审判清掉集群。',
+    hp: 220, speed: 62, armor: 1, mr: 0.4, dmg: 16, attackInterval: 0.95, gold: 12, region: 'astral', flying: true, scale: 1.0,
+  },
+  {
+    id: 'voidpriest', name: '虚空祭司', title: '群星之间的低语', family: 'voidpriest',
+    desc: '在星碑之间诵念虚文的高阶祭司，为周围友军持续恢复生命，魔抗 55%。',
+    lore: '虚空的祭司没有面孔，只有声音。他们说，蚀星之母并不是要毁掉世界，她只是想把所有的灯都抱进怀里，这样就没有哪一盏会再孤单地亮着了。',
+    hint: '治疗范围 96、最多 5 人且魔抗 55%。用物理爆发或真实伤害优先点杀，否则前排永远打不完。',
+    hp: 420, speed: 46, armor: 3, mr: 0.55, dmg: 16, attackInterval: 1.45, gold: 34, region: 'astral', scale: 1.15,
+    heal: { amount: 38, radius: 96, interval: 2.0, maxTargets: 5 },
+  },
+  {
+    id: 'meteorite', name: '陨星巨像', title: '拖着焰尾的山', family: 'meteorite',
+    desc: '由整块陨星核凝成的巨像，生命极高、护甲 15，半血后会拖着焰尾狂暴冲锋。',
+    lore: '它们从天上掉下来的时候，砸出了星陨天穹的每一道环形山。如今它们重新站起来，一步一步走回天上去。',
+    hint: '高生命、护甲 15、半血狂暴。兵营与专精塔拖住，法师塔持续输出，把陨星审判留给它们结伴而来的时候。',
+    hp: 1450, speed: 30, armor: 15, mr: 0.4, dmg: 56, attackInterval: 1.7, gold: 56, region: 'astral', scale: 1.45, enrage: true,
+  },
+  {
+    id: 'boss12', name: '蚀星之母·阿丝特拉', title: '远火的终焉', family: 'boss12',
+    desc: '群星熄灭之处苏醒的古老存在，护甲 16、魔抗 55%。她以星蚀震爆碾碎防线，召唤陨星幼体，并在半血后彻底狂暴。',
+    lore: '阿丝特拉不是神，也不是魔。她是第一颗星星熄灭时落下的叹息，在星穹最深处冷了亿万年。她伸手去抱每一簇火，不是要熄灭它们——只是太冷了，冷到忘了火被抱住的时候会灭。',
+    hint: '最终首领：护甲 16、魔抗 55%，会召唤陨星幼体并在半血后狂暴。物理与法术输出都要齐备，陨星审判留给幼体群，圣域与圣火援军稳住阵线，再用真实伤害收尾。',
+    hp: 40000, speed: 26, armor: 16, mr: 0.55, dmg: 178, attackInterval: 1.5, gold: 980, livesCost: 5, region: 'astral', boss: true, scale: 2.3,
+    slam: { radius: 94, dmg: 128, interval: 5.5, stun: 3.0, firstDelay: 5 },
+    summon: { type: 'starling', count: 2, interval: 8, firstDelay: 5, maxTotal: 16 },
+    enrage: true,
+  },
 ];
 
 export const ENEMY_MAP: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));

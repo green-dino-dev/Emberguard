@@ -16,6 +16,7 @@ import { CUTSCENE_MAP, markCutsceneSeen, pendingCutscene } from './data/story';
 import { kingdomGoldReward, isLevelUnlocked, isRegionUnlocked } from './data/regions';
 import { TECH_MAP, techCost, techLocked } from './data/tech';
 import { ACHIEVEMENT_MAP, evaluateAchievements, type BattleSummary } from './data/achievements';
+import { RELIC_MAP, collectRelics } from './data/relics';
 import { Renderer, type ViewState } from './render/renderer';
 import { BattleHud, type BattleHost, type ResultInfo } from './ui/battleHud';
 import { renderMenu, renderMap, renderModal, clearedNormalSet } from './ui/menus';
@@ -42,6 +43,7 @@ class Game implements BattleHost, UIApi {
   loreSel: string | null = null;
   loreCat: LoreCategory = 'chapter';
   heroSel: string | null = null;
+  relicSel: string | null = null;
   storyId: string | null = null;
   storyLine = 0;
 
@@ -1097,6 +1099,9 @@ class Game implements BattleHost, UIApi {
     };
     const newAch = evaluateAchievements(save, summary);
 
+    // ---- relics (圣物阁, V1.5): sync collectibles with the new progress before saving
+    const newRelics = collectRelics(save);
+
     // ---- next level
     const nextLv = LEVELS[lv.index + 1] ?? null;
     let nextLevelId: string | null = null;
@@ -1109,7 +1114,8 @@ class Game implements BattleHost, UIApi {
       victory, stars, levelName: lv.name, subtitle: lv.subtitle, difficulty: diff, stats: b.stats,
       lives: b.lives, maxLives: b.maxLives, time: b.time, kingdomGold, heroXp, heroName: heroDef.name, heroLevelBefore, heroLevelAfter,
       newAchievements: newAch.map((id) => ({ name: ACHIEVEMENT_MAP[id].name, desc: ACHIEVEMENT_MAP[id].desc, reward: ACHIEVEMENT_MAP[id].reward })),
-      nextLevelId, firstClear, finale: victory && lv.id === 'l18',
+      newRelics: newRelics.map((id) => ({ name: RELIC_MAP[id].name, title: RELIC_MAP[id].title })),
+      nextLevelId, firstClear, midFinale: victory && lv.id === 'l18', finale: victory && lv.id === 'l36',
     };
     this.resultInfo = info;
     audio.play(victory ? 'victory' : 'defeat');

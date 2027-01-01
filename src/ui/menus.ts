@@ -8,12 +8,14 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { HERO_MAP, HEROES, GLOBAL_SKILLS, heroXpToNext, isHeroUnlocked, unlockedHeroCount } from '../data/heroes';
 import { LORE, LORE_MAP, LORE_CATEGORIES, loreProgress } from '../data/lore';
 import { CUTSCENES, CUTSCENE_MAP, speakerColor, speakerRole } from '../data/story';
+import { RELICS, RELIC_MAP, RELIC_RARITY, relicProgress } from '../data/relics';
 import { TOWER_MAP } from '../data/towers';
 import type { Difficulty, EnemyDef, HeroDef, LevelDef, SaveData } from '../core/types';
 import { h, clear, starsHtml, type Child } from './dom';
 import { enemySprite, heroSprite, propSprite, spriteDataUrl } from '../render/sprites';
 import type { ModalKind, UIApi } from './api';
 import { artUrl } from './artUrl';
+import { hasPaintedChapter, farChapterArt } from './farArt';
 
 // ---------------------------------------------------------------- helpers ---
 export function clearedNormalSet(save: SaveData): Set<string> {
@@ -29,6 +31,7 @@ const ACH_GLYPH: Record<string, string> = {
   flame: '火', shield: '盾', hammer: '锤', book: '典', skull: '骨', star: '星', sword: '剑', leaf: '叶',
   snow: '雪', crown: '冠', meteor: '陨', guardian: '卫', hero: '骑', soldier: '兵', coin: '金', crownstar: '辉',
   companions: '伴', scroll: '卷', night: '夜', battle: '战',
+  wave: '潮', sun: '阳', gem: '晶', cloud: '云', relic: '器',
 };
 const ENEMY_TAGS: { key: keyof EnemyDef; label: string }[] = [
   { key: 'boss', label: '首领' }, { key: 'flying', label: '飞行' }, { key: 'ranged', label: '远程' },
@@ -42,14 +45,21 @@ const LEVEL_ART_IDS = [
   'golem', 'drake', 'boss4',
   'oathbreaker', 'inquisitor', 'boss5',
   'duskblade', 'boss6', 'boss6',
+  // V1.5 第二部 · 远火篇：每章三战各用一位代表敌人 / 首领做卡片肖像
+  'drowned', 'siren', 'boss7',
+  'sandguard', 'scorpion', 'boss8',
+  'icehusk', 'mammoth', 'boss9',
+  'shardling', 'gemeye', 'boss10',
+  'harpy', 'cloudknight', 'boss11',
+  'starling', 'meteorite', 'boss12',
 ];
 
 function levelArt(level: LevelDef): string {
   const idx = LEVELS.indexOf(level);
   const id = LEVEL_ART_IDS[idx] ?? 'goblin';
-  const isBossLevel = id.startsWith('boss');
   const spr = enemySprite(id);
-  const scale = isBossLevel || spr.width > 24 ? 1 : 2;
+  // keep tiny far-land critters readable in the small card portrait: 18–21px sprites go ×3, 22–39px ×2, bosses ×1
+  const scale = spr.width >= 40 ? 1 : spr.width >= 22 ? 2 : 3;
   const c = document.createElement('canvas');
   c.width = spr.width * scale;
   c.height = spr.height * scale;
@@ -70,16 +80,29 @@ export function portraitUrl(id: string): string | null {
   const rel = PORTRAITS[id];
   return rel ? artUrl(rel) : null;
 }
-/** chapter banner illustration (region index 0..5) */
+/** chapter banner illustration (region index 0..11): painted for ch1–6, procedural for the far lands */
 export function chapterArtUrl(regionIdx: number): string {
-  return artUrl(`chapters/ch${Math.max(1, Math.min(6, regionIdx + 1))}.webp`);
+  const i = Math.max(0, Math.min(REGIONS.length - 1, regionIdx));
+  if (hasPaintedChapter(i)) return artUrl(`chapters/ch${i + 1}.webp`);
+  return farChapterArt(i);
 }
-const STORY_ART: Record<string, number> = { cs_act2: 1, cs_act3: 2, cs_act4: 3, cs_act5: 4, cs_act6: 5, cs_finale: 5 };
+const STORY_ART: Record<string, number> = {
+  cs_act2: 1, cs_act3: 2, cs_act4: 3, cs_act5: 4, cs_act6: 5, cs_finale: 5,
+  cs_act7: 6, cs_act8: 7, cs_act9: 8, cs_act10: 9, cs_act11: 10, cs_act12: 11, cs_finale2: 11,
+};
+/** speaker → painted portrait id (heroes / old bosses) or `hero:` / `enemy:` sprite key (V1.5 cast) */
 const SPEAKER_PORTRAIT: Record<string, string> = {
   '亚瑟': 'arthur', '莱拉': 'lyra', '塞拉': 'sera', '莉薇娅': 'livia',
   '瓦尔莫': 'boss5', '诺克斯': 'boss6', '莫尔葛': 'boss3', '伊格尼斯': 'boss4',
+  '弥拉': 'hero:mira', '凯尔': 'hero:kail',
+  '阿比索': 'enemy:boss7', '赫普图': 'enemy:boss8', '凛霜': 'enemy:boss9',
+  '棱光': 'enemy:boss10', '飓霆': 'enemy:boss11', '阿丝特拉': 'enemy:boss12',
+  '卡珊': 'enemy:starling',
 };
-const CHAPTER_NAMES = ['第一章', '第二章', '第三章', '第四章', '第五章', '第六章'];
+const CHAPTER_NAMES = [
+  '第一章', '第二章', '第三章', '第四章', '第五章', '第六章',
+  '第七章', '第八章', '第九章', '第十章', '第十一章', '第十二章',
+];
 
 // -------------------------------------------------------------- main menu ---
 export function renderMenu(root: HTMLElement, api: UIApi): void {
@@ -88,7 +111,8 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   const screen = h('div', { class: 'screen menu-screen', attrs: { 'data-testid': 'screen-menu' } });
   const stars = totalStars(save);
   const hasProgress = Object.values(save.levels).some((r) => r.normal?.cleared || r.hard?.cleared) || save.stats.wins > 0;
-  const finaleSeen = save.seenStory.includes('cs_finale');
+  const nightSeen = save.seenStory.includes('cs_finale');
+  const finaleSeen = save.seenStory.includes('cs_finale2');
 
   screen.append(h('img', { class: 'menu-art', attrs: { src: artUrl('keyart-main.webp'), alt: '', draggable: 'false' } }));
   screen.append(h('div', { class: 'menu-shade' }));
@@ -112,12 +136,14 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
 
   const content = h('div', { class: 'menu-content' });
   const activeHeroDef = HERO_MAP[save.activeHero] ?? HERO_MAP.arthur;
-  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.4 典藏版' }));
+  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.5 远火篇' }));
   content.append(h('div', { class: 'menu-title', text: '烬火王庭' }));
   content.append(h('div', { class: 'menu-sub', text: 'THE LAST KINGDOM · 最后的王国' }));
-  content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王冠蒙尘。统领四位守火人，踏过六章征途——从麦浪边境到熄火长夜，揭开幕后二十年的阴谋，在黎明前守住最后一簇火。' }));
+  content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王冠蒙尘。统领六位守火人，踏过十二章征途——从麦浪边境到熄火长夜，再越过六片远土，去点亮六座远火，让长夜之后仍有黎明。' }));
   if (finaleSeen) {
-    content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 长夜已尽 · 火已归还人间' }));
+    content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 远火长明 · 长夜已尽，六火重燃' }));
+  } else if (nightSeen) {
+    content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 长夜已尽 · 远方的火还没有灭' }));
   }
 
   const actions = h('div', { class: 'menu-actions' });
@@ -140,8 +166,9 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
     h('button', { class: 'btn btn-sm btn-ghost', text: '制作信息', attrs: { 'data-testid': 'btn-credits' }, on: { click: () => { api.play('page'); api.openModal('credits'); } } }),
     h('button', { class: 'btn btn-sm btn-ghost', text: '⛶ 全屏', attrs: { 'data-testid': 'btn-fullscreen-menu', title: '进入 / 退出全屏（也可按 F11）' }, on: { click: () => api.toggleFullscreen() } }),
   );
-  if (finaleSeen) {
-    mini.append(h('button', { class: 'btn btn-sm btn-ghost', text: '✦ 重温终章', attrs: { 'data-testid': 'btn-replay-finale' }, on: { click: () => { api.play('page'); api.watchStory('cs_finale'); } } }));
+  if (finaleSeen || nightSeen) {
+    const replayId = finaleSeen ? 'cs_finale2' : 'cs_finale';
+    mini.append(h('button', { class: 'btn btn-sm btn-ghost', text: '✦ 重温终章', attrs: { 'data-testid': 'btn-replay-finale' }, on: { click: () => { api.play('page'); api.watchStory(replayId); } } }));
   }
   content.append(mini);
 
@@ -153,17 +180,18 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-sword' }), ` ${activeHeroDef.name.split('·')[0]} `, h('b', { text: `Lv.${heroProg.level}` })]),
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-coin' }), ' 王国金币 ', h('b', { text: `${save.kingdomGold}` })]),
     h('div', { class: 'stat-chip' }, [h('i', { class: 'ico ico-book' }), ' 编年史 ', h('b', { text: `${loreProgress(save).got}/${LORE.length}` })]),
+    h('div', { class: 'stat-chip', attrs: { 'data-testid': 'chip-relics' } }, [h('span', { text: '❖', attrs: { style: 'color:#c9a0ff' } }), ' 圣物 ', h('b', { text: `${relicProgress(save).got}/${RELICS.length}` })]),
   );
   content.append(stats);
 
-  // party lineup: four firekeepers standing on the dark road at the lower left
+  // party lineup: the firekeepers standing on the dark road at the lower left (lead hero first)
   const lineup = h('div', { class: 'menu-lineup', attrs: { 'aria-hidden': 'true' } });
-  const heroIds = ['arthur', 'lyra', 'sera', 'livia'];
+  const heroIds = HEROES.map((x) => x.id);
   const activeId = HERO_MAP[save.activeHero] ? save.activeHero : 'arthur';
   for (const id of [activeId, ...heroIds.filter((x) => x !== activeId)]) {
     const def = HERO_MAP[id];
     const isLead = id === activeId;
-    lineup.append(makeImg(heroSprite(id), isLead ? 2.9 : 2.15, def.name, 0, isLead ? 'lead' : ''));
+    lineup.append(makeImg(heroSprite(id), isLead ? 2.55 : 1.95, def.name, 0, isLead ? 'lead' : ''));
   }
   screen.append(content, lineup);
   screen.append(h('div', { class: 'menu-foot', text: '手机请横屏游玩 · 触屏点按即可操作 · 进度自动保存在本机 · 无需联网' }));
@@ -207,7 +235,8 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   const regStars = regLevels.reduce((n, l) => n + (save.levels[l.id]?.normal?.stars ?? 0), 0);
   const regCleared = regLevels.every((l) => save.levels[l.id]?.normal?.cleared);
   const regHardDone = regLevels.filter((l) => save.levels[l.id]?.hard?.cleared).length;
-  const finaleSeen = save.seenStory.includes('cs_finale');
+  const nightSeen = save.seenStory.includes('cs_finale');
+  const finaleSeen = save.seenStory.includes('cs_finale2');
   const recommended = LEVELS.find((l) => isRegionUnlocked(l.region, cleared) && isLevelUnlocked(l.id, cleared) && !save.levels[l.id]?.normal?.cleared) ?? null;
 
   // ---- header
@@ -235,6 +264,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     tab('▤', '图鉴', () => api.openModal('codex'), 'btn-codex'),
     tab('卷', '编年史', () => api.openModal('lore'), 'btn-lore'),
     tab('★', '成就', () => api.openModal('achievements'), 'btn-achievements'),
+    tab('❖', '圣物阁', () => api.openModal('relics'), 'btn-relics'),
     tab('⚙', '设置', () => api.openModal('settings'), 'btn-settings'),
     tab('⌂', '主菜单', () => api.goScreen('menu'), 'btn-menu'),
   );
@@ -259,11 +289,17 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     h('div', { class: 'chapter-sub', text: bsub ?? '' }),
     h('p', { class: 'chapter-desc', text: reg.desc }),
   ]);
+  const chapterDoneText = (id: string, allCleared: boolean): string => {
+    if (!allCleared) return '已通关';
+    if (id === 'longnight') return nightSeen ? '长夜已尽' : '已通关';
+    if (id === 'astral') return finaleSeen ? '远火长明' : '已通关';
+    return '已通关';
+  };
   const bside = h('div', { class: 'chapter-side' }, [
     h('div', { class: 'chapter-stars' }, [h('i', { class: 'ico ico-star' }), h('b', { text: `${regStars}/${regLevels.length * 3}` })]),
     h('span', {
       class: `chapter-state${regOpen ? (regCleared ? ' done' : '') : ' locked'}`,
-      text: regOpen ? (regCleared ? (reg.id === 'longnight' && finaleSeen ? '长夜已尽' : '已通关') : '征战中') : '🔒 未解锁',
+      text: regOpen ? (regCleared ? chapterDoneText(reg.id, regCleared) : '征战中') : '🔒 未解锁',
     }),
     regOpen ? h('span', { class: 'chapter-hard', text: `困难 ${regHardDone}/${regLevels.length}` }) : null,
   ]);
@@ -273,7 +309,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     banner.append(h('div', { class: 'chapter-lockmsg', text: `🔒 通关「${prev?.name ?? '上一章'}」后解锁` }));
   }
 
-  // chapter nav: arrows + six chapter chips
+  // chapter nav: arrows + chapter chips (12 chapters laid out as a 2×6 grid)
   const nav = h('div', { class: 'chapter-nav' });
   const atEdge = (d: -1 | 1) => (d < 0 ? chapterIdx === 0 : chapterIdx === REGIONS.length - 1);
   const arrow = (d: -1 | 1, testid: string) => h('button', {
@@ -299,7 +335,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   });
   nav.append(arrow(-1, 'chapter-prev'), chips, arrow(1, 'chapter-next'));
 
-  // chapter panes: all 18 level cards stay in the DOM, only the active chapter is visible
+  // chapter panes: all 36 level cards stay in the DOM, only the active chapter is visible
   const panes = h('div', { class: 'chapter-panes' });
   REGIONS.forEach((r, ci) => {
     const open = isRegionUnlocked(r.id, cleared);
@@ -508,6 +544,10 @@ export function renderModal(root: HTMLElement, api: UIApi, kind: Exclude<ModalKi
       title = '成就殿堂';
       body = achievementsBody(save);
       break;
+    case 'relics':
+      title = '圣物阁';
+      body = relicsBody(api);
+      break;
     case 'settings':
       title = '设置';
       wide = false;
@@ -693,6 +733,56 @@ function achievementsBody(save: SaveData): HTMLElement {
   const wrap = h('div', {});
   wrap.append(h('div', { class: 'brief-tip', text: `已达成 ${done}/${ACHIEVEMENTS.length} 项成就。达成成就将获得王国金币奖励，用于解锁科技树。` }));
   wrap.append(grid);
+  return wrap;
+}
+
+// ------------------------------------------------------------- reliquary ---
+function relicsBody(api: UIApi): HTMLElement {
+  const save = api.save;
+  const prog = relicProgress(save);
+  const owned = (id: string) => save.relics.includes(id) || !!RELIC_MAP[id]?.unlocked(save);
+  const wrap = h('div', { class: 'relic-wrap' });
+  wrap.append(h('div', {
+    class: 'brief-tip', attrs: { 'data-testid': 'relic-progress' },
+    text: `圣物阁：已收集 ${prog.got}/${prog.total} 件圣物。每一件都是某处远土、某位对手或某段征途留下的纪念——它们不入战斗数值，只入你的收藏。`,
+  }));
+  const tally = h('div', { class: 'relic-tally' });
+  (['common', 'rare', 'epic', 'legendary'] as const).forEach((rar) => {
+    const list = RELICS.filter((r) => r.rarity === rar);
+    const got = list.filter((r) => owned(r.id)).length;
+    tally.append(h('span', { class: 'relic-pill', attrs: { style: `--rtint:${RELIC_RARITY[rar].color}` } }, [`${RELIC_RARITY[rar].name} `, h('b', { text: `${got}/${list.length}` })]));
+  });
+  wrap.append(tally);
+
+  if (!api.relicSel || !RELIC_MAP[api.relicSel]) {
+    api.relicSel = (RELICS.find((r) => owned(r.id)) ?? RELICS[0]).id;
+  }
+  const grid = h('div', { class: 'relic-grid' });
+  for (const r of RELICS) {
+    const on = owned(r.id);
+    const card = h('button', {
+      class: `relic-card r-${r.rarity}${on ? ' on' : ' locked'}${api.relicSel === r.id ? ' selected' : ''}`,
+      attrs: { 'data-testid': `relic-${r.id}`, style: `--rtint:${r.tint}`, title: on ? `${r.name} · ${r.title}` : r.how },
+      on: { click: () => { api.play('click'); api.relicSel = r.id; api.rerender(); } },
+    }, [
+      h('span', { class: 'relic-icon', text: on ? r.glyph : '?' }),
+      h('b', { text: on ? r.name : '？？？' }),
+      h('small', { text: RELIC_RARITY[r.rarity].name }),
+    ]);
+    grid.append(card);
+  }
+  const sel = RELIC_MAP[api.relicSel];
+  const selOn = owned(sel.id);
+  const detail = h('div', { class: `relic-detail r-${sel.rarity}${selOn ? '' : ' locked'}`, attrs: { 'data-testid': 'relic-detail', style: `--rtint:${sel.tint}` } });
+  detail.append(
+    h('div', { class: 'relic-badge' }, [h('span', { class: 'relic-glyph', text: selOn ? sel.glyph : '?' })]),
+    h('div', { class: 'relic-rar', text: RELIC_RARITY[sel.rarity].name }),
+    h('h3', { text: selOn ? sel.name : '？？？' }),
+    h('div', { class: 'relic-sub', text: selOn ? sel.title : '尚未入阁的圣物' }),
+    h('p', { class: 'relic-text', text: selOn ? sel.desc : '这件圣物还沉睡在远土的某个角落。' }),
+    h('div', { class: 'relic-how', attrs: { 'data-testid': 'relic-how' }, text: selOn ? `✓ 已入阁 · ${sel.how}` : `🔒 入阁方式：${sel.how}` }),
+  );
+  wrap.append(h('div', { class: 'relic-cols' }, [grid, detail]));
   return wrap;
 }
 
@@ -897,10 +987,20 @@ function storyBody(api: UIApi): HTMLElement {
   }
   col.append(h('p', { class: 'story-text', text: line.text }));
   const pid = line.who ? SPEAKER_PORTRAIT[line.who] : undefined;
-  const pUrl = pid ? portraitUrl(pid) : null;
+  let pUrl: string | null = null;
+  let pixel = false;
+  if (pid) {
+    if (pid.startsWith('hero:') || pid.startsWith('enemy:')) {
+      // V1.5 cast without a painted portrait: show their (upscaled) pixel sprite instead
+      pUrl = spriteDataUrl(pid, 3);
+      pixel = true;
+    } else {
+      pUrl = portraitUrl(pid);
+    }
+  }
   if (pUrl) {
     lineBox.classList.add('has-portrait');
-    lineBox.append(col, h('img', { class: 'story-portrait', attrs: { src: pUrl, alt: line.who ?? '', draggable: 'false' } }));
+    lineBox.append(col, h('img', { class: `story-portrait${pixel ? ' px' : ''}`, attrs: { src: pUrl, alt: line.who ?? '', draggable: 'false' } }));
   } else {
     lineBox.append(col);
   }
@@ -979,14 +1079,16 @@ function heroHelpLine(def: HeroDef): string {
 function helpBody(): HTMLElement {
   const grid = h('div', { class: 'help-grid' });
   const sec = (title: string, lines: string[]) => h('div', {}, [h('h4', { text: title }), ...lines.map((l) => h('div', { html: l }))]);
+  const cn = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+  const word = (n: number) => cn[n] ?? String(n);
   grid.append(
     sec('目标', [
       '敌人沿道路涌向<b>守备之火</b>，漏过会损失生命。守住全部波次即可获胜；生命归零则失败。',
-      '全篇共 <b>6 大区域 · 18 个关卡</b>：从翠绿边境一路打到白金王都，最终在熄火长夜中迎战永夜之影，守住国王与最后一簇火。',
+      `全篇共 <b>${word(REGIONS.length)}大区域 · ${LEVELS.length} 个关卡</b>，分为上下两部：第一部「最后的王国」6 章 18 关，从翠绿边境打到熄火长夜；第二部「远火篇」（V1.5）6 章 18 关，走出王都，去潮汐海岸、赤沙荒漠、永冻冰原、晶簇秘境、浮空群岛与星陨天穹，点亮六座远火。`,
       '生命越完整星级越高：全守住 ★★★，损失不超过 40% ★★。',
     ]),
-    sec('四位守火人', [
-      '开局只有<b>亚瑟</b>；通关「翠绿边境」「霜铁要塞」「烬火王庭」后，<b>莱拉、塞拉、莉薇娅</b>会陆续加入。点击地图右上角「英雄」或简报里的「更换英雄」随时切换。',
+    sec(`${word(HEROES.length)}位守火人`, [
+      '开局只有<b>亚瑟</b>；通关「翠绿边境」「霜铁要塞」「烬火王庭」后，<b>莱拉、塞拉、莉薇娅</b>会陆续加入；通关「潮汐海岸」招募潮歌祭司<b>弥拉</b>，通关「晶簇秘境」招募云隼骑手<b>凯尔</b>。点击地图右上角「英雄」或简报里的「更换英雄」随时切换。',
       '点击地面指挥英雄移动，英雄会自动攻击附近敌人。<b>近战</b>英雄会站在路上拦截地面敌人；<b>远程</b>英雄不阻挡敌人，但能射击飞行单位，并在更远处输出。',
       `每位英雄独立升级（局外经验来自每场战斗，最高 Lv.12），并拥有各自的 <kbd>Q</kbd> 技能：<br>${HEROES.map(heroHelpLine).join('<br>')}`,
     ]),
@@ -995,15 +1097,17 @@ function helpBody(): HTMLElement {
     sec('敌人与克制', [
       '<b>飞行</b>敌人无视士兵与火炮，用弓箭塔、法师塔、远程英雄或技能应对；<b>重甲</b>敌人需要法师塔或真实伤害。',
       '治疗者、萨满与首领需要优先集火；<b>符文石魔</b>双抗极高，靠英雄技能与集火磨平。',
-      '王都篇新增<b>背誓骑士</b>（重甲）、<b>白袍审判官</b>（远程）、<b>白袍祭司</b>（群体治疗）、<b>蚀影</b>（高速飞行）、<b>暮刃刺客</b>（高攻速）；终章首领<b>无冕主教</b>与<b>永夜之影</b>分阶段作战，注意保留爆发技能。',
+      '王都篇有<b>背誓骑士</b>（重甲）、<b>白袍审判官</b>（远程）、<b>白袍祭司</b>（群体治疗）、<b>蚀影</b>（高速飞行）与<b>暮刃刺客</b>（高攻速）。',
+      '远火篇新增 24 种敌人：<b>潮歌海妖</b>、<b>赤沙巨蝎</b>、<b>霜影</b>、<b>宝石瞳怪</b>、<b>逐风鹰身女妖</b>、<b>陨星幼体</b>等飞行或远程单位，以及会<b>治疗</b>、<b>狂暴</b>、<b>震地</b>的远土守卫；六位新首领各守一座远火，注意保留爆发技能。',
     ]),
     sec('全局技能', ['<kbd>W</kbd> <b>圣火援军</b>：召唤 3 名守卫拦截地面敌人 18 秒。', '<kbd>E</kbd> <b>陨星审判</b>：1.1 秒后陨星坠落，造成巨额范围伤害并眩晕。']),
-    sec('编年史与章节过场', [
-      '每通关一个关键关卡，都会解锁一段<b>章节过场</b>与《世界编年史》条目；过场可在「编年史」里回放。编年史共 30 条，分为章节 / 世界 / 人物 / 秘辛四卷。',
+    sec('编年史、过场与圣物阁', [
+      `每通关一个关键关卡，都会解锁一段<b>章节过场</b>与《世界编年史》条目；过场可在「编年史」里回放。编年史共 ${LORE.length} 条，分为章节 / 世界 / 人物 / 秘辛四卷；章节过场共 ${CUTSCENES.length} 段。`,
+      `「圣物阁」收藏 ${RELICS.length} 件圣物：通关远土关卡、击败远土首领、集齐英雄、集齐星辉与图鉴都会让圣物自动入阁。圣物不加战斗数值，只作纪念与收藏。`,
       '未解锁的条目会显示解锁线索——探索不同关卡、换不同英雄出战，才能拼出完整的真相。',
     ]),
     sec('世界地图与章节', [
-      '世界地图按 <b>6 个章节</b> 翻页展示：在左侧地图区域<b>滚动鼠标滚轮</b>、按 <b>◀ ▶</b> 或点章节条即可切换章节；手机可<b>左右滑动</b>，键盘可用 <b>← →</b>（或 PageUp / PageDown）。',
+      `世界地图按 <b>${word(REGIONS.length)}个章节</b> 翻页展示（章节条为 2×6 两排）：在左侧地图区域<b>滚动鼠标滚轮</b>、按 <b>◀ ▶</b> 或点章节条即可切换章节；手机可<b>左右滑动</b>，键盘可用 <b>← →</b>（或 PageUp / PageDown）。`,
       '每一章有 3 张关卡卡片：点击卡片，右侧简报会显示该关的故事、敌情、波次与奖励，再按底部「开始战斗」。带 <b>▶ 推荐</b> 标记的就是下一场该打的仗。',
     ]),
     sec('手机游玩', ['<b>请横屏</b>：竖屏会显示旋转提示；手机横屏时战场会自动向两侧延展并铺满整个屏幕。进入战斗时会自动尝试全屏，也可在<b>暂停菜单</b>、<b>设置</b>或主菜单的 <b>⛶ 全屏</b> 里切换全屏。', '触屏：点<b>＋ 石台</b>建塔，点<b>防御塔</b>升级/专精/出售，点<b>地面</b>移动英雄，点右下角<b>技能</b>后再点战场施放；右上角是倍速、音效与暂停。']),
@@ -1022,10 +1126,11 @@ function TOWERS_HELP(): string {
 function creditsBody(): HTMLElement {
   const wrap = h('div', { class: 'credits-body' });
   wrap.innerHTML = `
-    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.4 典藏版</h4>
-    <p>一款原创的网页像素塔防游戏：6 大章节、18 个关卡、4 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助）、4 种基础防御塔（16 种基础形态 + 8 种专精）、18 种普通敌人与 6 位首领、2 个全局技能、科技树、24 项成就、24 张怪物图鉴、30 条世界编年史与 6 段章节过场。</p>
-    <p>故事从麦浪边境的翠绿边境开始，穿过霜铁要塞与灰烬王庭，越过龙脊天险，最终回到白金王都——在那里，守誓骑士亚瑟要揭开一场写了二十年的阴谋，并在熄火长夜降临时，守住国王与最后一簇火。</p>
-    <p>V1.4 典藏版带来：按章节翻页的世界地图、六张章节插画与十张角色/首领像素立绘、重新排布的界面与多端适配（电脑、平板、手机横屏与竖屏全屏入口），以及从第一战到「第一缕晨光」全部贯通的故事线。</p>
+    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.5 远火篇</h4>
+    <p>一款原创的网页像素塔防游戏：12 大章节、36 个关卡、6 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助 / 潮歌祭司 / 云隼骑手）、4 种基础防御塔（16 种基础形态 + 8 种专精）、36 种普通敌人与 12 位首领、2 个全局技能、科技树、48 项成就、48 张怪物图鉴、60 条世界编年史、13 段章节过场与 24 件可收藏圣物。</p>
+    <p>第一部「最后的王国」：故事从麦浪边境的翠绿边境开始，穿过霜铁要塞与灰烬王庭，越过龙脊天险，最终回到白金王都——在那里，守誓骑士亚瑟揭开了一场写了二十年的阴谋，并在熄火长夜降临时，守住国王与最后一簇火。</p>
+    <p>第二部「远火篇」（V1.5）：长夜退去之后，西海深处传来不属于人间的钟声。亚瑟与伙伴们走出王都，穿过潮汐海岸、赤沙荒漠、永冻冰原、晶簇秘境、浮空群岛，直抵星陨天穹——在群星熄灭的地方，把六座远火重新点亮。</p>
+    <p>V1.5 远火篇在不增大游戏体积的前提下让内容翻倍：关卡、区域、敌人、首领、英雄、编年史、成就与过场全部加倍，新增圣物阁收藏体系；所有新角色、新怪物与远土地貌均由代码在运行时以像素绘制，远土章节横幅亦为程序化生成，没有新增一张图片资源。</p>
     <h4>原创声明</h4>
     <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；战斗中的像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单、章节横幅、角色名册与过场所用的像素风插画为本项目委托 AI 生成、再经人工挑选、校正与合成，仅用于界面与宣传展示。</p>
     <h4>技术栈</h4>

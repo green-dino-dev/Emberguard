@@ -144,7 +144,20 @@ export class Renderer {
               ? ['statue', 'banner', 'brazier', 'ruinedpillar']
               : theme === 'night'
                 ? ['crystal', 'obelisk', 'brazier', 'ruinedpillar']
-                : ['oak', 'pine', 'bush', 'rock'];
+                // V1.5 far-land pools: each new theme gets its own small, hand-pixelled prop set
+                : theme === 'tide'
+                  ? ['coral', 'shell', 'anchor', 'tidebell', 'rock']
+                  : theme === 'dune'
+                    ? ['cactus', 'sandpillar', 'tent', 'sunmirror', 'rock']
+                    : theme === 'glacier'
+                      ? ['icespire', 'snowhut', 'frozenbanner', 'pine', 'rock']
+                      : theme === 'crystal'
+                        ? ['prism', 'crystalarch', 'gemcluster', 'obelisk', 'crystal']
+                        : theme === 'sky'
+                          ? ['floatrock', 'cloudpillar', 'skytower', 'banner', 'ruinedpillar']
+                          : theme === 'astral'
+                            ? ['starstele', 'meteorcore', 'astralring', 'obelisk', 'crystal']
+                            : ['oak', 'pine', 'bush', 'rock'];
       const strip = (x0: number, w: number) => {
         if (w < 12) return;
         const n = Math.max(2, Math.round(w / 40));
@@ -213,9 +226,18 @@ export class Renderer {
     // 1c. hand-pixelled surface dressing: grass clumps, wild flowers, pebbles, mushrooms / glow dots
     const decoRnd = mulberry32(map.seed * 555 + 3);
     const decoCount = Math.round((WORLD_W * WORLD_H) / 7600);
-    const coldTheme = themeId === 'snow' || themeId === 'ice' || themeId === 'forge' || themeId === 'storm';
-    const darkTheme = themeId === 'night' || themeId === 'lava' || themeId === 'throne' || themeId === 'ash' || themeId === 'citadel';
-    const flowerCols = coldTheme ? ['#e8f4ff', palette.accent, '#b8d8f0'] : darkTheme ? [palette.accent, palette.glow, '#c8423a'] : ['#fff4d8', palette.accent, '#f0e0a0'];
+    const coldTheme = themeId === 'snow' || themeId === 'ice' || themeId === 'forge' || themeId === 'storm' || themeId === 'glacier' || themeId === 'sky' || themeId === 'crystal';
+    const darkTheme = themeId === 'night' || themeId === 'lava' || themeId === 'throne' || themeId === 'ash' || themeId === 'citadel' || themeId === 'tide' || themeId === 'astral';
+    // V1.5: far-land themes get their own small wild-flower accents instead of the meadow palette
+    const farFlowers: Record<string, [string, string, string]> = {
+      tide: ['#a8f0e0', '#ffd76a', '#ff9a8a'],
+      dune: ['#ffe0a8', '#e8664a', '#fff4d8'],
+      glacier: ['#ffffff', palette.accent, '#b8e8ff'],
+      crystal: ['#e0c8ff', palette.accent, '#a0e8ff'],
+      sky: ['#ffffff', palette.accent, '#ffe9a0'],
+      astral: ['#e0d0ff', palette.accent, '#ffb0f0'],
+    };
+    const flowerCols: string[] = farFlowers[themeId] ?? (coldTheme ? ['#e8f4ff', palette.accent, '#b8d8f0'] : darkTheme ? [palette.accent, palette.glow, '#c8423a'] : ['#fff4d8', palette.accent, '#f0e0a0']);
     for (let i = 0; i < decoCount; i++) {
       const px = 4 + Math.floor(decoRnd() * (WORLD_W - 10));
       const py = 6 + Math.floor(decoRnd() * (WORLD_H - 12));

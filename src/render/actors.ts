@@ -1,5 +1,5 @@
 // ============================================================================
-// Emberguard — character sprites (hero, soldiers, 13 enemies, 3 bosses)
+// Emberguard — character sprites (heroes, soldiers, 48 enemies & bosses)
 // Hand-built at art-pixel resolution with layered shading; finish() adds the
 // shared ink outline + bevel light. Units face RIGHT (the renderer mirrors them
 // when they walk left).
@@ -758,6 +758,668 @@ function drawDuskblade(a: Art): void {
   a.ln(blade, 6, 15, 2, 9, 1); a.ln(bladeHi, 5, 13, 3, 10, 1); a.r(scarf, 5, 15, 2, 2);
 }
 
+
+// ============================================== V1.5 远火篇 enemies =========
+// 24×24 — Drowned sailor (溺亡水手): bloated, barnacled, tricorn hat, boarding axe
+function drawDrowned(a: Art): void {
+  const sk = '#7fa8a0', skHi = '#a8ccc0', skDk = '#4a6f72', coat = '#3a5a72', coatHi = '#5a86a0', coatDk = '#243a4c';
+  const weed = '#4f9a6a', weedHi = '#7fc88a', hat = '#1e2c38', eye = '#d8ffb0', spot = '#e8d8b0';
+  // tattered coat tail
+  a.r(coatDk, 5, 18, 14, 4); a.p(coatDk, 4, 21); a.p(coatDk, 18, 21); a.r(coat, 6, 18, 10, 3);
+  // legs / boots
+  a.r(skDk, 8, 21, 3, 2); a.r(skDk, 13, 21, 3, 2);
+  // torso: swollen belly under wet coat
+  a.ell(coat, 12, 14, 6, 5); a.r(coatHi, 8, 12, 2, 4); a.r(coatDk, 15, 13, 2, 5); a.ell(skDk, 14, 15, 2.6, 2.6);
+  a.r('#c8b888', 9, 16, 8, 1); a.p(gold, 12, 17); a.p(gold, 13, 17);
+  // arms: left hangs with dripping water, right lifts a rusted axe
+  a.r(coat, 5, 13, 2, 5); a.r(sk, 5, 18, 2, 2); a.p('#9fd8d0', 5, 21);
+  a.r(coatHi, 17, 12, 2, 4); a.r(sk, 18, 15, 2, 2);
+  a.r('#6a4a2c', 19, 9, 1, 7); a.r('#8a94a0', 18, 8, 5, 2); a.r('#b0bcc8', 18, 8, 3, 1); a.p('#5a6470', 22, 9);
+  // head: swollen, one eye milky
+  a.ell(sk, 12, 8, 4.2, 4); a.r(skHi, 9, 5, 3, 1); a.ell(skDk, 11, 11, 3, 1.2);
+  a.p(eye, 14, 8); a.p(eye, 10, 8); a.p('#2a3a3a', 10, 8); a.r('#3a5058', 11, 11, 5, 1);
+  // tricorn hat with seaweed drape
+  a.r(hat, 7, 4, 11, 2); a.r('#2e4250', 8, 2, 8, 2); a.r('#40586a', 9, 2, 4, 1); a.r(hat, 6, 6, 13, 1);
+  a.r(weed, 8, 4, 3, 1); a.r(weedHi, 8, 4, 1, 1); a.r(weed, 7, 6, 1, 4); a.r(weedHi, 7, 7, 1, 2); a.p(weed, 19, 5);
+  // barnacles
+  a.p(spot, 9, 14); a.p(spot, 15, 18); a.p(spot, 6, 17);
+}
+
+// 26×22 — Tide-song siren (潮歌海妖): flying, teal fins, water orb
+function drawSiren(a: Art, frame: number): void {
+  const skin = '#6fd0c8', skinHi = '#b8f4ec', skinDk = '#2f7f88', fin = '#3fa0b8', finHi = '#8fe3e0', finDk = '#1f6078';
+  const hair = '#1f4f6a', hairHi = '#3f88a8', orb = '#c8f8ff', orbHi = '#ffffff';
+  const up = frame === 0;
+  // fin wings (fan)
+  if (up) {
+    a.ln(finDk, 12, 10, 3, 3, 2); a.ln(fin, 12, 10, 5, 5, 1); a.ln(finHi, 4, 4, 8, 7, 1); a.ln(fin, 12, 10, 2, 6, 1); a.p(finHi, 2, 3);
+    a.ln(finDk, 12, 10, 23, 3, 2); a.ln(fin, 12, 11, 21, 6, 1); a.ln(finHi, 22, 4, 15, 8, 1); a.p(finHi, 24, 2);
+  } else {
+    a.ln(finDk, 12, 11, 3, 9, 2); a.ln(fin, 12, 12, 5, 12, 1); a.ln(finHi, 4, 9, 9, 10, 1);
+    a.ln(finDk, 12, 11, 23, 9, 2); a.ln(fin, 12, 12, 21, 12, 1); a.ln(finHi, 22, 9, 15, 10, 1);
+  }
+  // trailing fish tail curling left
+  a.ln(finDk, 9, 16, 4, 19, 2); a.ln(fin, 4, 19, 2, 17, 1); a.p(finHi, 1, 16); a.p(fin, 1, 20); a.p(finDk, 3, 21);
+  // body
+  a.ell(skin, 13, 13, 3.2, 4.2); a.r(skinHi, 12, 11, 1, 3); a.r(skinDk, 15, 13, 1, 3);
+  a.r(fin, 11, 15, 5, 1); a.p(orb, 13, 14);
+  // head + long wet hair streaming back
+  a.ell(skin, 13, 7, 3, 3); a.r(skinHi, 12, 5, 2, 1);
+  a.r(hair, 8, 5, 5, 2); a.r(hair, 6, 7, 4, 2); a.r(hairDkH(hair), 4, 9, 4, 1); a.r(hairHi, 7, 5, 3, 1); a.p(hair, 3, 10);
+  a.p('#1a2a3a', 14, 7); a.p('#1a2a3a', 16, 7); a.p(skinDk, 15, 9);
+  // arm raised with a water orb
+  a.r(skin, 16, 11, 2, 2); a.circ(finDk, 20, 8, 3); a.circ(orb, 20, 8, 2); a.p(orbHi, 20, 7); a.p(finHi, 21, 9);
+  a.p(orb, 23, 5); a.p(finHi, 23, 10);
+}
+function hairDkH(c: string): string { return '#163a50'; }
+
+// 26×22 — Reef-armoured crab (礁甲巨蟹): huge stone shell, heavy claws
+function drawCrab(a: Art): void {
+  const shell = '#c85a3a', shellHi = '#f08a5a', shellDk = '#7a2e20', rock = '#8a8a7a', rockHi = '#b8b8a4', leg = '#8a3424', eye = '#ffe45a';
+  // legs
+  for (const [x, y] of [[5, 18], [7, 19], [12, 19], [15, 19], [19, 19], [21, 18]]) a.r(leg, x, y, 2, 3);
+  a.p('#3a1a12', 5, 21); a.p('#3a1a12', 20, 21);
+  // big carapace with rock plates
+  a.ell(shellDk, 13, 12, 9, 6); a.ell(shell, 13, 11, 8, 5); a.ell(shellHi, 11, 9, 5, 2);
+  a.r(rock, 9, 8, 5, 3); a.r(rockHi, 10, 8, 3, 1); a.r(rock, 15, 10, 4, 2); a.r(rockHi, 16, 10, 2, 1); a.r(shellDk, 12, 13, 2, 1);
+  a.r(shellDk, 17, 14, 4, 1); a.r(shellDk, 6, 14, 3, 1);
+  // eyes on stalks
+  a.r(leg, 10, 6, 1, 3); a.r(leg, 16, 6, 1, 3); a.r(eye, 10, 5, 2, 2); a.r(eye, 16, 5, 2, 2); a.p('#2a1a12', 11, 6); a.p('#2a1a12', 17, 6);
+  // claws: left raised, right forward
+  a.r(leg, 3, 12, 2, 3); a.ell(shellDk, 3, 9, 3.4, 3); a.ell(shell, 3, 9, 2.4, 2); a.r(shellDk, 1, 7, 2, 2); a.r(shell, 3, 7, 2, 1); a.p(shellHi, 2, 8);
+  a.r(leg, 21, 12, 2, 3); a.ell(shellDk, 23, 11, 3.2, 3); a.ell(shell, 23, 10, 2.2, 2); a.r(shellDk, 22, 7, 2, 2); a.r(shell, 24, 8, 1, 2);
+}
+
+// 42×42 — Abysso, Lord of the Drowned Bell (沉钟领主·阿比索)
+function drawBoss7(a: Art): void {
+  const bronze = '#c8913a', bronzeHi = '#f2c86a', bronzeDk = '#7a4c1e', bronzeDeep = '#3e2610';
+  const teal = '#2f8a92', tealHi = '#7fe0d8', tealDk = '#164a54', ghost = '#9fe8d8', eye = '#e8fff0', rust = '#5a8a6a';
+  // cloak of tide: wave-like hem
+  a.r(tealDk, 6, 20, 30, 19); a.ell(tealDk, 21, 20, 15, 8); a.r(teal, 9, 22, 24, 13); a.r(tealHi, 10, 22, 3, 10);
+  for (let x = 6; x < 36; x += 4) { a.p(teal, x, 39); a.p(tealHi, x + 1, 40); a.p(tealDk, x + 2, 40); }
+  // anchor chain across chest
+  a.ln(bronzeDk, 10, 24, 32, 32, 2); a.ln(bronze, 11, 24, 32, 31, 1);
+  for (let i = 0; i < 6; i++) a.p(bronzeHi, 12 + i * 4, 25 + i * 1.3);
+  // torso: great bronze bell with a glowing clapper
+  a.ell(bronze, 21, 24, 13, 14); a.r(bronze, 8, 22, 26, 16); a.ell(bronzeHi, 16, 16, 5, 3); a.r(bronzeDk, 29, 22, 4, 14);
+  a.r(bronzeDk, 8, 34, 27, 3); a.r(bronzeHi, 9, 34, 22, 1); a.r(bronzeDeep, 8, 36, 27, 1);
+  a.r(rust, 12, 24, 3, 2); a.r(rust, 26, 29, 4, 2); a.r(rust, 18, 20, 2, 2);
+  a.circ(bronzeDeep, 21, 28, 4); a.circ(tealHi, 21, 28, 2); a.p(eye, 21, 27); a.p(ghost, 21, 29);
+  // cracks leaking ghost-light
+  a.ln(tealHi, 15, 18, 17, 26, 1); a.p(ghost, 18, 28); a.ln(teal, 25, 22, 27, 32, 1);
+  // pauldrons: barnacled shells
+  a.ell(tealDk, 7, 18, 6, 5); a.ell(teal, 7, 17, 4, 3); a.r(tealHi, 5, 15, 2, 1); a.r(bronzeHi, 4, 19, 2, 1);
+  a.ell(tealDk, 35, 18, 6, 5); a.ell(teal, 35, 17, 4, 3); a.r(tealHi, 33, 15, 2, 1); a.r(bronzeHi, 36, 19, 2, 1);
+  // arms: left grips a dripping anchor, right holds a bell-hammer
+  a.r(tealDk, 2, 22, 5, 13); a.r(teal, 3, 22, 3, 11); a.r(ghost, 3, 35, 3, 2);
+  a.r(bronzeDk, 1, 35, 1, 7); a.r(bronzeDk, 6, 35, 1, 7); a.r(bronze, 0, 36, 8, 2); a.p(bronzeHi, 2, 37); a.p(bronzeHi, 5, 37);
+  a.r(tealDk, 35, 22, 5, 12); a.r(teal, 36, 22, 3, 10);
+  a.r(bronzeDk, 37, 4, 2, 20); a.r(bronze, 38, 4, 1, 20); a.ell(bronzeDk, 42, 12, 5, 6); a.ell(bronze, 42, 11, 4, 4); a.p(tealHi, 42, 11);
+  // head: crowned drowned king with a bell-crown
+  a.ell(ghost, 21, 13, 6, 6); a.ell(bronze, 21, 9, 7, 3); a.r(bronzeHi, 16, 8, 4, 1);
+  a.r(bronzeDk, 15, 5, 2, 4); a.r(bronzeDk, 20, 3, 2, 6); a.r(bronzeDk, 25, 5, 2, 4); a.p(tealHi, 20, 2); a.p(tealHi, 15, 4); a.p(tealHi, 26, 4);
+  a.r('#0e3a44', 16, 11, 10, 3); a.r(eye, 18, 12, 2, 1); a.r(eye, 23, 12, 2, 1); a.r(tealDk, 19, 16, 5, 1);
+  // splash sprite at the feet
+  a.p(ghost, 6, 38); a.p(ghost, 35, 39); a.p(tealHi, 3, 40); a.p(tealHi, 38, 40);
+}
+
+// 24×24 — Sand-sworn mummy guard (沙卫木乃伊)
+function drawSandguard(a: Art): void {
+  const wrap = '#cfa96a', wrapHi = '#ecd29a', wrapDk = '#8a6a3c', wrapDeep = '#4e3a20', bronze = '#b8863a', bronzeHi = '#e8bf6a', bronzeDk = '#8a5e22', eye = '#ffe45a', sand = '#e8c88a';
+  // legs wrapped
+  a.r(wrapDk, 8, 19, 3, 4); a.r(wrapDk, 13, 19, 3, 4); a.r(wrap, 8, 19, 2, 1); a.r(wrap, 13, 19, 2, 1);
+  a.r(wrapDeep, 7, 22, 4, 1); a.r(wrapDeep, 13, 22, 4, 1);
+  // torso in wrappings with a bronze collar
+  a.r(wrap, 7, 12, 10, 7); a.r(wrapHi, 8, 13, 2, 4); a.r(wrapDk, 14, 13, 2, 5);
+  a.ln(wrapDk, 7, 15, 16, 14, 1); a.ln(wrapDk, 8, 17, 16, 18, 1); a.r(bronze, 8, 11, 9, 2); a.r(bronzeHi, 9, 11, 3, 1);
+  a.p(bronze, 12, 14); a.r(wrapDeep, 7, 19, 10, 1);
+  // khopesh in left hand
+  a.r(bronzeDk, 3, 12, 1, 5); a.ln(bronze, 3, 11, 2, 4, 1); a.ln(bronzeHi, 2, 11, 1, 7, 1); a.p(bronzeDk, 4, 16);
+  // shield-arm
+  a.r(wrapDk, 17, 13, 2, 4); a.r(wrap, 18, 16, 2, 2);
+  // head: wrapped skull, bronze brow
+  a.ell(wrap, 12, 8, 4, 4); a.r(wrapHi, 9, 5, 3, 1); a.ln(wrapDk, 9, 7, 15, 8, 1); a.ln(wrapDk, 9, 10, 15, 9, 1);
+  a.r(bronzeDk, 8, 5, 9, 2); a.p(bronzeHi, 12, 5);
+  a.r(wrapDeep, 9, 8, 7, 2); a.r(eye, 10, 8, 1, 1); a.r(eye, 14, 8, 1, 1);
+  a.r(wrapDeep, 10, 11, 4, 1);
+  // sand drifting off the body
+  a.p(sand, 4, 20); a.p(sand, 20, 21); a.p(sand, 19, 11);
+}
+
+// 28×22 — Red dune scorpion (赤沙巨蝎)
+function drawScorpion(a: Art): void {
+  const chitin = '#c8522e', chitinHi = '#f08a4a', chitinDk = '#7a2a18', chitinDeep = '#3e140c', eye = '#ffe45a', venom = '#b8ff6a';
+  // legs (three per side)
+  for (const [x, y] of [[5, 17], [8, 18], [11, 18], [17, 18], [20, 18], [23, 17]]) { a.r(chitinDk, x, y, 2, 4); a.p(chitinDeep, x, y + 3); }
+  // segmented abdomen
+  a.ell(chitinDk, 14, 13, 6, 4); a.ell(chitin, 14, 12, 5, 3); a.ell(chitinHi, 12, 11, 3, 1);
+  a.r(chitinDeep, 11, 13, 1, 3); a.r(chitinDeep, 15, 13, 1, 3); a.r(chitinDk, 9, 14, 10, 1);
+  // tail arcing up behind, ending in a venom stinger
+  a.ln(chitinDk, 8, 11, 4, 9, 2); a.ln(chitinDk, 4, 9, 3, 4, 2); a.ln(chitin, 4, 10, 4, 5, 1); a.p(chitinHi, 3, 8);
+  a.ln(chitinDk, 3, 4, 6, 2, 2); a.ln(chitin, 4, 4, 6, 3, 1); a.p(venom, 7, 2); a.p(venom, 8, 3); a.p(chitinHi, 5, 6);
+  // head & pincers
+  a.ell(chitin, 21, 13, 3.4, 3); a.p(eye, 21, 11); a.p(eye, 23, 11); a.p(chitinDeep, 22, 12);
+  a.ln(chitinDk, 23, 14, 26, 13, 2); a.ln(chitinDk, 25, 13, 27, 11, 1); a.ln(chitinDk, 25, 13, 27, 15, 1);
+  a.ln(chitinHi, 24, 14, 26, 14, 1);
+  // front pincer (left)
+  a.r(chitinDk, 18, 15, 2, 2); a.ln(chitin, 19, 16, 22, 17, 1);
+  // venom drip
+  a.p(venom, 8, 4); a.p(venom, 9, 6);
+}
+
+// 24×26 — Dusk-sand priest (暮沙祭司): sunset robes, sun-disc headdress
+function drawDuskpriest(a: Art): void {
+  const robe = '#a8542e', robeHi = '#e08a4a', robeDk = '#5c2a18', gold2 = '#f2c84b', goldHi = '#ffe9a0', sun = '#ff8a3a', sunHi = '#fff2c4', dark = '#2a1610';
+  // sun halo
+  ring(a, sun, 12, 5, 6, 2.2, 18); ring(a, gold2, 12, 5, 4.4, 1.4, 14);
+  // robe flaring to feet
+  for (let y = 12; y <= 23; y++) { const hw = 4 + Math.floor((y - 12) * 0.34); a.r(robe, 12 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 9, 13, 2, 9); a.r(robeDk, 15, 14, 2, 9);
+  a.r(gold2, 7, 17, 11, 1); a.r(robeDk, 6, 21, 13, 1); a.p(gold2, 11, 22); a.p(gold2, 13, 22);
+  // sun emblem
+  a.r(sun, 12, 18, 1, 3); a.r(sun, 10, 19, 5, 1); a.p(sunHi, 12, 19);
+  // hood & dark face with bright eyes
+  a.ell(robeDk, 12, 8, 4.4, 4.2); a.ell(robe, 12, 7, 3.6, 3.4); a.ell(robeHi, 10, 5, 2, 1.2);
+  a.ell(dark, 12.5, 9, 2.6, 2.4); a.p(sun, 13, 9); a.p(sun, 11, 9);
+  // headdress disc
+  a.circ(gold2, 12, 3, 2.4); a.circ(sunHi, 12, 3, 1.2); a.p(sun, 12, 4);
+  // staff with sun orb
+  a.r('#6a3a20', 20, 5, 2, 20); a.r('#8a5a30', 20, 5, 1, 20); a.circ(sun, 21, 5, 3); a.circ(sunHi, 21, 5, 1.4); a.p(goldHi, 20, 4);
+}
+
+// 42×42 — Pharaoh Heptu of the Sand Sea (沙海法老·赫普图)
+function drawBoss8(a: Art): void {
+  const gold1 = '#d8a83a', goldHi = '#ffe08a', goldDk = '#8a5e1e', goldDeep = '#4a2e0e';
+  const lapis = '#2a5a9a', lapisHi = '#5a9ae0', band = '#f2c84b', eye = '#ffe45a', sand = '#e8c88a', gem = '#e04a3a';
+  // royal sarcophagus lower half (stands upright like a naos)
+  a.r(goldDk, 10, 24, 22, 17); a.r(gold1, 12, 24, 18, 15); a.r(goldHi, 13, 25, 3, 12); a.r(goldDeep, 27, 25, 3, 16);
+  // lapis inlay stripes & hieroglyph rows
+  for (let y = 27; y <= 36; y += 3) { a.r(lapis, 14, y, 14, 1); a.p(band, 16, y + 1); a.p(band, 21, y + 1); a.p(sand, 25, y + 1); }
+  // crossed crook & flail on chest
+  a.ln(goldDeep, 15, 26, 27, 38, 2); a.ln(band, 16, 26, 27, 37, 1); a.r(lapis, 28, 38, 2, 2); a.p(goldHi, 29, 38);
+  a.ln(goldDeep, 27, 26, 14, 38, 2); a.ln(band, 26, 26, 14, 37, 1); a.r(lapis, 12, 38, 4, 3); a.r(goldHi, 13, 39);
+  // wide shoulders of the golden coffin
+  a.ell(goldDk, 8, 20, 7, 6); a.ell(gold1, 8, 19, 5, 4); a.ell(goldDk, 34, 20, 7, 6); a.ell(gold1, 34, 19, 5, 4);
+  a.r(lapis, 3, 21, 10, 2); a.r(goldHi, 4, 20, 4, 1); a.r(lapis, 29, 21, 10, 2); a.r(goldHi, 30, 20, 4, 1);
+  // arms: right (viewer left) raised with the crook, left holds the flail
+  a.r(goldDk, 3, 23, 5, 10); a.r(gold1, 4, 23, 3, 8);
+  a.r(goldDk, 1, 14, 2, 11); a.ln(gold1, 2, 14, 6, 12, 2); a.r(band, 5, 11, 3, 2); a.p(lapisHi, 6, 11);
+  a.r(goldDk, 34, 23, 5, 10); a.r(gold1, 35, 23, 3, 8);
+  a.r(goldDk, 38, 20, 2, 14); a.r(gold1, 39, 20, 1, 14);
+  for (const y of [22, 25, 28, 31]) { a.r(band, 39, y, 3, 1); a.p(lapis, 41, y); }
+  // nemes headdress: striped glory
+  a.ell(lapis, 21, 9, 12, 10); a.ell(goldDk, 21, 9, 11, 9); a.ell(band, 21, 9, 10, 8);
+  for (let i = 0; i < 5; i++) { a.r(lapis, 12 + i * 4, 3, 2, 5); a.r(lapis, 11 + i * 4, 14, 2, 6); }
+  a.r(lapis, 10, 15, 2, 6); a.r(lapis, 31, 15, 2, 6);
+  // golden face: serene, kohl-lined eyes, lapis beard
+  a.ell(gold1, 21, 12, 7, 7); a.ell(goldHi, 18, 8, 3, 1.6); a.r(goldDk, 25, 10, 2, 6);
+  a.r(lapis, 15, 11, 4, 2); a.r(lapis, 23, 11, 4, 2); a.r(eye, 16, 11, 2, 1); a.r(eye, 24, 11, 2, 1);
+  a.r(goldDeep, 18, 15, 6, 1); a.p(gem, 21, 17); a.r(lapis, 20, 18, 3, 6); a.r(lapisHi, 20, 18, 1, 4); a.r(band, 20, 23, 3, 1);
+  // forehead serpent
+  a.r(gem, 21, 5, 2, 3); a.p(goldHi, 21, 4); a.p(lapisHi, 22, 7);
+  // sandstone dust + glow at base
+  a.p(sand, 7, 40); a.p(sand, 34, 40); a.p(sand, 9, 41); a.p(sand, 31, 41); a.p(eye, 21, 39);
+}
+
+// 24×24 — Ice-shell husk (冰壳行尸)
+function drawIcehusk(a: Art): void {
+  const ice1 = '#8fd0f0', iceHi = '#e0f6ff', iceDk = '#3f78a0', iceDeep = '#1c3a58', core = '#2a4a66', eye = '#c8f8ff', snow = '#ffffff';
+  // legs frozen in ice blocks
+  a.r(iceDk, 7, 18, 4, 5); a.r(ice1, 8, 18, 2, 4); a.r(iceDk, 13, 18, 4, 5); a.r(ice1, 14, 18, 2, 4);
+  a.r(iceDeep, 6, 22, 5, 1); a.r(iceDeep, 13, 22, 5, 1);
+  // torso: jagged ice shell around a dark frozen core
+  a.r(ice1, 7, 11, 10, 8); a.r(iceDk, 14, 12, 3, 7); a.r(iceHi, 8, 11, 2, 5);
+  a.r(core, 10, 13, 4, 4); a.p(eye, 11, 14); a.p(eye, 13, 15);
+  // icicle spikes on shoulders
+  a.ln(iceHi, 6, 11, 4, 7, 1); a.ln(ice1, 7, 11, 6, 8, 1); a.ln(iceHi, 17, 11, 20, 8, 1); a.ln(ice1, 17, 12, 19, 10, 1);
+  // arms: frozen club-fists
+  a.r(iceDk, 3, 13, 3, 6); a.r(ice1, 3, 13, 2, 4); a.r(iceHi, 2, 19, 4, 2); a.r(iceDk, 17, 13, 4, 5); a.r(iceHi, 18, 18, 4, 2);
+  // head: crystalline helmet with glowing eyes
+  a.ell(ice1, 12, 8, 4.2, 4); a.r(iceHi, 10, 4, 3, 2); a.r(iceDeep, 9, 8, 7, 2); a.p(eye, 10, 8); a.p(eye, 14, 8); a.r(iceDk, 11, 11, 4, 1);
+  a.p(snow, 9, 3); a.p(iceHi, 17, 14); a.p(ice1, 5, 10);
+}
+
+// 26×20 — Frostshade (霜影): flying blue shadow with icy trail
+function drawFrostshade(a: Art, frame: number): void {
+  const body = '#1e3a6a', bodyHi = '#3f6ab0', rim = '#bfeaff', glow = '#e8fbff', deep = '#0e1e3a';
+  const up = frame === 0;
+  // trailing frost wisps
+  a.ln(rim, 10, 13, 3, 15, 1); a.ln(bodyHi, 11, 15, 5, 18, 1); a.p(rim, 2, 13); a.p(glow, 2, 17);
+  // tattered wing-shroud
+  if (up) { a.ell(bodyHi, 9, 6, 6, 3); a.ell(body, 8, 7, 4, 2); a.ln(rim, 3, 4, 9, 3, 1); a.ell(bodyHi, 18, 7, 5, 3); a.ell(body, 19, 8, 4, 2); a.p(rim, 24, 4); }
+  else { a.ell(bodyHi, 8, 12, 6, 3); a.ell(body, 8, 11, 4, 2); a.ell(bodyHi, 18, 12, 5, 3); a.ell(body, 18, 11, 4, 2); a.p(rim, 3, 15); a.p(rim, 24, 15); }
+  // hooded head with hollow eyes
+  a.ell(body, 13, 8, 4, 4.2); a.ell(bodyHi, 13, 6, 2.6, 2); a.ell(deep, 13, 9, 2.6, 2.4);
+  a.p(glow, 11, 9); a.p(glow, 15, 9); a.p(rim, 11, 9); a.p(rim, 15, 9);
+  // icy shard claws
+  a.ln(rim, 17, 12, 21, 15, 1); a.p(glow, 22, 15); a.ln(rim, 16, 10, 20, 11, 1);
+  a.r(bodyHi, 12, 13, 2, 2); a.p(rim, 13, 16);
+}
+
+// 34×28 — Woolly mammoth (冻原长毛象)
+function drawMammoth(a: Art): void {
+  const fur = '#d8e4ee', furHi = '#f8fcff', furDk = '#8aa4bc', furDeep = '#4a6480', tusk = '#fff4d8', tuskDk = '#c8b88a', eye = '#2a3a4a', ice1 = '#8fd0f0', shag = '#b8ccdc';
+  // legs: four pillars
+  a.r(furDk, 5, 19, 6, 8); a.r(fur, 6, 19, 3, 6); a.r(furDeep, 4, 26, 8, 2);
+  a.r(furDk, 12, 20, 5, 7); a.r(furDeep, 11, 26, 7, 2);
+  a.r(furDk, 21, 19, 6, 8); a.r(fur, 22, 19, 3, 6); a.r(furDeep, 20, 26, 8, 2);
+  // great shaggy body
+  a.ell(furDk, 16, 14, 12, 9); a.ell(fur, 16, 12, 11, 7); a.ell(furHi, 13, 8, 6, 2.4);
+  // hanging fur tufts
+  for (let x = 5; x <= 27; x += 3) { a.r(fur, x, 19, 2, 3 + (x % 2)); a.r(shag, x, 20, 1, 2); }
+  a.ln(furDk, 10, 14, 24, 13, 1); a.p(furHi, 10, 9); a.ln(furDk, 14, 16, 22, 17, 1);
+  // head dome & ear
+  a.ell(fur, 27, 12, 6, 7); a.ell(furHi, 26, 8, 3, 2); a.ell(furDk, 24, 13, 2.4, 3.4); a.r(furDeep, 24, 13, 1, 4);
+  a.p(eye, 29, 11); a.p(ice1, 29, 12);
+  // trunk curling down
+  a.ln(fur, 31, 15, 33, 21, 3); a.ln(furDk, 32, 17, 33, 22, 1); a.r(fur, 32, 22, 3, 2); a.p(furHi, 33, 19);
+  // curved tusks
+  a.ln(tusk, 28, 19, 33, 19, 2); a.ln(tusk, 33, 19, 35, 15, 1); a.p(tuskDk, 28, 21); a.ln(tusk, 27, 21, 31, 22, 1); a.p(tusk, 34, 16);
+  // frost breath
+  a.p(ice1, 35, 13); a.p('#e0f6ff', 36, 11); a.p('#e0f6ff', 35, 9);
+}
+
+// 44×44 — Eternal Colossus of Winter, Rinshuang (永冬巨像·凛霜)
+function drawBoss9(a: Art): void {
+  const ice1 = '#7fc0e8', iceHi = '#d8f4ff', iceDk = '#3a6e9a', iceDeep = '#173250', glow = '#a8f0ff', core = '#e8ffff', rune = '#ffe98a', snow = '#ffffff';
+  // snow-dusted legs of ice blocks
+  a.r(iceDk, 9, 31, 10, 11); a.r(ice1, 11, 31, 5, 9); a.r(iceHi, 12, 31, 2, 6); a.r(iceDeep, 7, 41, 13, 2); a.r(snow, 9, 31, 8, 1);
+  a.r(iceDk, 25, 31, 10, 11); a.r(ice1, 27, 31, 5, 9); a.r(iceHi, 28, 31, 2, 6); a.r(iceDeep, 24, 41, 13, 2); a.r(snow, 25, 31, 8, 1);
+  // massive torso: faceted glacier slab with an ember core
+  a.r(iceDk, 10, 13, 24, 20); a.r(ice1, 12, 14, 20, 17); a.r(iceHi, 13, 14, 5, 13); a.r(iceDeep, 29, 16, 3, 15);
+  a.ln(iceDeep, 15, 15, 19, 31, 1); a.ln(iceDeep, 25, 14, 22, 30, 1); a.ln(iceHi, 18, 20, 20, 28, 1);
+  // ribs of dark ice & glowing core
+  a.ell(iceDeep, 22, 24, 5, 6); a.ell(iceDk, 22, 24, 4, 5); a.ell(glow, 22, 24, 2.4, 3); a.p(core, 22, 23); a.p(rune, 22, 25);
+  // runes carved into the slab
+  a.r(rune, 14, 18, 1, 3); a.r(rune, 13, 19, 3, 1); a.r(rune, 30, 22, 1, 3); a.p(rune, 29, 23); a.p(rune, 31, 23);
+  a.r(rune, 16, 27, 1, 2); a.p(rune, 15, 28); a.p(rune, 17, 28);
+  // shoulders: jagged ice peaks with snow caps
+  a.ln(iceHi, 8, 14, 3, 6, 2); a.ln(ice1, 9, 15, 5, 8, 1); a.ln(iceHi, 9, 14, 1, 5, 1); a.r(snow, 2, 5, 3, 2); a.p(ice1, 4, 3);
+  a.ln(iceHi, 35, 14, 40, 6, 2); a.ln(ice1, 34, 15, 38, 8, 1); a.ln(iceHi, 35, 14, 42, 7, 1); a.r(snow, 39, 5, 3, 2); a.p(ice1, 41, 3);
+  a.ell(iceDk, 8, 17, 5, 5); a.ell(ice1, 8, 16, 3.4, 3); a.ell(iceDk, 36, 17, 5, 5); a.ell(ice1, 36, 16, 3.4, 3);
+  // arms: left arm a hanging glacier fist, right arm an ice maul
+  a.r(iceDk, 3, 19, 6, 12); a.r(ice1, 4, 19, 3, 10); a.r(iceDk, 2, 30, 8, 6); a.r(iceHi, 3, 30, 3, 4); a.r(iceDeep, 2, 35, 8, 1); a.p(glow, 6, 33);
+  a.r(iceDk, 35, 19, 6, 11); a.r(ice1, 36, 19, 3, 9);
+  a.r('#4a5a6a', 39, 6, 2, 26); a.r('#6a7c8e', 39, 6, 1, 4);
+  a.r(iceDk, 33, 2, 12, 9); a.r(ice1, 34, 3, 9, 6); a.r(iceHi, 35, 3, 4, 2); a.p(glow, 38, 6); a.p(rune, 40, 7); a.r(iceDeep, 33, 10, 12, 1);
+  // head: crowned ice skull wreathed in frost
+  a.ell(iceDk, 22, 9, 6, 6); a.ell(ice1, 22, 8, 5, 5); a.ell(iceHi, 20, 5, 3, 1.6);
+  a.ln(iceHi, 17, 5, 15, 1, 2); a.ln(iceHi, 22, 3, 22, 0, 2); a.ln(iceHi, 27, 5, 29, 1, 2); a.p(snow, 15, 1); a.p(snow, 29, 1);
+  a.r(iceDeep, 18, 8, 8, 3); a.r(core, 19, 9, 2, 1); a.r(core, 23, 9, 2, 1); a.r(iceDeep, 20, 12, 4, 1); a.p(glow, 22, 12);
+  // mist curling at the feet
+  a.p(glow, 5, 40); a.p(iceHi, 38, 40); a.p(glow, 14, 42); a.p(iceHi, 30, 42);
+}
+
+// 18×16 — Crystal shardling (晶屑虫): tiny gem-backed bug
+function drawShardling(a: Art): void {
+  const gem = '#b48cff', gemHi = '#f0e0ff', gemDk = '#5a3a9a', body = '#3a2e5a', bodyHi = '#6a5a9a', leg = '#241c3a', eye = '#fff2a8';
+  // legs
+  for (const x of [4, 7, 10, 13]) { a.p(leg, x, 13); a.p(leg, x - 1, 14); }
+  // body
+  a.ell(body, 9, 9, 5, 3.4); a.ell(bodyHi, 8, 8, 3, 1.6);
+  // crystal shards on the back
+  a.ln(gemDk, 6, 7, 4, 3, 1); a.p(gem, 5, 4); a.p(gemHi, 4, 3);
+  a.ln(gemDk, 9, 6, 9, 1, 1); a.p(gem, 9, 2); a.p(gemHi, 9, 1);
+  a.ln(gemDk, 12, 7, 14, 3, 1); a.p(gem, 13, 4); a.p(gemHi, 14, 3);
+  a.p(gemHi, 8, 5); a.p(gem, 11, 5);
+  // head & eyes
+  a.ell(bodyHi, 14, 9, 2, 2); a.p(eye, 14, 8); a.p(eye, 16, 9); a.p(leg, 15, 11);
+}
+
+// 24×22 — Gem-eye (宝石瞳怪): floating eye orbited by crystal shards
+function drawGemeye(a: Art, frame: number): void {
+  const sclera = '#e8f0ff', iris = '#7fe0ff', irisDk = '#2a6a9a', pupil = '#141a3a', shard = '#b48cff', shardHi = '#f0e0ff', shardDk = '#5a3a9a', glow = '#c8f8ff';
+  // orbiting crystal shards
+  if (frame === 0) { a.ln(shardDk, 3, 5, 1, 2, 1); a.p(shard, 2, 3); a.p(shardHi, 1, 2); a.ln(shardDk, 21, 17, 22, 20, 1); a.p(shard, 22, 19); }
+  else { a.ln(shardDk, 3, 17, 1, 20, 1); a.p(shard, 2, 19); a.ln(shardDk, 21, 5, 22, 2, 1); a.p(shard, 22, 3); a.p(shardHi, 23, 2); }
+  // trailing crystal tail
+  a.ln(shardDk, 8, 17, 4, 19, 1); a.p(shard, 3, 19); a.p(shardHi, 2, 18);
+  // eye orb
+  a.circ('#2a3a6a', 12, 11, 7); a.circ(sclera, 12, 11, 6); a.circ(iris, 14, 11, 4); a.circ(irisDk, 14, 11, 3);
+  a.circ(pupil, 14, 11, 1.6); a.p('#ffffff', 12, 8); a.r('#ffffff', 15, 10, 1, 1);
+  // crystal facets around the orb
+  a.p(shardHi, 7, 5); a.p(shard, 6, 6); a.p(shard, 18, 16); a.p(shardHi, 19, 17); a.ln(irisDk, 5, 11, 8, 10, 1); a.ln(irisDk, 12, 16, 14, 14, 1);
+  // little dark lashes
+  a.p(shardDk, 12, 3); a.p(shardDk, 6, 14); a.p(glow, 20, 12);
+}
+
+// 28×28 — Crystal warden (晶甲卫士)
+function drawCrystalwarden(a: Art): void {
+  const cr = '#8a6ae0', crHi = '#d8c8ff', crDk = '#4a329a', crDeep = '#22164e', edge = '#7fe0ff', glow = '#e8fbff', gold2 = '#f2c84b';
+  // legs of crystal
+  a.r(crDk, 8, 21, 5, 6); a.r(cr, 8, 21, 3, 5); a.r(crHi, 9, 21, 1, 3); a.r(crDeep, 7, 26, 6, 2);
+  a.r(crDk, 15, 21, 5, 6); a.r(cr, 15, 21, 3, 5); a.r(crHi, 16, 21, 1, 3); a.r(crDeep, 15, 26, 6, 2);
+  // torso: faceted cuirass with glowing core
+  a.r(crDk, 8, 12, 12, 10); a.r(cr, 9, 12, 9, 8); a.r(crHi, 10, 13, 2, 5); a.r(crDk, 16, 13, 2, 7);
+  a.ln(crDeep, 10, 16, 14, 20, 1); a.ln(crDeep, 17, 14, 14, 20, 1);
+  a.p(edge, 13, 16); a.p(glow, 13, 17); a.p(edge, 12, 17); a.p(edge, 14, 17);
+  a.r(gold2, 8, 20, 12, 1);
+  // pauldron spikes
+  a.ln(crHi, 7, 12, 4, 7, 2); a.p(crHi, 3, 6); a.ln(edge, 8, 12, 6, 9, 1);
+  a.ln(crHi, 21, 12, 24, 8, 2); a.p(crHi, 25, 7); a.ln(edge, 21, 13, 23, 10, 1);
+  a.ell(crDk, 7, 13, 3, 3); a.ell(cr, 7, 12, 2, 2); a.ell(crDk, 21, 13, 3, 3); a.ell(cr, 21, 12, 2, 2);
+  // crystal tower shield (left) with prism emblem
+  a.r(crDeep, 1, 11, 7, 14); a.r(crDk, 2, 12, 5, 11); a.r(cr, 3, 13, 3, 8); a.r(crHi, 3, 13, 1, 5);
+  a.p(edge, 3, 16); a.p(glow, 4, 16); a.p(edge, 4, 17); a.p(glow, 3, 18);
+  // crystal lance (right)
+  a.r(crDeep, 23, 8, 2, 16); a.r(cr, 24, 9, 1, 14); a.ln(crHi, 24, 9, 27, 2, 1); a.ln(edge, 25, 4, 27, 1, 1); a.p(glow, 28, 1);
+  a.r(gold2, 22, 19, 4, 1);
+  // head: faceted helm with visor slit
+  a.ell(crDk, 14, 7, 4.4, 4.4); a.ell(cr, 14, 6, 3.4, 3.4); a.ell(crHi, 12, 4, 2, 1.2);
+  a.r(crDeep, 10, 7, 8, 2); a.p(glow, 12, 7); a.p(glow, 15, 7); a.p(edge, 11, 7); a.r(crDk, 14, 11, 2, 1);
+  a.ln(crHi, 14, 1, 14, 3, 1); a.p(glow, 14, 1);
+}
+
+// 42×42 — Prism, Warden of the Crystal Core (晶核守卫·棱光)
+function drawBoss10(a: Art): void {
+  const cr = '#8a6ae0', crHi = '#e0d4ff', crDk = '#4a329a', crDeep = '#1e1450', cy = '#7fe0ff', cyHi = '#e8fbff', pink = '#ff9ae0', gold2 = '#f2c84b', white2 = '#ffffff';
+  // floating crystal throne-shards around the body
+  const sh = (x: number, y: number, w: number, h: number) => { a.ln(crDeep, x, y, x + Math.sign(w), y - h, 1); a.ln(crDk, x + 1, y, x + 1 + Math.sign(w), y - h + 1, 1); a.p(crHi, x + Math.sign(w), y - h); a.p(cy, x + Math.sign(w), y - h + 1); };
+  sh(3, 18, 2, 8); sh(4, 30, 1, 6); sh(38, 18, -2, 8); sh(37, 30, -1, 6); sh(10, 8, 1, 5); sh(31, 8, -1, 5);
+  // legs: crystal pillars
+  a.r(crDk, 11, 30, 8, 10); a.r(cr, 12, 30, 5, 8); a.r(crHi, 13, 30, 2, 5); a.r(crDeep, 9, 39, 11, 2);
+  a.r(crDk, 23, 30, 8, 10); a.r(cr, 24, 30, 5, 8); a.r(crHi, 25, 30, 2, 5); a.r(crDeep, 22, 39, 11, 2);
+  // torso: cathedral of facets around a prism heart
+  a.r(crDk, 11, 13, 20, 18); a.r(cr, 13, 14, 16, 15); a.r(crHi, 14, 14, 4, 10); a.r(crDeep, 27, 16, 3, 13);
+  a.ln(crDeep, 16, 15, 20, 29, 1); a.ln(crDeep, 26, 15, 22, 29, 1); a.ln(crHi, 19, 18, 21, 27, 1);
+  // prism heart: a diamond splitting light into a rainbow
+  a.ell(crDeep, 21, 22, 6, 7); a.ell(crDk, 21, 22, 5, 6);
+  a.r(cyHi, 21, 17, 2, 10); a.r(cy, 20, 19, 4, 6); a.p(white2, 21, 19); a.p(cyHi, 21, 23);
+  a.p(pink, 17, 20); a.p(gold2, 16, 22); a.p('#8aff9a', 17, 24); a.p(cy, 25, 20); a.p(pink, 26, 22); a.p(gold2, 25, 24);
+  // shoulders: massive shard fans
+  a.ln(crHi, 9, 14, 3, 6, 2); a.ln(crDk, 10, 15, 6, 8, 2); a.p(cyHi, 2, 5); a.p(pink, 5, 6);
+  a.ln(crHi, 33, 14, 39, 6, 2); a.ln(crDk, 32, 15, 36, 8, 2); a.p(cyHi, 40, 5); a.p(gold2, 37, 6);
+  a.ell(crDk, 9, 17, 6, 6); a.ell(cr, 9, 16, 4, 4); a.ell(crHi, 8, 14, 2, 1.4);
+  a.ell(crDk, 33, 17, 6, 6); a.ell(cr, 33, 16, 4, 4); a.ell(crHi, 32, 14, 2, 1.4);
+  // arms: left a crystal blade, right a refraction orb
+  a.r(crDk, 3, 20, 6, 11); a.r(cr, 4, 20, 3, 9); a.r(crDk, 1, 30, 7, 4); a.p(cyHi, 4, 32);
+  a.r(crDk, 33, 20, 6, 11); a.r(cr, 34, 20, 3, 9); a.r(crDk, 33, 30, 7, 4);
+  a.ln(crHi, 38, 22, 41, 14, 2); a.p(cyHi, 41, 12); a.p(white2, 40, 13); a.ln(crDk, 37, 23, 39, 17, 1);
+  // head: a floating crystalline mask with a crown of shards
+  a.ln(crHi, 21, 9, 17, 2, 2); a.ln(crHi, 21, 9, 25, 2, 2); a.ln(cr, 21, 9, 21, 0, 2); a.p(cyHi, 21, 0); a.p(pink, 17, 2); a.p(gold2, 25, 2);
+  a.ell(crDk, 21, 10, 6, 6.4); a.ell(cr, 21, 9, 5, 5.4); a.ell(crHi, 19, 6, 3, 1.4);
+  a.r(crDeep, 16, 9, 11, 3); a.r(cyHi, 17, 10, 3, 1); a.r(cyHi, 22, 10, 3, 1); a.p(white2, 18, 10); a.p(pink, 23, 10);
+  a.r(crDeep, 19, 13, 4, 1); a.p(cyHi, 21, 13);
+  // scattered sparkles
+  a.p(cyHi, 6, 26); a.p(pink, 36, 26); a.p(cy, 2, 12); a.p(gold2, 40, 12); a.p(cy, 21, 36);
+}
+
+// 26×22 — Gale harpy (逐风鹰身女妖)
+function drawHarpy(a: Art, frame: number): void {
+  const wing = '#3a6a9a', wingHi = '#7fb0e0', wingDk = '#1e3a5e', body = '#c8a070', bodyHi = '#f0d0a8', bodyDk = '#7a5a3a', talon = '#ffe08a', hair = '#e8d8a0', crest = '#ffe066', eye = '#1a2a3a';
+  const up = frame === 0;
+  // feathered wings
+  if (up) {
+    a.ell(wingDk, 7, 6, 6, 4); a.ell(wing, 7, 5, 5, 3); a.ell(wingHi, 6, 4, 3, 1.4); a.ln(wingDk, 2, 7, 6, 6, 1); a.p(wingHi, 1, 4); a.p(wing, 3, 2);
+    a.ell(wingDk, 20, 6, 6, 4); a.ell(wing, 20, 5, 5, 3); a.ell(wingHi, 19, 4, 3, 1.4); a.ln(wingDk, 25, 7, 21, 6, 1); a.p(wingHi, 26, 4); a.p(wing, 24, 2);
+  } else {
+    a.ell(wingDk, 6, 12, 6, 4); a.ell(wing, 6, 11, 5, 3); a.ell(wingHi, 5, 10, 3, 1.2); a.p(wingDk, 1, 14);
+    a.ell(wingDk, 20, 12, 6, 4); a.ell(wing, 20, 11, 5, 3); a.ell(wingHi, 19, 10, 3, 1.2); a.p(wingDk, 25, 14);
+  }
+  // body & feathered skirt
+  a.ell(bodyDk, 13, 14, 3.6, 4.6); a.ell(body, 13, 13, 2.8, 3.6); a.r(bodyHi, 12, 11, 1, 2);
+  a.r(bodyDk, 12, 17, 2, 4); a.r(bodyDk, 15, 17, 2, 4); a.p(talon, 12, 21); a.p(talon, 15, 21); a.p(talon, 11, 20); a.p(talon, 16, 20);
+  // head: fierce bird-woman with crest
+  a.ell(body, 13, 7, 3.2, 3.2); a.ell(bodyHi, 12, 5, 2, 1.2);
+  a.ln(crest, 9, 5, 6, 3, 2); a.p(crest, 5, 2); a.r(hair, 7, 7, 4, 2); a.r(hair, 5, 9, 3, 1);
+  a.p(eye, 14, 7); a.p(eye, 12, 7); a.ln(talon, 16, 8, 18, 9, 1);
+  // outstretched talons
+  a.r(body, 17, 12, 2, 2); a.ln(talon, 19, 13, 21, 14, 1); a.ln(talon, 19, 13, 21, 12, 1);
+  a.p(bodyDk, 10, 12);
+}
+
+// 28×28 — Cloud-sea knight (云海骑士)
+function drawCloudknight(a: Art): void {
+  const plate = '#c8d4e0', plateHi = '#f4faff', plateDk = '#6a7e94', plateDeep = '#33465a', tab = '#3a78b8', tabHi = '#7fb8f0', cloud = '#e8f4ff', gold2 = '#ffe066', bolt = '#fff8c8', eye = '#ffe98a';
+  // cloud swirl behind legs
+  a.ell(cloud, 5, 24, 4, 2.4); a.ell('#bfe0f8', 4, 25, 3, 1.4); a.p(cloud, 22, 25); a.p(cloud, 24, 23);
+  // legs
+  a.r(plateDk, 9, 21, 4, 5); a.r(plate, 9, 21, 2, 4); a.r(plateDeep, 8, 25, 5, 2);
+  a.r(plateDk, 15, 21, 4, 5); a.r(plate, 15, 21, 2, 4); a.r(plateDeep, 15, 25, 5, 2);
+  // cuirass + tabard
+  a.r(plate, 8, 12, 12, 9); a.r(plateHi, 9, 12, 3, 7); a.r(plateDk, 17, 13, 2, 8);
+  a.r(tab, 12, 13, 4, 8); a.r(tabHi, 12, 13, 1, 6); a.r(gold2, 12, 17, 4, 1); a.p(gold2, 13, 19);
+  a.r(plateDeep, 8, 20, 12, 1);
+  // pauldrons with cloud curls
+  a.ell(plateDk, 7, 12, 3.6, 3.2); a.ell(plate, 7, 11, 2.4, 2); a.ell(cloud, 5, 9, 2, 1.2); a.p(gold2, 6, 10);
+  a.ell(plateDk, 21, 12, 3.6, 3.2); a.ell(plate, 21, 11, 2.4, 2); a.ell(cloud, 22, 9, 2, 1.2);
+  // kite shield with lightning crest (left)
+  a.r(plateDeep, 1, 11, 6, 9); a.r(plateDk, 2, 12, 4, 7); a.r(tab, 3, 13, 2, 5); a.r(bolt, 4, 12, 1, 3); a.p(bolt, 3, 15); a.p(bolt, 4, 16); a.p(bolt, 5, 14);
+  a.r(plateDeep, 2, 20, 3, 1);
+  // lightning lance (right)
+  a.r(plateDeep, 23, 8, 2, 16); a.r(plate, 24, 9, 1, 13);
+  a.ln(bolt, 24, 6, 26, 2, 1); a.ln(bolt, 25, 4, 27, 1, 1); a.p('#ffffff', 27, 1); a.r(gold2, 22, 19, 4, 1);
+  a.p(bolt, 22, 7); a.p(bolt, 26, 8);
+  // helm with cloud plume
+  a.ell(plate, 14, 8, 4.2, 4.2); a.ell(plateHi, 12, 5, 2.4, 1.4); a.r(plateDeep, 10, 8, 8, 2); a.p(eye, 12, 8); a.p(eye, 15, 8);
+  a.r(plateDk, 12, 11, 4, 1); a.r(gold2, 14, 4, 1, 5);
+  a.ell(cloud, 10, 3, 4, 2.2); a.ell('#ffffff', 8, 2, 2, 1.2); a.ell(cloud, 15, 2, 3, 1.8); a.p('#bfe0f8', 6, 4);
+}
+
+// 24×26 — Storm caller (唤雷祭司)
+function drawStormcaller(a: Art): void {
+  const robe = '#4a5aa8', robeHi = '#8a9ae8', robeDk = '#262e66', bolt = '#fff2a0', boltHi = '#ffffff', volt = '#b8a0ff', skin2 = '#d8b890', dark = '#14183a', gold2 = '#ffe066';
+  // thunder halo: broken ring with fork sparks
+  ring(a, robeHi, 12, 5, 6, 2.2, 16); a.p(bolt, 5, 4); a.p(bolt, 19, 4); a.p(boltHi, 12, 2);
+  a.ln(bolt, 3, 6, 1, 8, 1); a.ln(bolt, 3, 8, 0, 7, 1); a.ln(bolt, 21, 6, 23, 8, 1); a.ln(bolt, 23, 8, 24, 6, 1);
+  // robe
+  for (let y = 12; y <= 23; y++) { const hw = 4 + Math.floor((y - 12) * 0.34); a.r(robe, 12 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 9, 13, 2, 9); a.r(robeDk, 15, 14, 2, 9);
+  a.r(gold2, 7, 17, 11, 1); a.r(robeDk, 6, 21, 13, 1); a.p(gold2, 11, 22); a.p(gold2, 13, 22);
+  // lightning sigil on chest
+  a.r(bolt, 12, 18, 1, 2); a.p(bolt, 11, 20); a.p(bolt, 13, 20); a.p(volt, 13, 21);
+  // hood + masked face
+  a.ell(robeDk, 12, 8, 4.4, 4.2); a.ell(robe, 12, 7, 3.6, 3.4); a.ell(robeHi, 10, 5, 2, 1.2);
+  a.ell(dark, 12.5, 9, 2.6, 2.4); a.p(bolt, 12, 9); a.p(bolt, 14, 9);
+  // staff with forked lightning
+  a.r('#2a2e5a', 20, 6, 2, 20); a.r('#5a6ab0', 20, 6, 1, 20);
+  a.ln(bolt, 21, 6, 19, 2, 1); a.ln(bolt, 21, 6, 24, 2, 1); a.p(boltHi, 19, 1); a.p(boltHi, 24, 1); a.circ(volt, 21, 6, 1.6); a.p(boltHi, 21, 6);
+  a.r(robe, 5, 16, 2, 3); a.r(skin2, 5, 19, 2, 2);
+}
+
+// 44×44 — Tempest, Lord of the Thundercloud (雷云领主·飓霆)
+function drawBoss11(a: Art): void {
+  const cloud = '#5a6a9a', cloudHi = '#9aaee0', cloudDk = '#2e3866', cloudDeep = '#141a3a', bolt = '#fff2a0', boltHi = '#ffffff', volt = '#b8a0ff', gold2 = '#ffe066', eye = '#ffffff';
+  // great storm-cloud body swirling below the waist
+  a.ell(cloudDeep, 22, 36, 18, 7); a.ell(cloudDk, 22, 34, 16, 6); a.ell(cloud, 22, 32, 14, 5); a.ell(cloudHi, 16, 30, 6, 2.4);
+  for (const [x, y, r] of [[8, 36, 4], [16, 38, 5], [26, 38, 5], [34, 36, 4], [22, 39, 4]]) { a.ell(cloudDk, x, y, r, r * 0.6); a.ell(cloud, x, y - 1, r * 0.7, r * 0.4); }
+  // lightning crawling through the cloud
+  a.ln(bolt, 10, 34, 13, 37, 1); a.ln(bolt, 13, 37, 12, 40, 1); a.p(boltHi, 12, 40);
+  a.ln(volt, 30, 33, 28, 36, 1); a.ln(volt, 28, 36, 31, 38, 1); a.p(bolt, 31, 38);
+  a.p(boltHi, 20, 35); a.p(volt, 36, 34);
+  // torso: storm-forged plate
+  a.r(cloudDk, 13, 16, 18, 16); a.r(cloud, 15, 17, 14, 13); a.r(cloudHi, 16, 17, 4, 9); a.r(cloudDeep, 27, 19, 3, 12);
+  a.r(gold2, 15, 22, 14, 1); a.r(gold2, 21, 17, 2, 13);
+  // lightning core in the chest
+  a.circ(cloudDeep, 22, 24, 4); a.circ(volt, 22, 24, 2.6); a.p(boltHi, 22, 23); a.p(bolt, 21, 25); a.p(bolt, 23, 25);
+  // shoulders: cloud pauldrons with lightning arcs
+  a.ell(cloudDk, 8, 16, 7, 6); a.ell(cloud, 8, 15, 5, 4); a.ell(cloudHi, 6, 13, 3, 1.6);
+  a.ell(cloudDk, 36, 16, 7, 6); a.ell(cloud, 36, 15, 5, 4); a.ell(cloudHi, 34, 13, 3, 1.6);
+  a.ln(bolt, 2, 12, 6, 15, 1); a.ln(bolt, 6, 15, 4, 18, 1); a.ln(volt, 42, 12, 38, 15, 1); a.ln(volt, 38, 15, 40, 18, 1);
+  // arms: left holds a thunder-forged shield, right raises a great trident
+  a.r(cloudDk, 2, 21, 6, 12); a.r(cloud, 3, 21, 4, 10); a.r(cloudDeep, 1, 32, 8, 5); a.r(cloudDk, 2, 33, 6, 3); a.p(gold2, 4, 34);
+  a.r(cloudDk, 36, 21, 6, 11); a.r(cloud, 37, 21, 4, 9);
+  a.r(gold2, 39, 6, 2, 26); a.r('#fff2a0', 39, 6, 1, 10);
+  a.ln(gold2, 39, 6, 34, 3, 2); a.ln(gold2, 40, 6, 45, 3, 2); a.r(gold2, 39, 2, 2, 5); a.p(boltHi, 39, 1);
+  a.r(cloud, 34, 2, 4, 2); a.r(cloud, 42, 2, 4, 2);
+  a.r(gold2, 38, 12, 4, 1);
+  // head: crowned storm-king with a cloud beard & blazing eyes
+  a.ell(cloud, 22, 10, 6, 6); a.ell(cloudHi, 20, 7, 3, 1.4); a.r(cloudDk, 17, 12, 11, 3);
+  a.r(eye, 19, 10, 2, 1); a.r(eye, 24, 10, 2, 1); a.p(bolt, 19, 10); a.p(bolt, 25, 10);
+  a.ell(cloudHi, 22, 16, 4, 2); a.p(cloud, 22, 18); a.ln(bolt, 21, 14, 21, 16, 1);
+  a.r(gold2, 16, 5, 12, 2); a.r(gold2, 16, 2, 2, 4); a.r(gold2, 21, 1, 2, 5); a.r(gold2, 26, 2, 2, 4); a.p(boltHi, 21, 1); a.p(bolt, 16, 2); a.p(bolt, 27, 2);
+  // rain & sparks below
+  a.p(cloudHi, 6, 42); a.p(cloudHi, 34, 42); a.p(bolt, 38, 40); a.p(volt, 3, 39);
+}
+
+// 20×18 — Starling (陨星幼体): a falling spark with a comet tail
+function drawStarling(a: Art, frame: number): void {
+  const core = '#fff2a8', coreHi = '#ffffff', hot = '#ffb04a', tail = '#c86a2a', tailDk = '#6a2e2a', wing = '#3a2a5a', wingHi = '#7a5ab0';
+  const up = frame === 0;
+  // comet tail streaming left
+  a.ln(hot, 8, 9, 3, 9, 2); a.ln(tail, 4, 9, 1, 8, 1); a.p(tailDk, 1, 7); a.p(tail, 2, 11); a.p(hot, 6, 7); a.p(tail, 4, 6);
+  a.p('#ffe066', 2, 10); a.p(tailDk, 3, 12);
+  // tiny wings
+  if (up) { a.ln(wing, 11, 8, 8, 3, 2); a.p(wingHi, 8, 3); a.ln(wing, 12, 9, 15, 4, 2); a.p(wingHi, 15, 4); }
+  else { a.ln(wing, 11, 10, 7, 14, 2); a.p(wingHi, 7, 14); a.ln(wing, 12, 10, 16, 14, 2); a.p(wingHi, 16, 14); }
+  // body: bright core
+  a.ell(hot, 11, 9, 4, 4); a.ell(core, 11, 9, 2.8, 2.8); a.ell(coreHi, 11, 8, 1.4, 1.4);
+  // two dark little eyes
+  a.p('#5a2a1a', 12, 8); a.p('#5a2a1a', 14, 9);
+  a.p(core, 16, 7); a.p(hot, 17, 5); a.p(coreHi, 15, 5);
+}
+
+// 26×28 — Void priest (虚空祭司): hooded faceless starfield
+function drawVoidpriest(a: Art): void {
+  const robe = '#2a2452', robeHi = '#4a4088', robeDk = '#151230', robeDeep = '#0a0818', star = '#e8e0ff', starHi = '#ffffff', ringC = '#9a8cf0', voidC = '#070510', trim = '#6a5ab8', skin2 = '#b8a8e0';
+  // astral halo ring behind the hood
+  ring(a, ringC, 13, 7, 7, 2.6, 20); a.p(starHi, 6, 6); a.p(starHi, 20, 6); a.p(star, 13, 3);
+  // robe
+  for (let y = 12; y <= 25; y++) { const hw = 4 + Math.floor((y - 12) * 0.36); a.r(robe, 13 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 10, 13, 2, 10); a.r(robeDk, 16, 14, 2, 10);
+  a.r(trim, 8, 17, 11, 1); a.r(robeDeep, 7, 24, 13, 1); a.p(star, 12, 23); a.p(star, 14, 23); a.p(starHi, 13, 22);
+  // constellation stitches
+  a.p(star, 10, 15); a.p(star, 15, 19); a.p(star, 12, 21); a.ln(trim, 10, 15, 12, 21, 1);
+  // deep hood with a starfield face
+  a.ell(robeDk, 13, 9, 5, 5.2); a.ell(robe, 13, 8, 4.2, 4.2); a.ell(robeHi, 11, 5, 2.4, 1.4);
+  a.ell(robeDeep, 13, 10, 3.4, 3.4); a.ell(voidC, 13, 10, 2.8, 2.8);
+  a.p(starHi, 11, 9); a.p(star, 15, 10); a.p(star, 13, 12); a.p(ringC, 12, 11); a.p(starHi, 14, 8);
+  a.r(trim, 9, 13, 9, 1);
+  // staff topped with a miniature eclipse
+  a.r('#3a3468', 22, 6, 2, 21); a.r('#6a5ab8', 22, 6, 1, 21);
+  a.circ(ringC, 23, 5, 3.4); a.circ(robeDeep, 23, 5, 2.6); a.p(star, 24, 4); a.p(starHi, 22, 3); a.p(ringC, 25, 6);
+  // hand + drifting motes
+  a.r(robe, 6, 16, 2, 3); a.r(skin2, 6, 19, 2, 2); a.p(star, 5, 18); a.p(ringC, 4, 20);
+}
+
+// 34×34 — Meteorite colossus (陨星巨像): rock body cracked with magma
+function drawMeteorite(a: Art): void {
+  const rock = '#5a4a5a', rockHi = '#8a7888', rockDk = '#33283a', rockDeep = '#1a1220', magma = '#ff8a2e', magmaHi = '#ffe066', core = '#fff2a8', flame = '#e0602a', flameHi = '#ffb04a', eye = '#ffe066';
+  // legs of slag
+  a.r(rockDk, 8, 24, 8, 9); a.r(rock, 9, 24, 5, 7); a.r(rockHi, 10, 24, 2, 4); a.r(rockDeep, 6, 32, 11, 2);
+  a.r(rockDk, 19, 24, 8, 9); a.r(rock, 20, 24, 5, 7); a.r(rockHi, 21, 24, 2, 4); a.r(rockDeep, 18, 32, 11, 2);
+  // molten cracks in the legs
+  a.ln(magma, 11, 27, 13, 31, 1); a.p(magmaHi, 12, 29); a.ln(flame, 22, 26, 24, 31, 1);
+  // massive boulder torso
+  a.ell(rockDeep, 17, 17, 13, 11); a.ell(rockDk, 17, 16, 12, 10); a.ell(rock, 17, 14, 10, 8); a.ell(rockHi, 14, 9, 6, 2.6);
+  // magma veins across the chest
+  a.ln(magma, 8, 15, 13, 17, 2); a.ln(magmaHi, 9, 15, 12, 16, 1); a.ln(magma, 13, 17, 15, 22, 1); a.ln(magma, 21, 12, 24, 16, 2);
+  a.ln(magma, 24, 16, 22, 21, 1); a.p(core, 13, 17); a.p(magmaHi, 17, 20); a.p(magma, 19, 11);
+  // blazing core in the belly
+  a.circ(rockDeep, 17, 17, 4); a.circ(magma, 17, 17, 3); a.circ(magmaHi, 17, 17, 1.8); a.p(core, 17, 16);
+  // shoulders & arms of basalt
+  a.ell(rockDeep, 5, 11, 5, 5); a.ell(rockDk, 5, 10, 4, 4); a.ell(rockHi, 4, 8, 2, 1.2);
+  a.ell(rockDeep, 29, 11, 5, 5); a.ell(rockDk, 29, 10, 4, 4); a.ell(rockHi, 28, 8, 2, 1.2);
+  a.r(rockDk, 1, 14, 6, 11); a.r(rock, 2, 14, 3, 9); a.r(rockDeep, 0, 24, 8, 4); a.r(rockDk, 1, 25, 6, 2); a.p(magma, 4, 27);
+  a.r(rockDk, 27, 14, 6, 10); a.r(rock, 28, 14, 3, 8); a.r(rockDeep, 26, 23, 8, 4); a.r(rockDk, 27, 24, 6, 2); a.p(magmaHi, 30, 26);
+  // head: craggy, half sunk in the shoulders
+  a.ell(rockDk, 17, 8, 5, 4.4); a.ell(rock, 17, 7, 4, 3.4); a.r(rockHi, 15, 4, 3, 1);
+  a.r(rockDeep, 13, 7, 9, 2); a.r(eye, 14, 7, 2, 1); a.r(eye, 18, 7, 2, 1); a.p(magma, 17, 10);
+  // fiery trail & embers
+  a.ln(flame, 4, 4, 1, 2, 1); a.p(flameHi, 3, 3); a.p(flame, 30, 3); a.p(flameHi, 32, 2); a.p(magmaHi, 8, 2);
+  a.p(magma, 3, 30); a.p(flameHi, 31, 30);
+}
+
+// 46×46 — Astra, Mother of the Eclipse (蚀星之母·阿丝特拉)
+function drawBoss12(a: Art): void {
+  const night = '#1a1636', nightHi = '#3a3270', nightDk = '#0c0a1c', violet = '#6a4ac0', violetHi = '#b8a0ff', violetDk = '#3a2880', star = '#e8e0ff', starHi = '#ffffff', gold2 = '#ffe066', ember = '#ff9a3a', emberHi = '#ffe9a0', skin3 = '#d8d0f0', rim = '#ffb8f0';
+  // the eclipse disc behind her: a black sun with a corona of stars
+  a.circ(violetDk, 23, 16, 15); a.circ(violet, 23, 16, 14); a.circ(nightHi, 23, 16, 12);
+  a.circ(night, 23, 16, 11); a.circ(nightDk, 23, 16, 9);
+  // corona rays
+  for (let i = 0; i < 12; i++) { const t = (i / 12) * Math.PI * 2; const x = Math.round(23 + Math.cos(t) * 16), y = Math.round(16 + Math.sin(t) * 16); a.p(i % 3 === 0 ? gold2 : violetHi, x, y); }
+  a.p(starHi, 23, 1); a.p(star, 40, 10); a.p(starHi, 41, 22); a.p(star, 6, 24); a.p(emberHi, 5, 8); a.p(starHi, 7, 6);
+  // trailing starfield gown
+  for (let y = 24; y <= 43; y++) { const hw = 6 + Math.floor((y - 24) * 0.55); a.r(nightDk, 23 - hw, y, hw * 2 + 1, 1); }
+  a.r(night, 15, 26, 16, 16); a.r(nightHi, 16, 26, 4, 10); a.r(violetDk, 31, 28, 4, 14);
+  // gown strata of stars
+  for (const [x, y] of [[14, 30], [22, 34], [30, 31], [18, 38], [28, 39], [23, 42], [33, 36], [12, 36]]) a.p(star, x, y);
+  a.ln(violet, 13, 35, 29, 38, 1); a.ln(violet, 16, 41, 34, 40, 1); a.p(starHi, 21, 30);
+  // hem of embers
+  for (let x = 8; x <= 38; x += 4) { a.p(ember, x, 44); a.p(emberHi, x + 1, 44); }
+  // arms: four, reaching forward — one cradles a small flame
+  a.r(night, 8, 22, 4, 10); a.r(nightHi, 9, 22, 2, 8); a.r(skin3, 8, 31, 3, 3);
+  a.r(night, 34, 22, 4, 10); a.r(nightHi, 35, 22, 2, 8); a.r(skin3, 36, 31, 3, 3);
+  // upper hands cupping an ember
+  a.r(violet, 14, 22, 4, 8); a.r(violetHi, 15, 22, 2, 6); a.r(skin3, 16, 29, 3, 2);
+  a.r(violet, 28, 22, 4, 8); a.r(violetHi, 29, 22, 2, 6); a.r(skin3, 27, 29, 3, 2);
+  a.circ(ember, 23, 30, 2.6); a.circ(emberHi, 23, 30, 1.4); a.p('#ffffff', 23, 29); a.p(ember, 21, 27); a.p(emberHi, 25, 27);
+  // collar of night & stars
+  a.ell(night, 23, 23, 8, 3); a.ell(violetDk, 23, 23, 6, 2); a.p(star, 19, 23); a.p(starHi, 25, 22); a.p(gold2, 23, 24);
+  // head: serene, crowned by a thin crescent of pale hair
+  a.ell(violetDk, 23, 12, 6, 6); a.ell(night, 23, 12, 5, 5);
+  a.ell(skin3, 23, 12, 3.2, 3.6); a.r(night, 20, 12, 3, 2); a.r(night, 24, 12, 3, 2);
+  a.r(rim, 21, 12, 1, 1); a.r(rim, 25, 12, 1, 1); a.p(rim, 23, 15);
+  // crown of three stars + crescent
+  a.ln(gold2, 16, 8, 19, 5, 1); a.p(starHi, 19, 4); a.p(gold2, 23, 3); a.p(starHi, 23, 2); a.ln(gold2, 30, 8, 27, 5, 1); a.p(starHi, 27, 4);
+  a.p(emberHi, 23, 7);
+}
+
+// ============================================== V1.5 远火篇 heroes ==========
+// 26×30 — Mira, the Tidesong Priestess (弥拉·潮歌祭司)
+function drawMira(a: Art): void {
+  const robe = '#2a7a8a', robeHi = '#5fc8d0', robeDk = '#164a5a', cream = '#e8f4f0', creamDk = '#a8c8c4', shell = '#f2c84b', shellHi = '#fff2c4', hair = '#1f5f7a', hairHi = '#5fb8c8', skin2 = '#f6d8b8', skinDk = '#d0a888', orb = '#8fe3e0', orbHi = '#ffffff', pearl = '#fff8f0';
+  // back veil like a tide
+  a.r(robeDk, 5, 13, 3, 12); a.r(robeDk, 18, 14, 3, 11); a.p(robeHi, 5, 14); a.p(robeHi, 18, 15);
+  // flowing sea-green hair behind
+  a.r(hair, 6, 6, 4, 10); a.r(hair, 5, 12, 3, 6); a.r(hairHi, 7, 7, 1, 6); a.p(hair, 4, 18); a.p(hairHi, 6, 17);
+  // long robe flaring, with wave hem
+  for (let y = 13; y <= 28; y++) { const hw = 4 + Math.floor((y - 13) * 0.34); a.r(robe, 12 - hw, y, hw * 2 + 1, 1); }
+  a.r(robeHi, 9, 14, 2, 11); a.r(robeDk, 15, 15, 2, 11);
+  // cream stole & sash
+  a.r(cream, 10, 13, 4, 12); a.r(creamDk, 13, 13, 1, 12); a.r(shell, 9, 20, 7, 1); a.p(shellHi, 12, 20);
+  for (let x = 5; x <= 19; x += 2) { a.r(x % 4 === 1 ? robeHi : cream, x, 27, 1, 1); a.p(robe, x, 28); }
+  a.r(shell, 12, 24, 1, 3); a.p(shellHi, 12, 25);
+  // shell brooch at the collar
+  a.ell(shell, 12, 13, 1.8, 1.6); a.p(shellHi, 12, 12); a.p(cream, 12, 14);
+  // head, serene face, closed eyes
+  a.ell(skin2, 13, 8, 2.8, 2.8); a.r(skinHiC(skin2), 12, 6, 2, 1);
+  a.r(hair, 9, 5, 7, 2); a.r(hairHi, 10, 5, 3, 1); a.r(hair, 9, 7, 3, 4); a.r(hair, 15, 7, 2, 3);
+  a.p('#2a4a5a', 13, 8); a.p('#2a4a5a', 15, 8); a.p('#d88a8a', 16, 10); a.r(skinDk, 13, 11, 2, 1);
+  // coral hairpin & pearl drops
+  a.p('#ff8a7a', 9, 5); a.p('#ffb0a0', 10, 4); a.p(pearl, 8, 9); a.p(pearl, 8, 11);
+  // left hand lifted, summoning a pearl of tide
+  a.r(robeHi, 6, 15, 2, 3); a.r(skin2, 6, 18, 2, 2); a.p(orb, 5, 16); a.p(orbHi, 5, 15); a.p(orb, 4, 18);
+  // conch staff in the right hand
+  a.r('#c8b48a', 21, 6, 2, 22); a.r('#e8d8b0', 21, 6, 1, 20);
+  a.ell(cream, 22, 5, 3.4, 3); a.ell(creamDk, 23, 6, 2, 1.6); a.ln(robeDk, 21, 4, 25, 3, 1); a.p(orbHi, 23, 4);
+  a.circ(orb, 22, 5, 1.2); a.p(orbHi, 22, 4);
+  a.r(skin2, 21, 19, 2, 2); a.p(pearl, 24, 10); a.p(orb, 24, 12); a.p(orbHi, 25, 8);
+}
+function skinHiC(_c: string): string { return '#ffe6cc'; }
+
+// 26×30 — Kail, the Cloud-Falcon Rider (凯尔·云隼骑手)
+function drawKail(a: Art): void {
+  const leather = '#6a4a2c', leatherHi = '#9a7048', leatherDk = '#3a2616', scarf = '#ffe066', scarfHi = '#fff8c8', scarfDk = '#c89a2a', plate = '#c8d4e0', plateHi = '#f4faff', plateDk = '#6a7e94', skin2 = '#f0c898', blade = '#fff2c4', bladeHi = '#ffffff', feather = '#e8f4ff', featherDk = '#8ab0d0', boot = '#3a2c1c';
+  // wind-swept scarf trailing left
+  a.r(scarf, 2, 9, 8, 2); a.r(scarfHi, 4, 9, 5, 1); a.r(scarf, 1, 11, 6, 2); a.r(scarfDk, 3, 13, 4, 1); a.p(scarfHi, 1, 8); a.p(scarf, 6, 14);
+  // short cape of falcon feathers
+  a.ell(featherDk, 7, 16, 4, 6); a.ell(feather, 7, 15, 3, 4); a.r(featherDk, 5, 19, 2, 3); a.r(feather, 8, 17, 1, 3);
+  // legs: light leather greaves & boots
+  a.r(leatherDk, 8, 22, 4, 5); a.r(leather, 8, 22, 2, 4); a.r(boot, 7, 27, 5, 3); a.r(leatherDk, 14, 22, 4, 5); a.r(leather, 14, 22, 2, 4); a.r(boot, 14, 27, 5, 3);
+  a.r(plate, 8, 23, 4, 1); a.r(plate, 14, 23, 4, 1);
+  // light cuirass over tunic
+  a.r(leather, 8, 13, 9, 9); a.r(leatherHi, 9, 13, 2, 6); a.r(leatherDk, 15, 14, 2, 7);
+  a.r(plate, 9, 14, 7, 4); a.r(plateHi, 10, 14, 3, 2); a.r(plateDk, 15, 15, 1, 3);
+  a.r(scarfDk, 8, 19, 9, 1); a.r(scarf, 12, 19, 2, 2); a.p(scarfHi, 12, 19);
+  // shoulder guard: falcon wing pauldron
+  a.ell(plateDk, 7, 14, 3, 3); a.ell(plate, 7, 13, 2, 2); a.ln(feather, 5, 12, 3, 9, 1); a.p(feather, 3, 8); a.p(featherDk, 4, 11);
+  // head: tousled hair, goggles on brow, confident grin
+  a.ell(skin2, 13, 8, 2.8, 2.8); a.r(skinHiC2(skin2), 12, 6, 2, 1);
+  a.r('#5a3a22', 9, 5, 7, 2); a.r('#8a5e3a', 10, 4, 4, 1); a.p('#5a3a22', 8, 7); a.p('#5a3a22', 15, 4);
+  a.r(plateDk, 10, 5, 3, 2); a.r(plate, 11, 5, 1, 1); a.r(plateDk, 13, 5, 2, 2); a.p(plateHi, 14, 6);
+  a.p('#2a2018', 13, 8); a.p('#2a2018', 15, 8); a.r('#8a5a3a', 13, 10, 3, 1); a.p(scarfHi, 15, 10);
+  // twin wind-blades: one high in the right hand, one reversed in the left
+  a.ln(blade, 20, 15, 24, 4, 2); a.ln(bladeHi, 21, 13, 24, 5, 1); a.p(scarf, 19, 16); a.r(scarfDk, 18, 17, 3, 1);
+  a.r(leatherDk, 18, 17, 2, 2); a.r(skin2, 18, 19, 2, 2);
+  a.ln(blade, 5, 16, 2, 8, 2); a.ln(bladeHi, 4, 14, 2, 9, 1); a.p(scarf, 6, 17); a.r(scarfDk, 5, 18, 3, 1);
+  a.r(leatherDk, 6, 18, 2, 2); a.r(skin2, 6, 20, 2, 2);
+  // wind flecks
+  a.p(scarfHi, 2, 20); a.p(scarf, 1, 22); a.p(blade, 23, 2); a.p(scarfHi, 22, 1);
+}
+function skinHiC2(_c: string): string { return '#ffe0c0'; }
+
+
 // ================================================================== hero ====
 // 26×30 canvas
 function drawHero(a: Art): void {
@@ -1037,6 +1699,8 @@ const heroDrawers: Record<string, (a: Art) => void> = {
   lyra: drawLyra,
   sera: drawSera,
   livia: drawLivia,
+  mira: drawMira,
+  kail: drawKail,
 };
 
 /** hero portrait / battlefield sprite; all four share the 26×30 canvas */
@@ -1072,12 +1736,44 @@ const enemyDrawers: Record<string, (a: Art, frame: number) => void> = {
   duskblade: (a) => drawDuskblade(a),
   boss5: (a) => drawBoss5(a),
   boss6: (a) => drawBoss6(a),
+  // ---- V1.5: The Far Flames ----
+  drowned: (a) => drawDrowned(a),
+  siren: (a, f) => drawSiren(a, f),
+  crab: (a) => drawCrab(a),
+  boss7: (a) => drawBoss7(a),
+  sandguard: (a) => drawSandguard(a),
+  scorpion: (a) => drawScorpion(a),
+  duskpriest: (a) => drawDuskpriest(a),
+  boss8: (a) => drawBoss8(a),
+  icehusk: (a) => drawIcehusk(a),
+  frostshade: (a, f) => drawFrostshade(a, f),
+  mammoth: (a) => drawMammoth(a),
+  boss9: (a) => drawBoss9(a),
+  shardling: (a) => drawShardling(a),
+  gemeye: (a, f) => drawGemeye(a, f),
+  crystalwarden: (a) => drawCrystalwarden(a),
+  boss10: (a) => drawBoss10(a),
+  harpy: (a, f) => drawHarpy(a, f),
+  cloudknight: (a) => drawCloudknight(a),
+  stormcaller: (a) => drawStormcaller(a),
+  boss11: (a) => drawBoss11(a),
+  starling: (a, f) => drawStarling(a, f),
+  voidpriest: (a) => drawVoidpriest(a),
+  meteorite: (a) => drawMeteorite(a),
+  boss12: (a) => drawBoss12(a),
 };
 
 const ENEMY_SIZE: Record<string, [number, number]> = {
   bat: [26, 20], wolfrider: [30, 24], drake: [30, 26], golem: [28, 28],
   boss1: [36, 36], boss2: [36, 36], boss3: [36, 36], boss4: [40, 40],
   oathbreaker: [28, 28], eclipse: [26, 20], boss5: [40, 40], boss6: [44, 44],
+  // ---- V1.5: The Far Flames (kept compact, bosses capped at 46px) ----
+  siren: [26, 22], crab: [26, 22], boss7: [42, 42],
+  scorpion: [28, 22], duskpriest: [24, 26], boss8: [42, 42],
+  frostshade: [26, 20], mammoth: [34, 28], boss9: [44, 44],
+  shardling: [18, 16], gemeye: [24, 22], crystalwarden: [28, 28], boss10: [42, 42],
+  harpy: [26, 22], cloudknight: [28, 28], stormcaller: [24, 26], boss11: [44, 44],
+  starling: [20, 18], voidpriest: [26, 28], meteorite: [34, 34], boss12: [46, 46],
 };
 
 export function buildEnemySprite(id: string, frame = 0): HTMLCanvasElement {

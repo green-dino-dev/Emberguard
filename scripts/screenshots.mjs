@@ -39,6 +39,7 @@ async function setSave(page, patch) {
     if (p.seenStory) s.seenStory = p.seenStory;
     if (p.codex) s.codex = p.codex;
     if (p.achievements) s.achievements = p.achievements;
+    if (p.stats) Object.assign(s.stats, p.stats);
     if (p.tutorialDone != null) s.tutorialDone = p.tutorialDone;
     if (p.heroes) s.hero = s.heroes[s.activeHero || 'arthur'] || s.hero;
     s.settings = { ...s.settings, speed: 1 };
@@ -55,6 +56,8 @@ const HEROES_DEMO = {
   lyra: { level: 7, xp: 120 },
   sera: { level: 6, xp: 80 },
   livia: { level: 5, xp: 40 },
+  mira: { level: 4, xp: 30 },
+  kail: { level: 3, xp: 20 },
 };
 
 const DEMO_SAVE = {
@@ -104,7 +107,10 @@ const FRESH_SAVE = {
   tech: {},
   kingdomGold: 0,
   hero: { level: 1, xp: 0 },
-  heroes: { arthur: { level: 1, xp: 0 }, lyra: { level: 1, xp: 0 }, sera: { level: 1, xp: 0 }, livia: { level: 1, xp: 0 } },
+  heroes: {
+    arthur: { level: 1, xp: 0 }, lyra: { level: 1, xp: 0 }, sera: { level: 1, xp: 0 }, livia: { level: 1, xp: 0 },
+    mira: { level: 1, xp: 0 }, kail: { level: 1, xp: 0 },
+  },
   activeHero: 'arthur',
   seenStory: [],
   codex: [],
@@ -132,6 +138,31 @@ const FINALE_SAVE = {
   seenStory: ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale'],
   kingdomGold: 2380,
   codex: [...DEMO_SAVE.codex, 'boss6'],
+};
+
+/** V1.5 远火篇 full-clear save: 12 chapters / 36 levels, both finales watched → menu shows「远火长明」 */
+const V15_LEVELS = Object.fromEntries(
+  Array.from({ length: 36 }, (_, k) => [`l${k + 1}`, { normal: rec(3, 18), hard: rec(2, 12) }]),
+);
+const V15_SAVE = {
+  ...DEMO_SAVE,
+  levels: V15_LEVELS,
+  heroes: {
+    arthur: { level: 15, xp: 320 }, lyra: { level: 13, xp: 260 }, sera: { level: 12, xp: 210 },
+    livia: { level: 11, xp: 180 }, mira: { level: 9, xp: 120 }, kail: { level: 8, xp: 90 },
+  },
+  seenStory: ['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale', 'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2'],
+  codex: [
+    'goblin', 'wolfrider', 'orc', 'shaman', 'healer', 'ogre', 'orc_armored', 'axethrower', 'bat', 'golem', 'skeleton', 'cultist', 'drake',
+    'boss1', 'boss2', 'boss3', 'boss4', 'oathbreaker', 'inquisitor', 'chaplain', 'eclipse', 'duskblade', 'boss5', 'boss6',
+    'drowned', 'siren', 'crab', 'boss7', 'sandguard', 'scorpion', 'duskpriest', 'boss8', 'icehusk', 'frostshade', 'mammoth', 'boss9',
+    'shardling', 'gemeye', 'crystalwarden', 'boss10', 'harpy', 'cloudknight', 'stormcaller', 'boss11', 'starling', 'voidpriest', 'meteorite', 'boss12',
+  ],
+  kingdomGold: 3600,
+  stats: {
+    wins: 72, hardClears: 36, perfectClears: 36,
+    bossesSlain: ['boss1', 'boss2', 'boss3', 'boss4', 'boss5', 'boss6', 'boss7', 'boss8', 'boss9', 'boss10', 'boss11', 'boss12'],
+  },
 };
 
 async function freshWithSave(page, patch) {
@@ -170,7 +201,7 @@ async function clickSpot(page, i) {
 /** V1.4 chapter pager: open the level's chapter via the real chapter chip, then click the card */
 async function pickLevel(page, levelId) {
   const n = Number(levelId.replace(/^l/, ''));
-  const ch = Math.min(6, Math.max(1, Math.ceil(n / 3)));
+  const ch = Math.min(12, Math.max(1, Math.ceil(n / 3)));
   const chip = page.locator(`[data-testid="chapter-${ch}"]`);
   if ((await chip.count()) && !(await chip.evaluate((el) => el.classList.contains('active')))) {
     await chip.click({ timeout: 4000 });
@@ -260,8 +291,36 @@ async function main() {
     await page.waitForTimeout(400);
     await shot(page, '27-main-menu-finale.png');
 
+    // 29 main menu after the far-land finale (V1.5):「远火长明」ribbon + replay of cs_finale2
+    await setSave(page, V15_SAVE);
+    await page.waitForTimeout(400);
+    await shot(page, '29-main-menu-v15.png');
+
+    // 28 圣物阁 (V1.5): 24 relics on the full-clear save, the legendary 远火余烬 selected
+    await page.click('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(450);
+    await page.click('[data-testid="btn-relics"]');
+    await page.waitForSelector('[data-testid="modal-relics"]');
+    await page.waitForTimeout(300);
+    await page.click('[data-testid="relic-r_astral_ember"]').catch(() => {});
+    await page.waitForTimeout(300);
+    await shot(page, '28-relics.png');
+    await page.click('[data-testid="modal-close"]');
+    await page.waitForTimeout(200);
+
+    // 30 / 31 far-land chapter banners (V1.5 painted in code): 潮汐海岸 (ch.7) and 星陨天穹 (ch.12)
+    await page.click('[data-testid="chapter-12"]');
+    await page.waitForTimeout(600);
+    await shot(page, '31-chapter-astral.png');
+    await page.click('[data-testid="chapter-7"]');
+    await page.waitForTimeout(600);
+    await shot(page, '30-chapter-tide.png');
+
     // 02 world map (V1.4 chapter pager — chapter 3, Ember Court: cleared cards + chapter art)
-    await setSave(page, DEMO_SAVE);
+    // full reset: setSave merges into the current save, and l19–l36 from V15_SAVE would otherwise
+    // stay cleared and auto-open the far-land cutscenes over the map
+    await freshWithSave(page, DEMO_SAVE);
     await page.click('[data-testid="btn-start"]');
     await page.waitForSelector('[data-testid="screen-map"]');
     await page.waitForTimeout(450);
@@ -518,6 +577,28 @@ async function main() {
     await page.waitForTimeout(300);
     await shot(page, '24-battle-l18-night.png');
 
+    // ---- V1.5 far-land battles: l19 潮汐海岸, l25 永冻冰原, l31 浮空群岛, l36 星陨天穹
+    for (const [lid, file, order] of [
+      ['l19', '32-battle-l19-tide.png', ['archer', 'barracks', 'mage', 'artillery', 'archer', 'mage', 'barracks', 'artillery']],
+      ['l25', '33-battle-l25-glacier.png', ['mage', 'archer', 'barracks', 'artillery', 'mage', 'archer', 'barracks', 'artillery']],
+      ['l31', '34-battle-l31-sky.png', ['artillery', 'archer', 'mage', 'barracks', 'archer', 'mage', 'artillery', 'barracks']],
+      ['l36', '35-battle-l36-astral.png', ['mage', 'barracks', 'archer', 'artillery', 'mage', 'archer', 'barracks', 'artillery']],
+    ]) {
+      await page.evaluate(() => window.__EMBER__.goScreen('menu'));
+      await page.waitForTimeout(200);
+      await setSave(page, V15_SAVE);
+      await openLevel(page, lid, 'normal');
+      await buildDefence(page, order);
+      await setGold(page, 640);
+      await page.click('[data-testid="hud-call"]');
+      await fastForward(page, 22);
+      await page.mouse.move(640, 300);
+      await page.waitForTimeout(600);
+      await fastForward(page, 5);
+      await page.waitForTimeout(300);
+      await shot(page, file);
+    }
+
     console.log('desktop console errors:', JSON.stringify(errors));
     await ctx.close();
   }
@@ -550,6 +631,23 @@ async function main() {
     await page.tap('[data-testid="chapter-2"]');
     await page.waitForTimeout(500);
     await shot(page, '26-mobile-map-932x430.png');
+    // V1.5 mobile 圣物阁 on a full-clear save
+    await setSave(page, V15_SAVE);
+    await page.tap('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(400);
+    await page.tap('[data-testid="btn-relics"]');
+    await page.waitForSelector('[data-testid="modal-relics"]');
+    await page.waitForTimeout(350);
+    await shot(page, '36-mobile-relics-932x430.png');
+    await page.tap('[data-testid="modal-close"]');
+    await page.waitForTimeout(250);
+    await freshWithSave(page, DEMO_SAVE);
+    await page.tap('[data-testid="btn-start"]');
+    await page.waitForSelector('[data-testid="screen-map"]');
+    await page.waitForTimeout(400);
+    await page.tap('[data-testid="chapter-2"]');
+    await page.waitForTimeout(400);
     await page.tap('[data-testid="level-l5"]');
     await page.waitForTimeout(250);
     await page.tap('[data-testid="btn-battle"]');

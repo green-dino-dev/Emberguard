@@ -4,6 +4,77 @@
 
 ---
 
+## [1.5.0] — 2027-01-01 · 远火篇：体量翻倍、零新增资源
+
+> 存档兼容：`CURRENT_VERSION` 仍为 `2`，V1.0–V1.4 旧存档直接可用。V1.5 只新增 `relics: string[]` 字段（`defaultSave()` 显式置空、`migrateSave` 过滤去重），新增关卡 l19–l36 由 `mergeDefaults` 自动补默认记录，不重置任何既有进度。
+> 体量约束：`public/art` 仍为 18 张约 2.0 MB（未新增任何图片资源）；JS 约 505 KB（gzip 169 KB）、CSS 约 82.6 KB（gzip 16.9 KB）；离线单文件 3,335,963 字节（约 3.2 MB，内联 18 张美术）。**内容翻倍而资源体量基本不变**。
+
+### 新增 · 第二部「远火篇」六章 18 关（第 7–12 章 / 第 19–36 关）
+- 新区域（`src/data/regions.ts`，`REGIONS` 6 → 12，`unlockAfter` 逐章串联）：
+  - **第七章 · 潮声与沉钟 · 潮汐海岸**（`tide`，主题 `tide`）：`l19 贝壳滩`、`l20 沉船湾`、`l21 沉钟楼`（首领 **沉钟领主·阿比索** `boss7`）。
+  - **第八章 · 赤沙与孤城 · 赤沙荒漠**（`dune`，主题 `dune`）：`l22 沙脊古道`、`l23 孤城残垣`、`l24 沙海王庭`（首领 **沙海法老·赫普图** `boss8`）。
+  - **第九章 · 永冻与霜歌 · 永冻冰原**（`glacier`，主题 `glacier`）：`l25 冰河渡口`、`l26 霜牙谷`、`l27 冰穹之下`（首领 **永冬巨像·凛霜** `boss9`）。
+  - **第十章 · 晶光与深渊 · 晶簇秘境**（`crystal`，主题 `crystal`）：`l28 晶簇回廊`、`l29 晶核裂谷`、`l30 晶核之座`（首领 **晶核守卫·棱光** `boss10`）。
+  - **第十一章 · 云海与断桥 · 浮空群岛**（`sky`，主题 `sky`）：`l31 断桥云渡`、`l32 雷池浮岛`、`l33 云门`（首领 **雷云领主·飓霆** `boss11`）。
+  - **第十二章 · 远火与星穹 · 星陨天穹**（`astral`，主题 `astral`）：`l34 星陨回廊`、`l35 群星之墓`、`l36 蚀星之渊`（首领 **蚀星之母·阿丝特拉** `boss12`，终局两波：半血投影 + 本体）。
+- `src/data/maps.ts`：新增 m19–m36 共 18 张地图（每关 16–28 个建塔点）；6 张章末双路图（m21 / m24 / m27 / m30 / m33 / m36）补长 `path2` 并接回主路尾段。
+- `src/data/waves.ts`：`l19–l36` 各 10–15 波独立编写；`FAR_HP = { l19: 1.15, l20: 1.15, l21: 1.0, l22: 1.12, l23: 1.0, l24: 1.12, l25: 1.15, l26: 1.05, l27: 1.06, l28: 1.18, l29: 1.1, l30: 0.95, l31: 0.9, l32: 0.85, l33: 0.86, l34: 0.85, l35: 0.96, l36: 0.78 }`；`NEW_BOSSES = { boss7..boss12 }` 不叠乘波次倍率（首领直接在 `enemies.ts` 调）；远火篇 `hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 }`；`autoHardExtra` 新增 `tide / dune / glacier / crystal / sky / astral` 六个主题的困难附加小队。
+- `src/core/types.ts`：`RegionId` 增 6 个区域 id。
+
+### 新增 · 敌人 24 → 48（36 常规 + 12 首领）
+- `src/data/enemies.ts` 新增 18 种常规敌人：`drowned 溺亡水手`、`siren 潮歌海妖`、`crab 礁甲巨蟹`、`sandguard 沙卫木乃伊`、`scorpion 赤沙巨蝎`、`duskpriest 暮沙祭司`、`icehusk 冰壳行尸`、`frostshade 霜影`、`mammoth 冻原长毛象`、`shardling 晶屑虫`、`gemeye 宝石瞳怪`、`crystalwarden 晶甲卫士`、`harpy 逐风鹰身女妖`、`cloudknight 云海骑士`、`stormcaller 唤雷祭司`、`starling 陨星幼体`、`voidpriest 虚空祭司`、`meteorite 陨星巨像`（基础数值已按新章节曲线下调，desc / hint 同步）。
+- 新增 6 位首领：`boss7 沉钟领主·阿比索`、`boss8 沙海法老·赫普图`、`boss9 永冬巨像·凛霜`、`boss10 晶核守卫·棱光`、`boss11 雷云领主·飓霆`、`boss12 蚀星之母·阿丝特拉`。
+- `src/render/actors.ts`：24 个新敌人绘制器（小画布，多数 18–30 逻辑像素）+ `ENEMY_SIZE` 增补；怪物图鉴 48 条。
+
+### 新增 · 英雄 4 → 6（`src/data/heroes.ts`）
+- **弥拉·潮歌祭司**（`mira`，远程 · 潮咏，`unlockRegion: 'tide'`）：水刃溅射（`splash 40`、`flyHit`、`projSpeed 350`）；技能「潮涌」（`skillKind: 'nova'`，半径 114，270% 魔法伤害，眩晕 1.8s，自愈 14%，冷却 23s）。
+- **凯尔·云隼骑手**（`kail`，近战 · 疾风，`unlockRegion: 'crystal'`）：攻速 0.62s、移速 112；技能「裂空连斩」（`skillKind: 'slash'`，半径 88，220% 物理伤害，点燃 20/s × 3s，自愈 16%，冷却 18s）。
+- `src/game/battle.ts`：`heroShot` 的 style 判定加入 `mira`（`'orb'`）；`src/render/actors.ts` 新增 `drawMira` / `drawKail` 并注册 `heroDrawers`；英雄名册、简报、战斗 HUD、结算面板均支持 6 人（`已招募 n/6`）。
+
+### 新增 · 圣物阁（`src/data/relics.ts`，24 件圣物）
+- 18 件关卡 / 首领圣物（每关一件）：`r_tide_shell 潮声贝铃`、`r_tide_bell 沉钟残片`、`r_tide_pearl 鲛人泪珠`、`r_dune_seal 赤沙封泥`、`r_dune_mirror 残阳石镜`、`r_dune_ankh 法老金符`、`r_glacier_lily 霜歌铃兰`、`r_glacier_fang 长毛象獠牙`、`r_glacier_heart 永冬之心`、`r_crystal_shard 棱光碎晶`、`r_crystal_eye 瞳怪之眼`、`r_crystal_core 晶核之心`、`r_sky_feather 逐风羽`、`r_sky_hammer 雷云之锤`、`r_sky_crown 飓霆之冠`、`r_astral_shard 陨星碎片`、`r_astral_tablet 星碑拓片`、`r_astral_ember 远火余烬`。
+- 6 件里程碑圣物：`r_farfire 远火灯芯`（36 关全通）、`r_iron 铁血徽记`（困难 18 胜）、`r_perfect 无瑕星徽`（普通 108 星）、`r_oath 同行者之誓`（6 英雄全齐）、`r_bestiary 万怪图录`（图鉴 48）、`r_chronicle 编年史全卷`（编年史 ≥ 45 条）。
+- 纯收藏、无数值加成；四档稀有度 `common / rare / epic / legendary`（凡品 / 珍品 / 秘宝 / 传说）；导出 `RELIC_RARITY`、`RELIC_MAP`、`unlockedRelics`、`relicProgress(save)`、`collectRelics(save)`（同步 `save.relics` 并返回新入阁 id）。
+- 存档：`SaveData.relics: string[]`；`src/main.ts` 在 `finishBattle` 的 `evaluateAchievements` 之后、`writeSave` 之前调用 `collectRelics(save)`。
+- 界面：`ModalKind` 增 `'relics'`、`UIApi.relicSel`；`src/ui/menus.ts` 新增 `relicsBody(api)`（`.relic-tally` / `.relic-cols` / 6 列 `.relic-grid` / `.relic-card r-<rarity>` / `.relic-detail` / `.relic-how`；`data-testid="relic-<id>"`、`relic-detail`、`relic-how`）；地图头部新增「❖ 圣物阁」（`btn-relics`，共 8 个入口）；主菜单新增圣物统计 chip（`chip-relics`）。
+- 结算：`ResultInfo.newRelics`、`midFinale`、`finale`；`src/ui/battleHud.ts` 的 `showResult` 追加「圣物入阁：…」（`data-testid="result-relic"`）。
+
+### 新增 · 故事与世界观翻倍
+- `src/data/lore.ts`：30 → **60 条**（章节 12 + 世界 16 + 人物 16 + 秘辛 16）；新增远火、十二远火与十二片土地、沉钟湾、孤城的黄昏、霜歌、晶核如何生长、云门与雷契、星陨与蚀星，人物卡珊 / 弥拉 / 凯尔与六位新首领，以及 `s_mira_song` 等 7 篇远火秘辛。
+- `src/data/story.ts`：6 → **13 段**过场，新增 `cs_act7 远火`、`cs_act8 赤沙与孤城`、`cs_act9 永冻与霜歌`、`cs_act10 晶光与深渊`、`cs_act11 云海与断桥`、`cs_act12 远火与星穹`、`cs_finale2 远火长明`（每段 ≥6 句，`cs_act8..11` 各补 1 句）；`SPEAKERS` 新增卡珊 / 弥拉 / 凯尔 / 阿比索 / 赫普图 / 凛霜 / 棱光 / 飓霆 / 阿丝特拉。
+- 故事线第二重闭环：`l18` 胜利结算改为 `midFinale`（「✦ 长夜已尽 · 火已归还人间 — 迎接『第一缕晨光』，远方的钟声已经响起」）且「下一关」可见（可继续第七章）；`l36` 胜利结算为 `finale`（「✦ 远火长明 · 六座远火尽数重燃 — 返回世界地图，迎接『远火长明』」）；返回地图自动播放《远火长明》；主菜单进入「远火长明」尾声（`menu-cleared` 文案「✦ 远火长明 · 长夜已尽，六火重燃」；重温按钮按 `cs_finale2` / `cs_finale` 切换）；章节条 12 个（CSS 2×6 网格），`chapterDoneText` 对 `longnight` / `astral` 分别显示「长夜已尽」/「远火长明」。
+- `src/ui/menus.ts`：`STORY_ART` 扩至 13 段（`cs_act7:6 … cs_act12:11, cs_finale2:11`）；`SPEAKER_PORTRAIT` 新增 `弥拉 → hero:mira`、`凯尔 → hero:kail`、`阿比索 → enemy:boss7` … `阿丝特拉 → enemy:boss12`、`卡珊 → enemy:starling`；过场画像解析支持 `hero:` / `enemy:` 前缀（`spriteDataUrl(pid, 3)` + `.story-portrait.px` 像素化）；`CHAPTER_NAMES` 12 项；帮助页改为按数据动态生成（区域 / 关卡 / 英雄 / 编年史 / 过场 / 圣物数量与中文数字）；制作名单更新为 V1.5 远火篇。
+
+### 新增 · 成就 24 → 48（科技树沿用 12 项）
+- `src/data/achievements.ts`：新增 24 项——六章通关（潮声知音、沙海行者、永冬破冰者、晶光破壁、云海过客、远火守望者）、图鉴与编年史（图鉴大成、万怪图录、拾史者·续、编年史家、全卷通读）、圣物（收藏家、宝库主人、圣物阁主、二十四圣物）、星数（星辉渐满、星辉满堂 108 星）与铁血 / 英雄 / 建造 / 财富系列（远土铁血、铁血满贯、百战不殆、远土同行、千军万马、筑城大师、富可敌国、英雄集结）。
+- 科技树不改动：`src/data/tech.ts` 仍为 V1.4 的 12 项 / 3 分支（本轮不铺新系统，增量全部落在关卡、敌人、英雄、圣物、故事与成就）。
+
+### 新增 · 美术（小画布像素 + 零新增图片）
+- `src/render/palette.ts` / `ThemeId`：新增 6 套主题 `tide / dune / glacier / crystal / sky / astral`（共 19 套）。
+- `src/render/sprites.ts`：`propPaint` 新增 21 个远火篇道具分支（shipwreck / anchor / coral / tidebell / shell / cactus / sandpillar / tent / sunmirror / icespire / snowhut / frozenbanner / prism / crystalarch / gemcluster / floatrock / cloudpillar / skytower / starstele / meteorcore / astralring，共 50 种）。
+- `src/render/renderer.ts`：宽屏背景 `kinds` 按主题取用（`tide: coral/shell/anchor/tidebell/rock`、`dune: cactus/sandpillar/tent/sunmirror/rock`、`glacier: icespire/snowhut/frozenbanner/pine/rock`、`crystal: prism/crystalarch/gemcluster/obelisk/crystal`、`sky: floatrock/cloudpillar/skytower/banner/ruinedpillar`、`astral: starstele/meteorcore/astralring/obelisk/crystal`）；`coldTheme` 加 `glacier|sky|crystal`，`darkTheme` 加 `tide|astral`；`farFlowers` 按主题给野花配色。
+- 新增 `src/ui/farArt.ts`：远火篇 6 张章节横幅（第七章起）在 **320×132 小画布**上运行时逐像素绘制（天空色带 + 抖动接缝、星点 / 极光 / 天体 / 云带、远近山脊、六种地表、地标：沉钟楼 / 孤城残垣 / 冰穹 / 晶簇巨晶 / 云门与天塔 / 星碑与流星、首领站位），再 ×2 最近邻放大为 data URL 缓存；`hasPaintedChapter(i)` 供 `chapterArtUrl(i)` 在「AI 插画（ch1–6）」与「代码绘制（ch7–12）」之间切换。**不新增任何图片资源**。
+- `src/ui/menus.ts`：`LEVEL_ART_IDS` 扩到 36（新增 'drowned'…'boss12'）；`levelArt` 缩放按原图尺寸自适应（`>=40 → 1`、`>=22 → 2`、否则 `3`）；`ACH_GLYPH` 增 `wave/sun/gem/cloud/relic`；主菜单徽章改为「原创像素塔防 · V1.5 远火篇」，`menu-tag` 改为六位守火人 / 十二章，lineup 按 `HEROES` 动态渲染（6 人）。
+
+### 变更 · 平衡（`src/data/waves.ts` / `enemies.ts` / `tests/balance.test.ts`）
+- 远火篇 18 关独立 `FAR_HP` 与 `hard` 倍率（见上）；新敌人基础数值下调、desc / hint 同步；`l27 / l30 / l33 / l31–l36` 等波次重写并同步 desc。
+- 平衡矩阵扩展为 36 关（6 场景）：普通无成长均衡打法 36 关全通；困难半成长 / 满成长 36 关全通；困难零成长后期全败；单塔 / 被动打法不可通关；`tests/balance.test.ts` 11 项全部通过。旧 18 关倍率未改，旧关卡数值不漂移。
+
+### 测试、脚本与文档
+- `tests/core.test.ts`：12 区域 / 36 关 / 48 敌人（36 + 12 首领）/ 48 成就 / 60 编年史 / 13 过场 / 24 圣物 / 6 英雄 / 12 科技；`relics` 旧档兼容与 `collectRelics` / `relicProgress` 用例。
+- `tests/story.test.ts`：13 段过场顺序与行数、12 章 36 关结构、60 条编年史、新说话人、双终章与 `cs_finale2`。
+- `tests/heroes.test.ts`：6 位英雄机制（含弥拉 / 凯尔技能与解锁）。
+- `e2e/game.spec.ts`（22 项全量适配）：36 关 × 普通 / 困难全量实战（`wins >= 72`、`hardClears >= 36`、`seenStory >= 13`，`test.setTimeout(5_400_000)`）、12 章节条 / 12 章翻页、`chapter-7` 不锁、V1.5 圣物阁（`btn-relics` / `modal-relics` / 24 件 / `0/24`→`24/24` / `relic-r_astral_ember` 详情含「远火余烬」）、`img.chapter-art` 远火章幅为 `data:image/png;base64,`、远火终章（`menu-cleared` 含「远火长明」、重温 `cs_finale2` 标题「远火长明」、`chapter-6 → 长夜已尽`、`chapter-12 → 远火长明`、`.next-badge` 0）、`l18` 后 `result-next` 可见、`headFit.tabs = 8`、`fit.chips = 12`。
+- `scripts/gen-og.mjs`：徽章「原创像素塔防 · V1.5 远火篇」、新 tag 与 chips（36 怪物 · 12 首领 / 12 章节 · 36 关卡 / 6 位英雄 · 24 圣物 / 60 条编年史 · 13 段过场）；重生成 `public/og-image.png`（918,516 字节）。
+- `scripts/build-offline.mjs`：产物改名 `emberguard-v1.5-offline.html`（3,335,963 字节，内联 18 张美术）。
+- `scripts/layout-audit.mjs`：地图审计改为 `.chapter-nav / .chapter-chips / .chapter-chip / .level-card` 与章节 pane；弹窗新增 `relics`（`btn-relics`）。
+- `scripts/screenshots.mjs`：适配 12 章、6 英雄、`V15_SAVE` 全通档；新增 28-relics、29-main-menu-v15、30-chapter-tide、31-chapter-astral、32–35 远火战场（l19/l25/l31/l36）、37-mobile-relics（共 36 张）。
+- `scripts/record-demo.mjs`：6 英雄存档、滚轮切章增加 6 → 7（远火篇锁章预览）→ 6 → 5 → 4。
+- `index.html` / `package.json`：`version 1.5.0`、description / og:description 改为 V1.5 文案（十二章 36 关、六位守火人、36 敌人 12 首领、60 编年史、13 过场、24 圣物）。
+- 文档：README 与 `docs/*` 全面更新到 V1.5；`docs/business/*` 5 份商务文档与 PDF 更新；`_tools/make_pack.py` 产出 `Emberguard_v1.5_publisher_pack(.zip)`。
+
+---
+
 ## [1.4.0] — 2027-01-01 · 典藏版：章节翻页地图、六章插画与立绘、适配 2.0、故事线闭环
 
 > 存档兼容：`CURRENT_VERSION` 仍为 `2`，V1.0–V1.3 旧存档直接可用；V1.4 未改动存档结构（只新增 UI 状态与只读数据），无迁移步骤。
