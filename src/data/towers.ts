@@ -98,6 +98,53 @@ const artillerySpecs: TowerSpecDef[] = [
   },
 ];
 
+
+// ======================================================= V2.0 · 霜语塔 (frost) ==
+const frostLevels: TowerLevelDef[] = [
+  { cost: 90, damageType: 'magic', dmg: 10, range: 116, rate: 0.9, projSpeed: 320, slowPct: 0.25, slowDur: 1.5, upgradeText: '寒霜弹命中减速 25%，持续 1.5 秒' },
+  { cost: 85, damageType: 'magic', dmg: 17, range: 124, rate: 1.0, projSpeed: 330, slowPct: 0.3, slowDur: 1.8, upgradeText: '伤害 10→17，减速 30%，持续 1.8 秒' },
+  { cost: 110, damageType: 'magic', dmg: 26, range: 132, rate: 1.1, projSpeed: 340, slowPct: 0.35, slowDur: 2.0, splash: 24, upgradeText: '伤害 17→26，寒雾溅射 24，减速 35%' },
+  { cost: 150, damageType: 'magic', dmg: 38, range: 140, rate: 1.2, projSpeed: 350, slowPct: 0.4, slowDur: 2.2, splash: 30, upgradeText: '伤害 26→38，减速 40%，可解锁专精' },
+];
+
+const frostSpecs: TowerSpecDef[] = [
+  {
+    id: 'glacier', name: '永冻尖塔', title: '深度冻结 · 群体控场', cost: 195,
+    desc: '每第 4 发寒霜弹引发深度冻结：大范围减速 50%，并冻结范围内地面敌人 1.2 秒。控场与节奏的核心。',
+    upgradeText: '每第 4 发冻结 1.2 秒，减速 50%，溅射 46', damageType: 'magic', dmg: 54, range: 150, rate: 1.15, projSpeed: 360,
+    splash: 46, slowPct: 0.5, slowDur: 2.5, freezeEvery: 4, freezeDur: 1.2,
+  },
+  {
+    id: 'shard', name: '冰棱散射', title: '三重冰棱 · 冻伤处决', cost: 195,
+    desc: '每次齐射 3 道冰棱，单发伤害偏低；命中已被减速的目标时伤害提升 40%，与任何减速来源都有联动。',
+    upgradeText: '3 连冰棱，对减速目标 +40% 伤害', damageType: 'magic', dmg: 25, range: 146, rate: 1.6, projSpeed: 380,
+    multiShot: 3, slowPct: 0.28, slowDur: 1.6, bonusVsSlowed: 1.4,
+  },
+];
+
+// =============================================== V2.0 · 战鼓塔 (banner) ======
+const bannerLevels: TowerLevelDef[] = [
+  { cost: 110, damageType: 'magic', dmg: 0, range: 104, rate: 0, upgradeText: '光环：范围内友方塔攻速 +15%；每 10 秒产出 2 金', auraRadius: 104, auraRate: 0.15, income: 2, incomeInterval: 10 },
+  { cost: 95, damageType: 'magic', dmg: 0, range: 112, rate: 0, upgradeText: '光环半径 112，攻速 +20%，伤害 +8%；每 9 秒 3 金', auraRadius: 112, auraRate: 0.2, auraDmg: 0.08, income: 3, incomeInterval: 9 },
+  { cost: 120, damageType: 'magic', dmg: 0, range: 122, rate: 0, upgradeText: '光环半径 122，攻速 +25%，伤害 +12%，破甲 1；每 8 秒 4 金', auraRadius: 122, auraRate: 0.25, auraDmg: 0.12, auraShred: 1, income: 4, incomeInterval: 8 },
+  { cost: 155, damageType: 'magic', dmg: 0, range: 132, rate: 0, upgradeText: '光环半径 132，攻速 +30%，伤害 +16%，破甲 2，赏金 +1；每 7 秒 5 金', auraRadius: 132, auraRate: 0.3, auraDmg: 0.16, auraShred: 2, auraBounty: 1, income: 5, incomeInterval: 7 },
+];
+
+const bannerSpecs: TowerSpecDef[] = [
+  {
+    id: 'warbanner', name: '龙旗战鼓', title: '战歌激励 · 赏金猎手', cost: 200,
+    desc: '王庭的龙旗与战鼓。光环范围最大、攻速与伤害加成最高，范围内友方塔击杀敌人还会额外获得 2 金；自身每 6 秒产出 8 金。',
+    upgradeText: '光环：攻速 +45%，伤害 +25%，赏金 +2；每 6 秒 8 金', damageType: 'magic', dmg: 0, range: 148, rate: 0,
+    auraRadius: 148, auraRate: 0.45, auraDmg: 0.25, auraBounty: 2, income: 8, incomeInterval: 6,
+  },
+  {
+    id: 'sanctum', name: '守火圣所', title: '祝圣之火 · 灼烧破甲', cost: 200,
+    desc: '圣所里的初火余烬为附近友方塔的攻击祝圣：附加 12/秒 灼烧与 4 点破甲，让物理与火焰伤害同时起效。',
+    upgradeText: '光环：攻速 +25%，伤害 +15%，攻击附带灼烧与破甲 4', damageType: 'magic', dmg: 0, range: 138, rate: 0,
+    auraRadius: 138, auraRate: 0.25, auraDmg: 0.15, auraBurnDps: 12, auraBurnDur: 2.5, auraShred: 4, income: 4, incomeInterval: 8,
+  },
+];
+
 export const TOWERS: TowerDef[] = [
   {
     id: 'archer', name: '弓箭塔', title: '精灵长弓 · 单体物理', role: '单体持续输出',
@@ -118,6 +165,16 @@ export const TOWERS: TowerDef[] = [
     id: 'artillery', name: '火炮塔', title: '矮人重炮 · 范围物理', role: '群体输出',
     desc: '抛射爆裂炮弹，对落点周围的地面敌人造成范围物理伤害。射速缓慢、无法攻击飞行单位，但对密集队列毁灭性极强。',
     damageType: 'physical', hotkey: '4', accent: '#f08a52', levels: artilleryLevels, specs: artillerySpecs,
+  },
+  {
+    id: 'frost', name: '霜语塔', title: '寒霜魔晶 · 减速控场', role: '减速控制 / 范围冻结',
+    desc: '发射寒霜弹，使命中的敌人减速。伤害不算高，但能让整条防线多打好几轮。专精可群体冻结，或对已被减速的目标爆发输出。',
+    damageType: 'magic', hotkey: '5', accent: '#8fd6ff', levels: frostLevels, specs: frostSpecs,
+  },
+  {
+    id: 'banner', name: '战鼓塔', title: '王庭战鼓 · 光环增益', role: '辅助增益 / 资源产出',
+    desc: '不直接攻击。以光环提升范围内友方塔的攻速与伤害，并周期性产出金币。专精可大幅强化光环与赏金，或让友方塔的攻击附带灼烧与破甲。',
+    damageType: 'magic', hotkey: '6', accent: '#f2c84b', levels: bannerLevels, specs: bannerSpecs,
   },
 ];
 
@@ -141,6 +198,20 @@ export interface TowerStats {
   multiShot: number;
   critEvery: number;
   critMult: number;
+  slowPct: number;
+  slowDur: number;
+  freezeEvery: number;
+  freezeDur: number;
+  bonusVsSlowed: number;
+  auraRadius: number;
+  auraRate: number;
+  auraDmg: number;
+  auraBounty: number;
+  auraBurnDps: number;
+  auraBurnDur: number;
+  auraShred: number;
+  income: number;
+  incomeInterval: number;
   maxLevel: boolean;
   nextCost: number | null;
   nextUpgradeText: string | null;
@@ -169,6 +240,20 @@ export function getTowerStats(towerId: string, level: number, specId: string | n
     multiShot: spec?.multiShot ?? 1,
     critEvery: spec?.critEvery ?? 0,
     critMult: spec?.critMult ?? 1,
+    slowPct: (spec ?? lv).slowPct ?? 0,
+    slowDur: (spec ?? lv).slowDur ?? 0,
+    freezeEvery: spec?.freezeEvery ?? 0,
+    freezeDur: spec?.freezeDur ?? 0,
+    bonusVsSlowed: spec?.bonusVsSlowed ?? 0,
+    auraRadius: (spec ?? lv).auraRadius ?? 0,
+    auraRate: (spec ?? lv).auraRate ?? 0,
+    auraDmg: (spec ?? lv).auraDmg ?? 0,
+    auraBounty: (spec ?? lv).auraBounty ?? 0,
+    auraBurnDps: spec?.auraBurnDps ?? 0,
+    auraBurnDur: spec?.auraBurnDur ?? 0,
+    auraShred: (spec ?? lv).auraShred ?? 0,
+    income: (spec ?? lv).income ?? 0,
+    incomeInterval: (spec ?? lv).incomeInterval ?? 0,
     maxLevel: !!spec,
     nextCost: spec ? null : level < 4 ? def.levels[level].cost : null,
     nextUpgradeText: spec ? null : level < 4 ? def.levels[level].upgradeText : '已达 4 级 · 可选择一条专精分支',

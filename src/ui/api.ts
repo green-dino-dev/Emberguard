@@ -2,7 +2,7 @@ import type { Difficulty, LoreCategory, RegionId, SaveData } from '../core/types
 
 export type ScreenName = 'menu' | 'map' | 'battle';
 export type ModalKind =
-  | 'tech' | 'codex' | 'achievements' | 'heroes' | 'lore' | 'relics'
+  | 'tech' | 'codex' | 'achievements' | 'heroes' | 'lore' | 'relics' | 'trials'
   | 'settings' | 'help' | 'credits' | 'story' | null;
 
 export interface UIApi {

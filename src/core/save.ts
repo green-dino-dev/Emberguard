@@ -1,4 +1,5 @@
 import { LEVELS } from '../data/waves';
+import { TRIAL_IDS } from '../data/modes';
 import { TECH_MAP } from '../data/tech';
 import { ENEMY_MAP } from '../data/enemies';
 import {
@@ -85,6 +86,7 @@ export function defaultSave(): SaveData {
       bossesSlain: [],
     },
     codex: [],
+    trials: {},
     relics: [],
     settings: { music: 0.5, sfx: 0.7, muted: false, speed: 1 },
     tutorialDone: false,
@@ -216,6 +218,23 @@ export function migrateSave(raw: unknown): SaveData {
   merged.codex = [...new Set(merged.codex.filter((id) => !!ENEMY_MAP[id]))];
   // collectible relics (V1.5): unknown ids are dropped, duplicates collapsed
   merged.relics = [...new Set((Array.isArray(merged.relics) ? merged.relics : []).filter((id): id is string => typeof id === 'string' && !!RELIC_MAP[id]))];
+  // trial mode records (V2.0): keep only known trials and clamp values
+  const trialsOut: SaveData['trials'] = {};
+  const rawTrials = isObj(merged.trials) ? (merged.trials as Record<string, unknown>) : {};
+  for (const t of TRIAL_IDS) {
+    const r = rawTrials[t];
+    if (!isObj(r)) continue;
+    const bestWave = Math.max(0, Math.floor(Number(r.bestWave) || 0));
+    const cleared = !!r.cleared;
+    if (bestWave <= 0 && !cleared) continue;
+    trialsOut[t] = {
+      bestWave,
+      cleared,
+      bestTime: Math.max(0, Number(r.bestTime) || 0),
+      runs: Math.max(0, Math.floor(Number(r.runs) || 0)),
+    };
+  }
+  merged.trials = trialsOut;
   merged.settings.music = clamp01(merged.settings.music);
   merged.settings.sfx = clamp01(merged.settings.sfx);
   merged.settings.muted = !!merged.settings.muted;

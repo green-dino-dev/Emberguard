@@ -1353,7 +1353,24 @@ const ENEMY_ART: Record<string, ArtSpec> = {
   voidpriest: biped({ cls: 'md', skin: R.skin, body: R.voidr, trim: R.violet, sleeve: R.voidr, head: 'void', headR: R.voidr, eyes: '#d8ccff', weapon: 'staff', wR: R.ash, glow: '#a898ff', robe: true, pre: voidHalo }),
   meteorite: { w: 44, h: 46, draw: drawMeteorite },
   boss12: biped({ cls: 'boss', float: true, robe: true, skin: R.voidr, body: R.voidr, trim: R.gold, sleeve: R.voidr, head: 'void', headR: R.voidr, eyes: '#ffffff', weapon: 'staff', wR: R.gold, glow: '#e8e0ff', cape: R.night, pre: starHalo, post: starDust }),
+  // ---- Act III · Beyond the Embers (V2.0)
+  mirefang: biped({ cls: 'sm', skin: R.wolf, body: R.moss, trim: R.rust, legs: R.wolf, boots: R.rust, sleeve: R.wolf, head: 'orc', eyes: '#c4e896', weapon: 'dagger', wR: R.wraith, wTrim: R.teal }),
+  bogshade: biped({ cls: 'md', float: true, robe: true, skin: R.wraith, body: R.sea, trim: R.bone, sleeve: R.sea, head: 'hood', headR: R.sea, eyes: '#7fd6c8', weapon: 'scythe', wR: R.rust, wTrim: R.bone, glow: '#7fd6c8', pre: waveAura }),
+  bogwarden: biped({ cls: 'md', skin: R.rust, body: R.sea, trim: R.bone, legs: R.sea, boots: R.rust, sleeve: R.rust, head: 'mask', headR: R.bone, hatR: R.sea, eyes: '#ffd76a', weapon: 'spear', wR: R.wood, wTrim: R.bone, off: 'tower', oR: R.crimson, emblem: '#7fd6c8', pauldron: R.rust }),
+  mirepriest: biped({ cls: 'md', skin: R.skin, body: R.green, trim: R.bone, sleeve: R.green, head: 'hood', headR: R.green, eyes: '#c4e896', weapon: 'staff', wR: R.wood, glow: '#a6e09a', robe: true }),
+  clockwork: biped({ cls: 'md', skin: R.bronze, body: R.bronze, trim: R.gold, legs: R.iron, boots: R.iron, sleeve: R.iron, head: 'helm', headR: R.bronze, plume: R.storm, eyes: '#8fd6ff', weapon: 'mace', wR: R.steel, wTrim: R.gold, off: 'tower', oR: R.bronze, emblem: '#8fd6ff', pauldron: R.bronze }),
+  furnaceknight: biped({ cls: 'lg', skin: R.ash, body: R.iron, trim: R.magma, legs: R.iron, boots: R.ash, sleeve: R.iron, head: 'horned', headR: R.iron, hatR: R.magma, plume: R.fire, eyes: '#ffd76a', weapon: 'greataxe', wR: R.magma, wTrim: R.gold, pauldron: R.iron, cape: R.ember, pre: emberCape }),
+  bomber: biped({ cls: 'sm', skin: R.magma, body: R.ember, trim: R.gold, legs: R.ember, boots: R.rust, sleeve: R.magma, head: 'goblin', eyes: '#fff2c4', weapon: 'club', wR: R.iron, wTrim: R.magma, belly: true }),
+  emberling: biped({ cls: 'sm', skin: R.magma, body: R.fire, trim: R.gold, legs: R.ember, boots: R.ember, sleeve: R.fire, head: 'goblin', eyes: '#fff2c4', weapon: 'dagger', wR: R.fire, wTrim: R.gold }),
+  flamewraith: biped({ cls: 'md', float: true, robe: true, skin: R.magma, body: R.ember, trim: R.gold, sleeve: R.ember, head: 'hood', headR: R.ember, eyes: '#ffe9a0', weapon: 'staff', wR: R.wood, wTrim: R.gold, glow: '#ffb04a', pre: emberCape }),
+  halochampion: biped({ cls: 'lg', skin: R.skin, body: R.bone, trim: R.gold, legs: R.bone, boots: R.gold, sleeve: R.bone, pauldron: R.gold, head: 'crown', headR: R.gold, plume: R.crimson, gem: '#e05445', eyes: '#fff2c4', weapon: 'greatsword', wR: R.gold, wTrim: R.crimson, off: 'kite', oR: R.bone, oTrim: R.gold, emblem: '#e05445', pre: goldenHalo }),
+  voidherald: biped({ cls: 'md', skin: R.voidr, body: R.voidr, trim: R.gold, sleeve: R.voidr, head: 'void', headR: R.voidr, eyes: '#d8ccff', weapon: 'staff', wR: R.ash, glow: '#a898ff', robe: true, cape: R.night, pre: voidHalo }),
+  cinderlord: biped({ cls: 'lg', skin: R.ash, body: R.ember, trim: R.gold, legs: R.ash, boots: R.iron, sleeve: R.ember, head: 'horned', headR: R.iron, hatR: R.ember, plume: R.fire, eyes: '#ffd76a', weapon: 'hammer', wR: R.magma, wTrim: R.gold, cape: R.crimson, pauldron: R.ember, pre: backSpikes }),
+  boss13: biped({ cls: 'boss', float: true, robe: true, skin: R.wraith, body: R.sea, trim: R.bone, sleeve: R.sea, head: 'drowned', headR: R.sea, eyes: '#7fd6c8', weapon: 'scythe', wR: R.rust, wTrim: R.bone, cape: R.jade, pre: waveAura }),
+  boss14: biped({ cls: 'boss', skin: R.bronze, body: R.iron, trim: R.gold, legs: R.iron, boots: R.bronze, sleeve: R.iron, head: 'helm', headR: R.bronze, plume: R.magma, eyes: '#8fd6ff', weapon: 'hammer', wR: R.magma, wTrim: R.gold, off: 'tower', oR: R.bronze, emblem: '#ffd76a', cape: R.ember, pauldron: R.iron, pre: backSpikes }),
+  boss15: biped({ cls: 'boss', float: true, robe: true, skin: R.magma, body: R.fire, trim: R.gold, sleeve: R.ember, head: 'flame', headR: R.ember, eyes: '#ffffff', weapon: 'greatsword', wR: R.magma, wTrim: R.gold, cape: R.crimson, pauldron: R.gold, pre: goldenHalo, post: starDust }),
 };
+
 
 export function buildEnemySprite(id: string, frame = 0): HTMLCanvasElement {
   const sp = ENEMY_ART[id] ?? ENEMY_ART.goblin;

@@ -1377,6 +1377,8 @@ export class Renderer {
     // shadow sized to the footprint
     pxDisc(ctx, e.x, e.y + groundOff, Math.min(w * 0.38, 22), isBoss ? 6.5 : 4, 'rgba(10,6,12,0.35)');
     ctx.save();
+    // stealth (bogshade / flamewraith): fades into the mist while untargetable
+    if (e.stealthed) ctx.globalAlpha = 0.32;
     ctx.translate(Math.round(e.x), Math.round(e.y - bob));
     if (facingLeft) ctx.scale(-1, 1);
     const dx = -Math.round(w / 2);
@@ -1421,6 +1423,28 @@ export class Renderer {
         ctx.fillRect(bx, by - 3, Math.min(bw, Math.round(e.armor * 1.4)), 1);
       }
     }
+    // rune shield bar (drawn above the hp bar)
+    if (e.maxShield > 0) {
+      const bw = isBoss ? Math.min(76, Math.round(w * 0.62)) : 24;
+      const bx = Math.round(e.x - bw / 2);
+      const hpShown = isBoss || e.hp < e.maxHp;
+      const by = Math.round(e.y - h + groundOff - (hpShown ? 15 : 8));
+      ctx.fillStyle = 'rgba(10,18,28,0.85)';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+      ctx.fillStyle = e.shield > 0 ? '#7fd6ff' : '#3a4a5a';
+      ctx.fillRect(bx, by, Math.round(bw * Math.max(0, e.shield / e.maxShield)), 2);
+    }
+    // ward standard icon: small banner mark above enemies (only the bearer has def.ward)
+    if (e.def.ward && e.alive) {
+      const wx = Math.round(e.x);
+      const wy = Math.round(e.y - h + groundOff - 26);
+      ctx.fillStyle = '#f2c84b';
+      ctx.fillRect(wx - 1, wy, 3, 7);
+      ctx.fillStyle = '#e05445';
+      ctx.fillRect(wx + 1, wy, 5, 4);
+      ctx.fillStyle = '#ffe9a0';
+      ctx.fillRect(wx + 2, wy + 1, 2, 1);
+    }
   }
 
   private drawTower(ctx: CanvasRenderingContext2D, tw: Tower, battle: Battle, v: ViewState, t: number): void {
@@ -1432,6 +1456,16 @@ export class Renderer {
     pxDisc(ctx, tw.x, tw.y + 11, 24, 8, 'rgba(10,6,12,0.4)');
     if (selected) {
       pxRing(ctx, tw.x, tw.y + 11, 26, 11, 2, 'rgba(255,224,150,0.9)');
+    }
+    // war-drum aura radius (support towers show their coverage; brighter when selected)
+    if (tw.towerId === 'banner') {
+      const bst = battle.previewStats('banner', tw.level, tw.spec);
+      const rr = Math.round(bst.auraRadius * battle.bonus.rangeMult);
+      if (rr > 0) pxRing(ctx, tw.x, tw.y + 4, rr, Math.round(rr * 0.62), 1, selected ? 'rgba(255,214,120,0.75)' : 'rgba(255,214,120,0.3)');
+    }
+    // frost-aura shimmer for frost towers
+    if (tw.towerId === 'frost') {
+      pxRing(ctx, tw.x, tw.y + 9, 18, 8, 1, selected ? 'rgba(143,214,255,0.7)' : 'rgba(143,214,255,0.25)');
     }
     // pop-in / recoil
     const scaleAnim = tw.buildAnim > 0.2 ? 0.5 : tw.buildAnim > 0.07 ? 0.75 : 1;
@@ -1625,6 +1659,23 @@ export class Renderer {
         ctx.fillStyle = '#c6ccd4';
         ctx.fillRect(4, -2, 3, 1);
         ctx.fillRect(4, 1, 3, 1);
+        break;
+      }
+      case 'frost': {
+        // ice shard: cold halo + bright core (freeze shots get a brighter star)
+        const big = p.crit || p.splash > 0;
+        ctx.fillStyle = 'rgba(143,214,255,0.35)';
+        ctx.beginPath();
+        ctx.arc(0, 0, big ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.rotate(ang);
+        ctx.fillStyle = '#2c5a7a';
+        ctx.fillRect(-4, -2, 8, 4);
+        ctx.fillStyle = '#8fd4ec';
+        ctx.fillRect(-3, -1, 7, 2);
+        ctx.fillStyle = '#f4fbff';
+        ctx.fillRect(0, -1, 4, 1);
+        if (big) { ctx.fillRect(-1, -3, 1, 7); ctx.fillRect(-3, 0, 5, 1); }
         break;
       }
       case 'cannon': {

@@ -89,6 +89,14 @@ export interface Tower {
   rallyX: number;
   rallyY: number;
   buildAnim: number;
+  /** V2.0: banner aura buffs granted by nearby war-drum towers (recomputed each tick) */
+  incomeTimer?: number;
+  auraRate?: number;
+  auraDmg?: number;
+  auraBounty?: number;
+  auraBurnDps?: number;
+  auraBurnDur?: number;
+  auraShred?: number;
 }
 
 /** Snapshot of the tower most recently sold, kept so the HUD can offer a short undo window. */
@@ -139,6 +147,13 @@ export interface Enemy {
   spawnTime: number;
   lastSource: string;
   slowed?: boolean;
+  /** V2.0 mechanics */
+  shield: number;
+  maxShield: number;
+  shieldRegen: number;
+  stealthed: boolean;
+  shred: number;
+  shredUntil: number;
 }
 
 export interface Soldier {
@@ -211,7 +226,7 @@ export interface HeroState {
 export interface Projectile {
   id: number;
   team: 'tower' | 'enemy';
-  kind: 'arrow' | 'bolt' | 'cannon' | 'enemyBolt' | 'enemyAxe';
+  kind: 'arrow' | 'bolt' | 'cannon' | 'enemyBolt' | 'enemyAxe' | 'frost';
   x: number;
   y: number;
   sx: number;
@@ -233,6 +248,12 @@ export interface Projectile {
   chainRange: number;
   chainFalloff: number;
   crit: boolean;
+  /** V2.0 status payloads */
+  slowPct: number;
+  slowDur: number;
+  shred: number;
+  bonusVsSlowed: number;
+  frost: boolean;
   // homing / ballistic state
   t: number;
   duration: number;
@@ -556,7 +577,7 @@ export class Battle {
     const tower: Tower = {
       id, towerId, spotIndex, x: spot.x, y: spot.y, level: 1, spec: null,
       cooldown: 0, aim: -Math.PI / 2, fireAnim: 0, totalSpent: cost, kills: 0, damage: 0,
-      targetId: 0, shots: 0, rallyX, rallyY, buildAnim: 0.35,
+      targetId: 0, shots: 0, rallyX, rallyY, buildAnim: 0.35, incomeTimer: 0,
     };
     spot.towerId = id;
     this.towers.push(tower);
@@ -897,6 +918,8 @@ export class Battle {
       burnDps: 0, burnUntil: 0, burnSource: '', burnAcc: 0,
       summoned: 0, enraged: false, alive: true, hitFlash: 0, animTime: ((this.nextId * 0.37) % 2),
       spawnTime: this.time, lastSource: '',
+      shield: Math.round((def.shield?.hp ?? 0) * hpMult), maxShield: Math.round((def.shield?.hp ?? 0) * hpMult),
+      shieldRegen: def.shield?.regen ?? 0, stealthed: false, shred: 0, shredUntil: 0,
     };
     if (def.scale && def.scale > 1) {
       // bigger enemies are slightly easier to hit; hp bar drawn wider in renderer via def.scale
@@ -914,15 +937,30 @@ export class Battle {
 
   // --------------------------------------------------------------- towers ---
   private updateTowers(dt: number): void {
+    this.computeAuras();
     for (const t of this.towers) {
       if (t.fireAnim > 0) t.fireAnim -= dt;
       if (t.buildAnim > 0) t.buildAnim -= dt;
       if (t.towerId === 'barracks') continue;
-      t.cooldown -= dt;
       const st = this.statsOf(t);
+      if (t.towerId === 'banner') {
+        // war-drum: periodically generates gold for the kingdom
+        if (st.income > 0 && st.incomeInterval > 0) {
+          t.incomeTimer = (t.incomeTimer ?? 0) + dt;
+          if (t.incomeTimer >= st.incomeInterval) {
+            t.incomeTimer -= st.incomeInterval;
+            const g = Math.round(st.income * (this.difficulty === 'hard' ? this.level.hard.goldMult : 1));
+            this.gold += g;
+            this.stats.goldEarned += g;
+            this.emit({ type: 'coin', x: t.x, y: t.y - 34, amount: g });
+          }
+        }
+        continue;
+      }
+      t.cooldown -= dt;
       // validate current target
       let target = t.targetId ? this.enemyById(t.targetId) : undefined;
-      if (target && (!target.alive || !this.inRange(t, target, st.range) || (t.towerId === 'artillery' && target.flying))) {
+      if (target && (!target.alive || !this.inRange(t, target, st.range) || (t.towerId === 'artillery' && target.flying) || this.isStealthed(target))) {
         target = undefined;
         t.targetId = 0;
       }
@@ -933,11 +971,62 @@ export class Battle {
       if (!target) continue;
       t.aim = Math.atan2(target.y - (target.boss ? 14 : 8) - t.y, target.x - t.x);
       if (t.cooldown > 0) continue;
-      t.cooldown = 1 / st.rate;
+      // aura-buffed attack speed
+      const rate = st.rate * (1 + (t.auraRate ?? 0));
+      t.cooldown = 1 / Math.max(0.05, rate);
       t.shots += 1;
       t.fireAnim = 0.16;
       this.fireTower(t, st, target);
     }
+  }
+
+  /** recompute war-drum auras: nearby towers gain attack speed / damage / burn / shred / bounty */
+  private computeAuras(): void {
+    let banners: Tower[] | null = null;
+    for (const t of this.towers) {
+      t.auraRate = 0; t.auraDmg = 0; t.auraBounty = 0; t.auraBurnDps = 0; t.auraBurnDur = 0; t.auraShred = 0;
+      if (t.towerId === 'banner') continue;
+      if (!banners) banners = this.towers.filter((b) => b.towerId === 'banner');
+      for (const b of banners) {
+        const bs = this.statsOf(b);
+        if (bs.auraRadius <= 0) continue;
+        if (Math.hypot(t.x - b.x, t.y - b.y) > bs.auraRadius * this.bonus.rangeMult) continue;
+        t.auraRate = Math.max(t.auraRate, bs.auraRate);
+        t.auraDmg = Math.max(t.auraDmg, bs.auraDmg);
+        t.auraBounty = Math.max(t.auraBounty, bs.auraBounty);
+        t.auraShred = Math.max(t.auraShred, bs.auraShred);
+        if (bs.auraBurnDps > 0) {
+          t.auraBurnDps = Math.max(t.auraBurnDps, bs.auraBurnDps);
+          t.auraBurnDur = Math.max(t.auraBurnDur, bs.auraBurnDur);
+        }
+      }
+    }
+  }
+
+  /** stealth (bogshade / flamewraith): towers cannot target it while the phase holds, unless revealed up close */
+  isStealthed(e: Enemy): boolean {
+    const st = e.def.stealth;
+    if (!st) return false;
+    if (!e.alive) return false;
+    if (e.blockedByKind) return false;
+    for (const t of this.towers) {
+      if (Math.hypot(t.x - e.x, t.y - e.y) < 46) return false;
+    }
+    const h = this.hero;
+    if (h.alive && Math.hypot(h.x - e.x, h.y - e.y) < 74) return false;
+    const period = st.duration + st.interval;
+    const phase = (this.time + e.id * 0.53) % period;
+    return phase < st.duration;
+  }
+
+  /** ward aura: damage reduction granted by nearby standard-bearers (excludes the bearer itself) */
+  private wardFactor(e: Enemy): number {
+    let dr = 0;
+    for (const o of this.enemies) {
+      if (!o.alive || o.id === e.id || !o.def.ward) continue;
+      if (Math.hypot(o.x - e.x, o.y - e.y) <= o.def.ward.radius + (e.boss ? 10 : 0)) dr = Math.max(dr, o.def.ward.dr);
+    }
+    return 1 - dr;
   }
 
   private inRange(t: Tower, e: Enemy, range: number): boolean {
@@ -950,6 +1039,7 @@ export class Battle {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       if (t.towerId === 'artillery' && e.flying) continue;
+      if (this.isStealthed(e)) continue;
       if (!this.inRange(t, e, st.range)) continue;
       const path = this.paths[e.pathIndex];
       const remaining = path.length - e.dist; // smaller = closer to exit
@@ -964,6 +1054,12 @@ export class Battle {
 
   private fireTower(t: Tower, st: TowerStats, target: Enemy): void {
     const muzzleY = t.y - (t.towerId === 'archer' ? 16 : 14);
+    const auraDmg = 1 + (t.auraDmg ?? 0);
+    const auraBurnDps = t.auraBurnDps ?? 0;
+    const auraBurnDur = t.auraBurnDur ?? 0;
+    const auraShred = t.auraShred ?? 0;
+    const burnDps = Math.max(st.burnDps, auraBurnDps);
+    const burnDur = Math.max(st.burnDur, auraBurnDur);
     if (t.towerId === 'artillery') {
       // predicted landing point
       const dist = Math.hypot(target.x - t.x, target.y - t.y);
@@ -974,23 +1070,31 @@ export class Battle {
       const sid = target.id;
       this.projectiles.push(this.makeProjectile({
         team: 'tower', kind: 'cannon', sx: t.x, sy: muzzleY, tx, ty, targetId: 0, targetKind: 'enemy',
-        speed: st.projSpeed, dmg: st.dmg, dmgType: st.damageType, splash: Math.max(8, st.splash),
-        srcTowerId: t.id, burnDps: st.burnDps, burnDur: st.burnDur, stun: st.stun, crit: false,
+        speed: st.projSpeed, dmg: st.dmg * auraDmg, dmgType: st.damageType, splash: Math.max(8, st.splash),
+        srcTowerId: t.id, burnDps, burnDur, stun: st.stun, crit: false, shred: auraShred,
       }));
       void sid;
     } else {
-      const crit = st.critEvery > 0 && t.shots % st.critEvery === 0;
-      let dmg = crit ? st.dmg * st.critMult : st.dmg;
+      const freezeShot = st.freezeEvery > 0 && t.shots % st.freezeEvery === 0;
+      const crit = freezeShot || (st.critEvery > 0 && t.shots % st.critEvery === 0);
+      let dmg = st.dmg;
+      if (st.critEvery > 0 && t.shots % st.critEvery === 0) dmg *= st.critMult;
+      dmg *= auraDmg;
       // archers are the dedicated anti-air tower: +30% damage against flyers
       if (t.towerId === 'archer' && target.flying) dmg *= 1.3;
       const shots = Math.max(1, st.multiShot);
+      const stun = freezeShot ? Math.max(st.stun, st.freezeDur) : st.stun;
+      const frost = t.towerId === 'frost';
       for (let i = 0; i < shots; i++) {
         this.projectiles.push(this.makeProjectile({
-          team: 'tower', kind: t.towerId === 'mage' ? 'bolt' : 'arrow',
+          team: 'tower', kind: frost ? 'frost' : t.towerId === 'mage' ? 'bolt' : 'arrow',
           sx: t.x + (i === 0 ? 0 : -6), sy: muzzleY, tx: target.x, ty: target.y,
           targetId: target.id, targetKind: 'enemy', speed: st.projSpeed, dmg, dmgType: st.damageType,
-          srcTowerId: t.id, burnDps: st.burnDps, burnDur: st.burnDur, stun: st.stun,
+          srcTowerId: t.id, burnDps, burnDur, stun,
           chain: st.chain, chainRange: st.chainRange, chainFalloff: st.chainFalloff, crit,
+          slowPct: st.slowPct, slowDur: st.slowDur, shred: auraShred,
+          bonusVsSlowed: st.bonusVsSlowed, frost,
+          splash: freezeShot && st.splash > 0 ? st.splash : 0,
           delay: i * 0.09,
         }));
       }
@@ -1024,7 +1128,9 @@ export class Battle {
       splash: p.splash ?? 0, srcTowerId: p.srcTowerId ?? 0, srcEnemyId: p.srcEnemyId ?? 0,
       burnDps: p.burnDps ?? 0, burnDur: p.burnDur ?? 0, stun: p.stun ?? 0,
       chain: p.chain ?? 0, chainRange: p.chainRange ?? 0, chainFalloff: p.chainFalloff ?? 0.6,
-      crit: !!p.crit, t: 0, duration: p.kind === 'cannon' ? Math.max(0.35, totalDist / Math.max(60, p.speed)) : 0,
+      crit: !!p.crit, slowPct: p.slowPct ?? 0, slowDur: p.slowDur ?? 0, shred: p.shred ?? 0,
+      bonusVsSlowed: p.bonusVsSlowed ?? 0, frost: !!p.frost,
+      t: 0, duration: p.kind === 'cannon' ? Math.max(0.35, totalDist / Math.max(60, p.speed)) : 0,
       traveled: 0, totalDist, arc: p.kind === 'cannon' ? clamp(totalDist * 0.28, 26, 78) : 0,
       dead: false, delay: p.delay ?? 0, deadTarget: false,
     };
@@ -1437,6 +1543,10 @@ export class Battle {
       if (!e.alive) continue;
       e.animTime += dt;
       if (e.hitFlash > 0) e.hitFlash -= dt;
+      if (e.shieldRegen > 0 && e.shield < e.maxShield) e.shield = Math.min(e.maxShield, e.shield + e.shieldRegen * dt);
+      if (e.slowUntil <= this.time && e.slowPct > 0) e.slowPct = 0;
+      if (e.shredUntil <= this.time && e.shred > 0) e.shred = 0;
+      e.stealthed = this.isStealthed(e);
 
       // burn damage over time
       if (e.burnUntil > this.time && e.burnDps > 0) {
@@ -1709,10 +1819,26 @@ export class Battle {
       } else {
         this.emit({ type: 'hit', kind: 'arrow', x: e.x, y: e.y - 8, crit: p.crit });
       }
-      this.hurtEnemy(e, p.dmg, p.dmgType, { kind: 'tower', towerId: p.srcTowerId });
+      // shard spec: bonus damage against already-slowed targets
+      let dmg = p.dmg;
+      if (p.bonusVsSlowed > 0 && e.slowUntil > this.time) dmg *= p.bonusVsSlowed;
+      this.hurtEnemy(e, dmg, p.dmgType, { kind: 'tower', towerId: p.srcTowerId });
       if (e.alive) {
         if (p.burnDps > 0) this.applyBurn(e, p.burnDps, p.burnDur, `tower:${p.srcTowerId}`);
         if (p.stun > 0) e.stunUntil = Math.max(e.stunUntil, this.time + p.stun);
+        this.applyFrostStatus(e, p);
+      }
+      // frost nova splash (glacier freeze shot / frost L3+ mist)
+      if (p.frost && p.splash > 0) {
+        for (const o of this.enemies) {
+          if (!o.alive || o.id === e.id) continue;
+          if (Math.hypot(o.x - e.x, o.y - e.y) > p.splash + (o.boss ? 8 : 0)) continue;
+          this.hurtEnemy(o, p.dmg * 0.55, p.dmgType, { kind: 'tower', towerId: p.srcTowerId });
+          if (o.alive) {
+            this.applyFrostStatus(o, p);
+            if (p.stun > 0 && !o.flying) o.stunUntil = Math.max(o.stunUntil, this.time + p.stun);
+          }
+        }
       }
       // chain lightning
       if (p.chain > 1) {
@@ -1764,6 +1890,7 @@ export class Battle {
         if (e.alive) {
           if (p.stun > 0) e.stunUntil = Math.max(e.stunUntil, this.time + p.stun);
           if (p.burnDps > 0) this.applyBurn(e, p.burnDps, p.burnDur, `tower:${p.srcTowerId}`);
+          this.applyFrostStatus(e, p);
         }
       }
     }
@@ -1799,6 +1926,18 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- damage ---
+  /** apply slow / armor shred carried by a projectile (frost tower + sanctum aura) */
+  private applyFrostStatus(e: Enemy, p: Projectile): void {
+    if (p.slowPct > 0 && p.slowDur > 0) {
+      e.slowPct = Math.max(e.slowPct, p.slowPct);
+      e.slowUntil = Math.max(e.slowUntil, this.time + p.slowDur);
+    }
+    if (p.shred > 0) {
+      e.shred = Math.max(e.shred, p.shred);
+      e.shredUntil = Math.max(e.shredUntil, this.time + 3);
+    }
+  }
+
   applyBurn(e: Enemy, dps: number, dur: number, source: string): void {
     if (!e.alive) return;
     // refresh (not stack infinitely): keep stronger dps
@@ -1811,8 +1950,18 @@ export class Battle {
 
   hurtEnemy(e: Enemy, raw: number, type: DamageType, source: DamageSource, silent = false): number {
     if (!e.alive) return 0;
-    const final = computeDamage(raw, type, e.armor, e.mr);
-    e.hp -= final;
+    // ward aura (standard-bearers / heralds) softens incoming damage
+    const ward = this.wardFactor(e);
+    const armorNow = Math.max(0, e.armor - (e.shredUntil > this.time ? e.shred : 0));
+    const final = computeDamage(raw * ward, type, armorNow, e.mr);
+    let left = final;
+    // rune shield absorbs damage before hp (lasts until broken, some regrow)
+    if (e.shield > 0) {
+      const absorbed = Math.min(e.shield, left);
+      e.shield -= absorbed;
+      left -= absorbed;
+    }
+    if (left > 0) e.hp -= left;
     if (!silent) e.hitFlash = 0.12;
     e.lastSource = sourceToString(source);
     this.stats.damageDealt += final;
@@ -1848,7 +1997,12 @@ export class Battle {
 
     // gold
     const hardGold = this.difficulty === 'hard' ? this.level.hard.goldMult : 1;
-    const gold = Math.max(1, Math.round(e.gold * this.bonus.bountyMult * hardGold));
+    let bounty = 0;
+    if (source.kind === 'tower') {
+      const srcTower = this.getTower(source.towerId);
+      if (srcTower && (srcTower.auraBounty ?? 0) > 0) bounty = srcTower.auraBounty ?? 0;
+    }
+    const gold = Math.max(1, Math.round(e.gold * this.bonus.bountyMult * hardGold)) + bounty;
     this.gold += gold;
     this.stats.goldEarned += gold;
 
@@ -1881,6 +2035,17 @@ export class Battle {
     }
     this.emit({ type: 'death', x: e.x, y: e.y, enemy: e.type, boss: e.boss });
     this.emit({ type: 'coin', x: e.x, y: e.y - 10, amount: gold });
+    // splitter: bursts into smaller kin
+    const sp = e.def.split;
+    if (sp) {
+      const path = this.paths[e.pathIndex];
+      for (let i = 0; i < sp.count; i++) {
+        const d = Math.min(path.length - 1, Math.max(0, e.dist + (i - (sp.count - 1) / 2) * 10));
+        const at = pointAt(path, d);
+        this.spawnEnemy(sp.type, e.pathIndex, 1, d, { x: at.x, y: at.y });
+      }
+      this.emit({ type: 'summon', x: e.x, y: e.y });
+    }
   }
 
   // --------------------------------------------------------------- cleanup ---

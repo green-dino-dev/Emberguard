@@ -405,9 +405,9 @@ describe('tech tree', () => {
 });
 
 describe('content integrity (V1.0 checklist)', () => {
-  it('has 4 base towers with the agreed costs, 4 levels each and 2 specialisations each', () => {
+  it('has 6 base towers (4 original + frost/banner) with agreed costs, 4 levels and 2 specialisations each', () => {
     expect(TOWERS.map((t) => [t.id, t.levels[0].cost])).toEqual([
-      ['archer', 70], ['barracks', 80], ['mage', 100], ['artillery', 125],
+      ['archer', 70], ['barracks', 80], ['mage', 100], ['artillery', 125], ['frost', 90], ['banner', 110],
     ]);
     let forms = 0;
     for (const t of TOWERS) {
@@ -426,13 +426,15 @@ describe('content integrity (V1.0 checklist)', () => {
         expect(st).toBeTruthy();
         expect(sp.name.length).toBeGreaterThan(1);
         // specialisations are a side-grade with a distinct identity and healthy throughput
-        const eff = (x: typeof st) => (x.soldiers ? x.soldiers.dmg * x.soldiers.count / x.soldiers.attackInterval : x.dmg * x.rate * (x.multiShot || 1));
+        const eff = (x: typeof st) => (x.auraRadius > 0
+          ? (x.auraRate * 100 + x.auraDmg * 100 + x.auraBurnDps + x.auraShred * 5 + x.auraBounty * 8 + (x.income / Math.max(1, x.incomeInterval)) * 12) * x.auraRadius
+          : x.soldiers ? x.soldiers.dmg * x.soldiers.count / x.soldiers.attackInterval : x.dmg * x.rate * (x.multiShot || 1));
         expect(eff(st)).toBeGreaterThan(0);
         expect(eff(st)).toBeGreaterThanOrEqual(eff(l4) * 0.9);
         expect(st.dmg === l4.dmg && st.range === l4.range && st.rate === l4.rate && (st.multiShot || 1) === (l4.multiShot || 1)).toBe(false);
       }
     }
-    expect(forms).toBe(16);
+    expect(forms).toBe(24);
     // upgrades always get stronger
     for (const t of TOWERS) {
       for (let lv = 2; lv <= 4; lv++) {
@@ -444,11 +446,20 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(TOWER_MAP.archer.name).toBeTruthy();
   });
 
-  it('has 36 regular enemies + 12 bosses covering every required archetype', () => {
-    expect(REGULAR_ENEMIES.length).toBe(36);
-    expect(BOSS_ENEMIES.length).toBe(12);
-    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 12);
-    expect(ENEMIES.length).toBe(48);
+  it('has 48 regular enemies + 15 bosses covering every required archetype', () => {
+    expect(REGULAR_ENEMIES.length).toBe(48);
+    expect(BOSS_ENEMIES.length).toBe(15);
+    expect(ENEMIES.length).toBe(REGULAR_ENEMIES.length + 15);
+    expect(ENEMIES.length).toBe(63);
+    for (const id of ['mirefang', 'bogshade', 'bogwarden', 'mirepriest', 'clockwork', 'furnaceknight', 'bomber', 'emberling', 'flamewraith', 'halochampion', 'voidherald', 'cinderlord', 'boss13', 'boss14', 'boss15']) {
+      expect(ENEMY_MAP[id], `missing ${id}`).toBeTruthy();
+    }
+    // V2.0 mechanics are present in the roster
+    const allDefs: EnemyDef[] = ENEMIES;
+    expect(allDefs.some((e) => !!e.shield)).toBe(true);
+    expect(allDefs.some((e) => !!e.stealth)).toBe(true);
+    expect(allDefs.some((e) => !!e.ward)).toBe(true);
+    expect(allDefs.some((e) => !!e.split)).toBe(true);
     for (const id of ['oathbreaker', 'inquisitor', 'chaplain', 'eclipse', 'duskblade', 'boss5', 'boss6',
       'drowned', 'siren', 'crab', 'boss7', 'sandguard', 'scorpion', 'duskpriest', 'boss8',
       'icehusk', 'frostshade', 'mammoth', 'boss9', 'shardling', 'gemeye', 'crystalwarden', 'boss10',

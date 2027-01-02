@@ -1287,6 +1287,388 @@ function artillery(a: Art, tier: number, spec: string | null): void {
   return;
 }
 
+// ================================================== V2.0 · FROST TOWER ========
+function crystal(a: Art, x: number, top: number, bot: number, hw: number, r: Ramp): void {
+  // faceted diamond shard centred on x
+  const mid = Math.round((top + bot) / 2);
+  for (let y = top; y <= bot; y++) {
+    const k = y <= mid ? (y - top) / Math.max(1, mid - top) : (bot - y) / Math.max(1, bot - mid);
+    const w2 = Math.max(0, Math.round(hw * k));
+    a.r(r.dark, x - w2, y, w2 * 2 + 1, 1);
+    if (w2 > 0) {
+      a.r(r.mid, x - w2 + 1, y, Math.max(1, w2), 1);
+      a.r(r.light, x - w2 + 1, y, Math.max(1, Math.round(w2 / 2)), 1);
+      a.p(r.hi, x - w2 + 1, y);
+      a.r(r.deep, x + w2, y, 1, 1);
+    } else {
+      a.p(r.light, x, y);
+    }
+  }
+  a.p(r.hi, x, top + 1);
+  a.p(r.hi, x - 1, mid - 1);
+}
+
+function flameShape(a: Art, x: number, base: number, h: number, w: number): void {
+  for (let i = 0; i <= h; i++) {
+    const y = base - i;
+    const t = i / Math.max(1, h);
+    const hw = Math.max(0, Math.round(w * Math.sin((1 - t) * Math.PI * 0.72)));
+    const wob = Math.round(Math.sin((y + x) * 0.9) * 0.7);
+    if (hw === 0) { a.p(RAMP.fire.light, x + wob, y); a.p(RAMP.fire.hi, x + wob, y - 1); continue; }
+    a.r(RAMP.fire.dark, x - hw + wob, y, hw * 2 + 1, 1);
+    a.r(RAMP.fire.mid, x - hw + wob + 1, y, Math.max(1, hw * 2 - 1), 1);
+    a.r(RAMP.fire.light, x - hw + wob + 1, y, Math.max(1, hw), 1);
+    if (t < 0.55) a.p(RAMP.fire.hi, x + wob, y);
+  }
+}
+
+function frost(a: Art, tier: number, spec: string | null): void {
+  const ice = RAMP.ice;
+  const teal = RAMP.teal;
+  if (spec === 'glacier') {
+    // — Frozen cathedral spire: pale stone + a crown of great ice shards ———
+    const pale = { deep: '#5e7f9a', dark: '#8fb4cc', mid: '#c2e0f0', light: '#e8f7ff', hi: '#ffffff' } as Ramp;
+    plinth(a, 26);
+    // nave
+    masonry(a, pale, CX - 8, 24, BASE, 17);
+    // icy door
+    doorArch(a, 14, 30, 7, BASE, false);
+    a.r(ice.dark, 15, 33, 5, 5);
+    a.r(ice.light, 16, 34, 1, 3);
+    a.p(ice.hi, 17, 35);
+    // tall central spire
+    a.spire(pale, CX, 4, 24, 7);
+    a.r(pale.deep, CX - 1, 16, 2, 8);
+    a.r(ice.mid, CX, 18, 1, 6);
+    a.p(ice.hi, CX, 19);
+    // side spires
+    a.spire(pale, CX - 9, 14, 26, 3);
+    a.spire(pale, CX + 9, 14, 26, 3);
+    a.p(ice.hi, CX - 9, 14); a.p(ice.hi, CX + 9, 14);
+    // great ice shards fanned behind the spire
+    crystal(a, CX - 11, 6, 20, 2, ice);
+    crystal(a, CX + 11, 6, 20, 2, ice);
+    crystal(a, CX, 1, 10, 3, ice);
+    // silver clock-ring on the gable
+    for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; a.p(RAMP.steel.hi, CX + Math.round(Math.cos(t) * 4), 27 + Math.round(Math.sin(t) * 4)); }
+    a.p(ice.hi, CX, 27);
+    // frost dust
+    a.p(ice.light, 4, 20); a.p(ice.hi, 29, 18); a.p(ice.light, 6, 10); a.p(ice.mid, 27, 33);
+    pennant(a, 2, 8, 5, 5, ice, 1);
+    return;
+  }
+  if (spec === 'shard') {
+    // — Triple ice-shard array on a teal rune pillar ——————————————————————
+    plinth(a, 24);
+    // rune-carved low pedestal
+    masonry(a, RAMP.stone, CX - 7, 26, BASE, 15);
+    a.r(teal.dark, CX - 5, 29, 11, 1);
+    a.r(teal.mid, CX - 4, 29, 5, 1);
+    a.r(teal.mid, CX - 1, 27, 3, 9);
+    a.p(teal.hi, CX, 30); a.p(teal.hi, CX, 32);
+    // gold binding
+    goldBand(a, CX - 7, 25, 15);
+    // three fanned ice shards
+    crystal(a, CX - 8, 8, 26, 3, teal);
+    crystal(a, CX + 8, 8, 26, 3, teal);
+    crystal(a, CX, 2, 24, 4, ice);
+    // orbiting shards
+    a.r(ice.mid, CX - 12, 20, 3, 1); a.p(ice.hi, CX - 12, 20);
+    a.r(ice.mid, CX + 10, 18, 3, 1); a.p(ice.hi, CX + 12, 18);
+    a.r(ice.mid, CX - 3, 5, 2, 1); a.p(ice.hi, CX - 3, 5);
+    a.p(ice.hi, 5, 14); a.p(ice.light, 29, 11);
+    return;
+  }
+  if (tier === 1) {
+    // — Weathered frost stone with a small floating crystal —————————————
+    plinth(a, 16);
+    masonry(a, RAMP.stone, CX - 4, 26, BASE, 9);
+    a.r(ice.dark, CX - 2, 24, 5, 2);
+    a.r(ice.mid, CX - 2, 24, 3, 1);
+    a.p(ice.hi, CX - 1, 24);
+    a.r(teal.mid, CX, 29, 1, 7);
+    a.p(teal.hi, CX, 30); a.p(teal.light, CX, 32);
+    crystal(a, CX, 11, 23, 3, ice);
+    a.p(ice.hi, 7, 18); a.p(ice.light, 27, 15); a.p(ice.light, 11, 8);
+    return;
+  }
+  if (tier === 2) {
+    // — Ice-crystal steeple on an ice-stone shaft ————————————————————————
+    plinth(a, 20);
+    masonry(a, RAMP.stone, CX - 5, 21, BASE, 11);
+    // ice veins up the shaft
+    a.r(ice.mid, CX - 3, 24, 1, 10);
+    a.p(ice.hi, CX - 3, 26);
+    a.r(ice.mid, CX + 2, 27, 1, 7);
+    a.r(ice.dark, CX - 7, 24, 2, 6); a.r(ice.dark, CX + 6, 22, 2, 8);
+    // snow cap
+    a.r(ice.light, CX - 6, 20, 13, 2);
+    a.r(ice.hi, CX - 5, 20, 6, 1);
+    crystal(a, CX, 5, 20, 4, ice);
+    crystal(a, CX - 7, 12, 22, 2, ice);
+    crystal(a, CX + 7, 11, 21, 2, ice);
+    a.r(teal.dark, CX - 3, 30, 1, 6);
+    a.p(teal.hi, CX - 3, 32);
+    a.p(ice.light, 5, 14); a.p(ice.hi, 29, 17); a.p(ice.light, 28, 8);
+    return;
+  }
+  if (tier === 3) {
+    // — Frost crystal tower: buttresses + great snowflake crystal ————————
+    plinth(a, 24);
+    masonry(a, RAMP.steel, CX - 6, 18, BASE, 13);
+    // ice buttresses
+    for (const s of [-1, 1]) {
+      const bx = CX + s * 10;
+      a.r(RAMP.stone.dark, bx - 1, 24, 3, BASE - 24);
+      a.r(RAMP.stone.mid, bx - 1, 24, 1, BASE - 24);
+      a.r(ice.light, bx - 1, 23, 3, 2);
+      a.p(ice.hi, bx, 22);
+    }
+    goldBand(a, CX - 7, 26, 15);
+    archedWindow(a, CX - 2, 28, 4, 6, teal);
+    // crown of ice
+    a.r(ice.light, CX - 8, 17, 17, 2);
+    a.r(ice.hi, CX - 7, 17, 8, 1);
+    crystal(a, CX, 1, 17, 5, ice);
+    crystal(a, CX - 10, 8, 20, 3, teal);
+    crystal(a, CX + 10, 8, 20, 3, teal);
+    star4(a, CX, 8, ice);
+    a.r(ice.hi, CX - 12, 22, 3, 1); a.r(ice.hi, CX + 10, 23, 3, 1);
+    a.p(ice.hi, 3, 16); a.p(ice.light, 30, 14); a.p(ice.mid, 6, 7);
+    pennant(a, 3, 12, 4, 4, teal, -1);
+    return;
+  }
+  // tier 4 — the Winter Spire
+  plinth(a, 26);
+  masonry(a, RAMP.stone, CX - 8, 16, BASE, 17);
+  // steel reinforcement + glowing rune windows
+  a.r(RAMP.steel.dark, CX - 8, 16, 17, 2);
+  a.r(RAMP.steel.mid, CX - 8, 16, 17, 1);
+  goldBand(a, CX - 8, 21, 17);
+  slit(a, CX - 4, 25, 6, ice);
+  slit(a, CX + 4, 25, 6, ice);
+  doorArch(a, CX - 3, 30, 7, BASE, false);
+  a.r(ice.mid, CX - 2, 33, 5, 5);
+  a.r(ice.light, CX - 2, 33, 2, 4);
+  a.p(ice.hi, CX, 34);
+  // upper gallery
+  crenels(a, RAMP.steel, 14, 8, 4);
+  // side turrets
+  for (const s of [-1, 1]) {
+    const bx = CX + s * 11;
+    masonry(a, RAMP.steel, bx - 2, 20, BASE, 5);
+    a.spire(ice, bx, 9, 20, 3);
+    a.p(ice.hi, bx, 9);
+  }
+  // central crown spire
+  a.spire(ice, CX, 1, 14, 6);
+  a.r(ice.hi, CX, 3, 1, 10);
+  crystal(a, CX, -1 + 1, 4, 2, ice);
+  star4(a, CX, 22, teal);
+  a.p(ice.hi, CX - 12, 26); a.p(ice.hi, CX + 12, 26);
+  a.p(ice.light, 3, 18); a.p(ice.light, 30, 22); a.p(ice.mid, 5, 8);
+  banner(a, 1, 24, 5, 10, ice, 'eye');
+  return;
+}
+
+// ================================================== V2.0 · BANNER TOWER =======
+function drum(a: Art, x: number, y: number, w: number, h: number): void {
+  // side-on war drum: wooden barrel with pale hide heads and gold studs
+  const wd = RAMP.wood;
+  const bn = RAMP.bone;
+  a.r(wd.deep, x - (w >> 1), y, w, h);
+  a.r(wd.dark, x - (w >> 1) + 1, y + 1, w - 2, h - 1);
+  a.r(wd.mid, x - (w >> 1) + 1, y + 1, w - 3, Math.max(1, h - 2));
+  a.r(wd.light, x - (w >> 1) + 1, y + 1, 1, h - 2);
+  // hide heads top & bottom
+  a.r(bn.dark, x - (w >> 1) + 1, y, w - 2, 1);
+  a.r(bn.mid, x - (w >> 1) + 2, y, w - 4, 1);
+  a.r(bn.light, x - (w >> 1) + 2, y, Math.max(1, (w >> 1) - 2), 1);
+  a.r(bn.dark, x - (w >> 1) + 1, y + h - 1, w - 2, 1);
+  // gold studs
+  a.p(RAMP.gold.hi, x - (w >> 1) + 1, y + 1);
+  a.p(RAMP.gold.hi, x + (w >> 1) - 1, y + 1);
+  a.p(RAMP.gold.mid, x - (w >> 1) + 1, y + h - 2);
+  a.p(RAMP.gold.mid, x + (w >> 1) - 1, y + h - 2);
+  a.r(RAMP.gold.dark, x - 1, y + 2, 2, Math.max(1, h - 4));
+  a.p(RAMP.gold.hi, x - 1, y + 2);
+}
+
+function horn(a: Art, x: number, y: number, dir: 1 | -1): void {
+  a.r(RAMP.bone.mid, x, y, 3, 1);
+  a.r(RAMP.bone.light, x, y, 2, 1);
+  a.p(RAMP.gold.hi, dir > 0 ? x + 3 : x - 1, y - 1);
+  a.p(RAMP.gold.mid, dir > 0 ? x + 3 : x - 1, y);
+  a.p(RAMP.gold.hi, x, y - 1);
+}
+
+function bannerTower(a: Art, tier: number, spec: string | null): void {
+  const gold = RAMP.gold;
+  const crim = RAMP.crimson;
+  const wood = RAMP.wood;
+  if (spec === 'warbanner') {
+    // — Dragon standard: great crimson banner + royal war drum + horns ————
+    plinth(a, 26);
+    // drum base on stone dais
+    a.r(RAMP.stone.dark, CX - 9, 34, 19, 4);
+    a.r(RAMP.stone.mid, CX - 8, 34, 17, 2);
+    drum(a, CX, 25, 18, 9);
+    // mast
+    a.r(wood.deep, CX - 1, 6, 3, 21);
+    a.r(wood.mid, CX - 1, 6, 1, 21);
+    a.r(wood.light, CX - 1, 6, 1, 8);
+    a.p(gold.hi, CX, 5);
+    star4(a, CX, 4, gold);
+    // great dragon banner streaming right
+    for (let i = 0; i < 15; i++) {
+      const yy = 8 + i;
+      const len = i < 9 ? 11 : Math.max(2, 11 - (i - 8) * 2);
+      a.r(crim.deep, CX + 2, yy, len, 1);
+      a.r(crim.dark, CX + 2, yy, len - 1, 1);
+      a.r(crim.mid, CX + 2, yy, Math.max(1, len - 3), 1);
+      a.r(gold.dark, CX + 1 + len, yy, 1, 1);
+    }
+    a.r(crim.light, CX + 2, 8, 1, 7);
+    // golden flame emblem
+    for (let i = 0; i < 7; i++) {
+      const w2 = i < 2 ? 1 : i < 5 ? 3 : 2;
+      a.r(gold.mid, CX + 7 - (w2 >> 1), 14 - i, w2, 1);
+      a.p(gold.hi, CX + 7 - (w2 >> 1), 14 - i);
+    }
+    a.p(RAMP.fire.mid, CX + 7, 13); a.p(RAMP.fire.mid, CX + 8, 14);
+    // gold fringe
+    for (let i = 0; i < 11; i += 2) a.p(gold.hi, CX + 2 + i, 22);
+    // twin horns
+    horn(a, CX - 12, 22, -1);
+    horn(a, CX - 12, 22, -1);
+    a.r(RAMP.bone.mid, CX - 15, 21, 4, 1); a.p(gold.hi, CX - 16, 20);
+    a.r(RAMP.bone.mid, CX + 11, 21, 4, 1); a.p(gold.hi, CX + 16, 20);
+    // small pennants
+    pennant(a, 3, 12, 5, 5, crim, 1);
+    a.p(RAMP.fire.mid, 6, 28); a.p(RAMP.fire.light, 28, 28); a.p(gold.hi, 5, 9);
+    return;
+  }
+  if (spec === 'sanctum') {
+    // — Sanctum of the first flame: white marble shrine, altar fire ——————
+    const mar = RAMP.bone;
+    plinth(a, 26);
+    masonry(a, mar, CX - 9, 20, BASE, 19);
+    // arched flanking niches
+    archedWindow(a, CX - 7, 25, 4, 8, RAMP.fire);
+    archedWindow(a, CX + 3, 25, 4, 8, RAMP.fire);
+    // central open shrine
+    doorArch(a, CX - 4, 22, 9, BASE, true);
+    a.r(RAMP.ember.dark, CX - 3, 24, 7, BASE - 26);
+    a.r(RAMP.ember.mid, CX - 3, 30, 7, 6);
+    a.r(RAMP.fire.mid, CX - 2, 31, 5, 5);
+    a.r(RAMP.fire.light, CX - 2, 32, 3, 4);
+    a.r(RAMP.gold.hi, CX - 1, 34, 3, 2);
+    // marble gable
+    a.spire(mar, CX, 11, 20, 10);
+    a.p(mar.hi, CX, 11);
+    goldBand(a, CX - 9, 19, 19);
+    // gold flame crest
+    a.r(gold.hi, CX, 13, 1, 5);
+    a.r(gold.mid, CX - 1, 15, 3, 1);
+    a.p(RAMP.fire.mid, CX, 13);
+    star4(a, CX, 16, gold);
+    // altar fire on top
+    flameShape(a, CX, 11, 7, 3);
+    flameShape(a, CX - 12, 24, 4, 2);
+    flameShape(a, CX + 12, 24, 4, 2);
+    for (const sx of [CX - 12, CX + 12]) { a.r(gold.dark, sx - 1, 25, 3, 10); a.r(gold.light, sx - 1, 25, 1, 10); }
+    a.p(RAMP.fire.hi, 4, 14); a.p(RAMP.fire.hi, 30, 12); a.p(gold.hi, 7, 8);
+    return;
+  }
+  if (tier === 1) {
+    // — Simple drum stand ————————————————————————————————————————————————
+    plinth(a, 18);
+    a.r(wood.deep, CX - 6, 32, 3, 6); a.r(wood.dark, CX - 6, 32, 1, 6);
+    a.r(wood.deep, CX + 4, 32, 3, 6); a.r(wood.dark, CX + 4, 32, 1, 6);
+    a.r(wood.dark, CX - 7, 30, 15, 2);
+    a.r(wood.mid, CX - 7, 30, 13, 1);
+    drum(a, CX, 19, 14, 11);
+    // drumsticks
+    a.r(wood.light, CX - 4, 15, 4, 1); a.p(wood.hi, CX - 5, 15);
+    a.r(wood.light, CX + 2, 15, 4, 1); a.p(wood.hi, CX + 6, 15);
+    pennant(a, 3, 20, 4, 4, crim, 1);
+    a.r(wood.deep, 3, 22, 1, 12);
+    return;
+  }
+  if (tier === 2) {
+    // — Drum platform with a rising war pennant ————————————————————————
+    plinth(a, 22);
+    masonry(a, RAMP.stone, CX - 7, 31, BASE, 15);
+    a.r(wood.deep, CX - 6, 24, 2, 7); a.r(wood.deep, CX + 5, 24, 2, 7);
+    a.r(wood.dark, CX - 8, 22, 17, 2);
+    a.r(wood.mid, CX - 8, 22, 15, 1);
+    drum(a, CX - 1, 12, 13, 10);
+    // pole + crimson pennant
+    a.r(wood.deep, CX + 8, 6, 2, 28);
+    a.r(wood.mid, CX + 8, 6, 1, 28);
+    a.p(gold.hi, CX + 8, 5);
+    for (let i = 0; i < 6; i++) {
+      const len = 6 - (i > 3 ? i - 3 : 0);
+      a.r(crim.mid, CX + 10, 7 + i, len, 1);
+      a.r(crim.light, CX + 10, 7 + i, 1, 1);
+      a.p(crim.deep, CX + 10 + len, 8 + i);
+    }
+    a.p(gold.hi, CX + 12, 9);
+    a.r(gold.dark, CX - 6, 21, 13, 1);
+    a.p(gold.hi, CX - 6, 21); a.p(gold.hi, CX + 6, 21);
+    return;
+  }
+  if (tier === 3) {
+    // — Banner tower: stone base, brazier, tall flame banner ————————————
+    plinth(a, 24);
+    masonry(a, RAMP.stone, CX - 8, 26, BASE, 17);
+    goldBand(a, CX - 8, 30, 17);
+    // brazier
+    a.r(RAMP.iron.dark, CX - 5, 22, 11, 3);
+    a.r(RAMP.iron.mid, CX - 4, 22, 9, 1);
+    a.p(gold.hi, CX - 5, 22); a.p(gold.hi, CX + 5, 22);
+    a.r(RAMP.iron.deep, CX - 6, 25, 3, 1);
+    a.r(RAMP.iron.deep, CX + 4, 25, 3, 1);
+    flameShape(a, CX, 21, 8, 4);
+    // mast + banner on the left flank
+    a.r(wood.deep, CX - 11, 8, 2, 26);
+    a.r(wood.mid, CX - 11, 8, 1, 26);
+    a.p(gold.hi, CX - 11, 7);
+    banner(a, CX - 15, 10, 10, 15, crim, 'flame');
+    // small drum at base
+    drum(a, CX + 12, 30, 9, 7);
+    a.p(RAMP.fire.hi, 6, 6); a.p(RAMP.fire.mid, 28, 10);
+    return;
+  }
+  // tier 4 — Royal Standard
+  plinth(a, 26);
+  masonry(a, RAMP.stone, CX - 9, 24, BASE, 19);
+  goldBand(a, CX - 9, 27, 19);
+  // central arch + doors
+  doorArch(a, CX - 3, 30, 7, BASE, true);
+  // royal banner flying from the mast
+  a.r(wood.deep, CX, 4, 2, 22);
+  a.r(wood.mid, CX, 4, 1, 22);
+  star4(a, CX, 3, gold);
+  a.r(gold.hi, CX, 1, 1, 3);
+  banner(a, CX + 2, 6, 11, 16, crim, 'flame');
+  a.r(gold.mid, CX + 2, 21, 11, 1);
+  // twin side turrets crowned with flame bowls
+  for (const s of [-1, 1]) {
+    const bx = CX + s * 12;
+    masonry(a, RAMP.stone, bx - 2, 22, BASE, 5);
+    a.r(RAMP.iron.dark, bx - 3, 21, 7, 2);
+    a.r(gold.mid, bx - 3, 21, 7, 1);
+    flameShape(a, bx, 20, 5, 2);
+    a.r(gold.dark, bx - 3, 32, 7, 1);
+  }
+  // flanking pennants
+  pennant(a, 2, 10, 5, 5, gold, 1);
+  pennant(a, 31, 10, 5, 5, gold, -1);
+  a.p(RAMP.fire.hi, 7, 27); a.p(RAMP.fire.mid, 28, 29); a.p(gold.hi, 8, 6);
+  return;
+}
+
 // ================================================================ public =====
 export function buildTowerSprite(towerId: TowerId, level: number, spec: string | null): HTMLCanvasElement {
   const a = new Art(W, H);
@@ -1294,7 +1676,9 @@ export function buildTowerSprite(towerId: TowerId, level: number, spec: string |
   if (towerId === 'archer') archer(a, tier, spec);
   else if (towerId === 'barracks') barracks(a, tier, spec);
   else if (towerId === 'mage') mage(a, tier, spec);
-  else artillery(a, tier, spec);
+  else if (towerId === 'artillery') artillery(a, tier, spec);
+  else if (towerId === 'frost') frost(a, tier, spec);
+  else bannerTower(a, tier, spec);
   return a.finish();
 }
 

@@ -1262,3 +1262,18 @@ html, body { height: 100%; overflow: hidden; }
   .relic-text { font-size: 11.5px; line-height: 1.6; margin: 5px 0 4px; }
   .relic-how { font-size: 10.5px; padding: 3px 6px; }
 }
+
+/* ---------------- V2.0 trials modal --------------- */
+.trials-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 2px; overflow-y: auto; }
+.trials-intro { font-size: 12.5px; color: var(--parch-dim, #b8a89a); margin: 0 0 2px; line-height: 1.6; }
+.trial-card { --tr-acc: #ffd76a; position: relative; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 11px 14px 12px; border-radius: 12px; border: 1.5px solid #3f3048; border-left: 4px solid var(--tr-acc); background: linear-gradient(170deg, #1d1428, #140d1c); }
+.trial-card.locked { filter: saturate(0.4); opacity: 0.78; }
+.trial-head { display: flex; align-items: baseline; gap: 9px; grid-column: 1; }
+.trial-head b { font-family: var(--font-title, serif); font-size: 16px; color: #ffe9a0; letter-spacing: 1px; }
+.trial-kind { font-size: 11px; color: var(--tr-acc); letter-spacing: 1px; }
+.trial-desc { grid-column: 1; font-size: 12.5px; line-height: 1.6; color: #d8c8b8; }
+.trial-meta { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: #a8968a; margin-top: 2px; }
+.trial-meta span { border: 1px solid #3f3048; border-radius: 10px; padding: 1px 8px; background: #17101f; }
+.trial-meta .trial-rec { color: #ffe08a; border-color: #6a5528; }
+.trial-lock { grid-column: 1; font-size: 11.5px; color: #c08a6a; margin-top: 2px; }
+.trial-go { grid-column: 2; grid-row: 1 / span 4; align-self: center; min-width: 92px; }

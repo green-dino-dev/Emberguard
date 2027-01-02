@@ -1,7 +1,7 @@
 import type { EnemyDef } from '../core/types';
 
 // ---------------------------------------------------------------------------
-// 36 regular enemies + 12 bosses = 48 entries (V1.5)
+// 36 regular enemies + 12 bosses (V1.5) + 12 regular + 3 bosses (V2.0) = 63 entries
 // ---------------------------------------------------------------------------
 export const ENEMIES: EnemyDef[] = [
   {
@@ -393,6 +393,136 @@ export const ENEMIES: EnemyDef[] = [
     hp: 40000, speed: 26, armor: 16, mr: 0.55, dmg: 178, attackInterval: 1.5, gold: 980, livesCost: 5, region: 'astral', boss: true, scale: 2.3,
     slam: { radius: 94, dmg: 128, interval: 5.5, stun: 3.0, firstDelay: 5 },
     summon: { type: 'starling', count: 2, interval: 8, firstDelay: 5, maxTotal: 16 },
+    enrage: true,
+  },
+
+  // =================================================== 第三部 · 余烬之外 (V2.0)
+  // 回响泽野 / 熔心工坊 / 初火之庭 —— 试炼模式与终局挑战的敌人
+  {
+    id: 'mirefang', name: '泥沼獠牙', title: '泽野里的群猎者', family: 'mirefang',
+    desc: '伏在泥水下的群猎兽，一旦嗅到火光就会成群窜出，速度极快。',
+    lore: '回响泽野吞掉了太多旧战场，连战马都学会了在泥里屏息。它们不再为任何旗帜而战，只是追着光跑。',
+    hint: '速度 84 的成群快攻。在弯道布置霜语塔减速后由火炮覆盖，或让兵营提前拦截。',
+    hp: 340, speed: 84, armor: 2, mr: 0.15, dmg: 26, attackInterval: 1.05, gold: 18, region: 'any',
+  },
+  {
+    id: 'bogshade', name: '雾沼潜影', title: '忽隐忽现的影子', family: 'bogshade',
+    desc: '在雾里周期性隐去身形的幽影。隐身时防御塔无法锁定它的踪迹。',
+    lore: '它们是没能走出沼泽的人留下的那口气，在雾里一明一灭。只有逼近石台、贴近兵刃时，才会被重新看见。',
+    hint: '隐身时防御塔无法选中（靠近石台 48 内或正在近战时显形）。用范围伤害、英雄与技能逼它现形。',
+    hp: 300, speed: 62, armor: 0, mr: 0.4, dmg: 22, attackInterval: 1.1, gold: 22, region: 'any', scale: 1.05,
+    stealth: { duration: 2.2, interval: 2.4 },
+  },
+  {
+    id: 'bogwarden', name: '泥沼守旗人', title: '破旗之下', family: 'bogwarden',
+    desc: '举着残破战旗的泽野守卫。只要他还在，周围 92 范围内的敌人受到的伤害就会降低 30%。',
+    lore: '旗帜早已烂得看不出纹章，他仍然举着它。沼泽里的东西认旗不认人，旗在，它们就觉得自己还在军阵里。',
+    hint: '守护光环：附近敌人减伤 30%。优先集火击杀守旗人，光环消失后再处理其余敌人。',
+    hp: 620, speed: 38, armor: 4, mr: 0.25, dmg: 30, attackInterval: 1.4, gold: 32, region: 'any', scale: 1.1,
+    ward: { radius: 92, dr: 0.3 },
+  },
+  {
+    id: 'mirepriest', name: '回响祭司', title: '泽野的低语', family: 'mirepriest',
+    desc: '为周围友军持续恢复生命的祭司，一次最多治疗 5 名友军。',
+    lore: '他不向任何神祈祷，只对着沼泽说话。沼泽用别人的声音回答他，也替他治好那些本该死去的同伴。',
+    hint: '治疗范围 90、最多 5 人。用陨星审判或高爆发优先处理。',
+    hp: 420, speed: 44, armor: 2, mr: 0.5, dmg: 14, attackInterval: 1.5, gold: 30, region: 'any', scale: 1.1,
+    heal: { amount: 40, radius: 90, interval: 2.0, maxTargets: 5 },
+  },
+  {
+    id: 'clockwork', name: '发条卫兵', title: '熔心工坊的造物', family: 'clockwork',
+    desc: '由齿轮与符文驱动的发条卫兵，自带 260 点符文护盾。护盾会先于生命承受一切伤害。',
+    lore: '工坊的主人相信血肉不可靠，于是用黄铜、发条和一颗火种造出了守卫。它们上紧发条后只会做一件事：向前走，直到散架。',
+    hint: '符文护盾 260 点：先破盾才能伤到本体。法师塔与高攻速的连弩能快速削盾。',
+    hp: 520, speed: 42, armor: 8, mr: 0.2, dmg: 34, attackInterval: 1.3, gold: 30, region: 'any', scale: 1.1,
+    shield: { hp: 260 },
+  },
+  {
+    id: 'furnaceknight', name: '熔炉骑士', title: '炉火铸就的甲士', family: 'furnaceknight',
+    desc: '从熔炉里走出来的重甲骑士，护甲 12，生命过半后会进入狂暴。',
+    lore: '他们曾是把矿石送进炉膛的工匠，后来自己走进了炉膛。炉火没有烧掉他们，只是把他们重新打了一遍。',
+    hint: '护甲 12、半血狂暴。兵营拖住、法师塔与灼烧输出，尽快在到达出口前击倒。',
+    hp: 1100, speed: 36, armor: 12, mr: 0.3, dmg: 48, attackInterval: 1.5, gold: 46, region: 'any', scale: 1.3, enrage: true,
+  },
+  {
+    id: 'bomber', name: '爆破工虫', title: '会走的火药桶', family: 'bomber',
+    desc: '背着不稳火药的小虫，被击毁时会炸裂成 2 只爆裂余烬。',
+    lore: '工坊的废料堆里长出了它们。它们把火药当成壳，把死亡当成最后一次点火。',
+    hint: '死亡时分裂出 2 只爆裂余烬（速度极快）。在远离出口的路上提前击杀，并留好范围火力清理分裂体。',
+    hp: 260, speed: 58, armor: 2, mr: 0.1, dmg: 18, attackInterval: 1.1, gold: 16, region: 'any',
+    split: { type: 'emberling', count: 2 },
+  },
+  {
+    id: 'emberling', name: '爆裂余烬', title: '炸出来的火星', family: 'emberling',
+    desc: '爆破工虫死后迸出的火星，生命很低但速度极快。',
+    lore: '它们连形状都没来得及长好，只知道自己要去有火的地方。',
+    hint: '单体很脆弱，但成群冲出口时非常危险。火炮与霜语塔能一口气清掉。',
+    hp: 90, speed: 96, armor: 0, mr: 0, dmg: 12, attackInterval: 0.8, gold: 3, region: 'any', scale: 1.0,
+  },
+  {
+    id: 'flamewraith', name: '焰灵', title: '初火庭前的灯', family: 'flamewraith',
+    desc: '飘忽不定的飞行焰灵，飞行并周期性隐去身形，魔抗 45%。',
+    lore: '初火之庭前原本点着千百盏灯，每一盏都是一位守火人的名字。灯灭了，名字还在，于是它们就飘在那里，时亮时暗。',
+    hint: '飞行 + 隐身 + 魔抗 45%。对空火力要有余量，用英雄技能与陨星审判清理集群。',
+    hp: 380, speed: 68, armor: 2, mr: 0.45, dmg: 25, attackInterval: 1.1, gold: 26, region: 'any', flying: true, scale: 1.15,
+    stealth: { duration: 1.8, interval: 3.2 },
+  },
+  {
+    id: 'halochampion', name: '圣环斗士', title: '初火庭的仪仗', family: 'halochampion',
+    desc: '披着金白重甲的初火庭斗士，护甲 11、魔抗 35%，半血后狂暴。',
+    lore: '他们是初火庭最后一批仪仗。没有人再来检阅他们，可每天清晨，他们依然列队走过空荡荡的长阶。',
+    hint: '双抗都不低且半血狂暴。兵营用圣殿骑士拖住，法师与灼烧持续输出，真实伤害技能留到最后。',
+    hp: 1250, speed: 40, armor: 11, mr: 0.35, dmg: 52, attackInterval: 1.45, gold: 52, region: 'any', scale: 1.3, enrage: true,
+  },
+  {
+    id: 'voidherald', name: '虚空传令使', title: '众星之间的谕令', family: 'voidherald',
+    desc: '在后方投射虚空弹幕的传令使，同时以谕令光环让周围 88 范围内的敌人减伤 25%。',
+    lore: '它不战斗，只宣读。每一个听过它宣读的人，都会忘记自己为何举剑。',
+    hint: '远程魔法 + 守护光环（减伤 25%）。用物理爆发越过魔抗优先点杀。',
+    hp: 520, speed: 44, armor: 3, mr: 0.55, dmg: 18, attackInterval: 1.4, gold: 38, region: 'any', scale: 1.15,
+    ranged: { range: 100, dmg: 34, interval: 1.7, projSpeed: 280, dmgType: 'magic' },
+    ward: { radius: 88, dr: 0.25 },
+  },
+  {
+    id: 'cinderlord', name: '余烬领主', title: '携火而行的人', family: 'cinderlord',
+    desc: '披着余烬铠甲的领主，自带 400 点符文护盾（每秒恢复 30），护甲 9。',
+    lore: '他曾是王庭的守火贵族，把最后一簇火藏进了自己的胸腔。从此他不会冷，也不会死——只是一直在烧。',
+    hint: '护盾会缓慢再生：在破盾后立刻集中爆发将其击杀，避免护盾回满。',
+    hp: 980, speed: 34, armor: 9, mr: 0.3, dmg: 42, attackInterval: 1.5, gold: 48, region: 'any', scale: 1.3,
+    shield: { hp: 400, regen: 30 },
+  },
+  // ------------------------------------------------------ 首领 · 第三部 ------
+  {
+    id: 'boss13', name: '回响之喉·墨迦', title: '泽野深处的旧声', family: 'boss13',
+    desc: '回响泽野的主人，护甲 14、魔抗 50%，带 2500 点符文护盾。它震响泥沼震晕防线，并召唤雾沼潜影。',
+    lore: '没有人见过墨迦的样子，只听过它的声音——那是成千上万个死在泽野里的人同时开口说话。它并不想伤害谁，它只是想让别人听见他们。',
+    hint: '第十三位首领：带符文护盾，会召唤会隐身的雾沼潜影。用陨星审判与范围火力处理影子，以真实伤害技能削盾破防。',
+    hp: 36000, speed: 25, armor: 14, mr: 0.5, dmg: 160, attackInterval: 1.5, gold: 820, livesCost: 5, region: 'any', boss: true, scale: 2.15,
+    shield: { hp: 2500 },
+    slam: { radius: 88, dmg: 115, interval: 5.8, stun: 2.6, firstDelay: 5 },
+    summon: { type: 'bogshade', count: 2, interval: 9, firstDelay: 5, maxTotal: 10 },
+    enrage: true,
+  },
+  {
+    id: 'boss14', name: '熔心机神·奥格姆', title: '炉心与齿轮之王', family: 'boss14',
+    desc: '熔心工坊的造物之主，护甲 16、魔抗 45%，带 4000 点符文护盾（每秒恢复 60）。它召唤发条卫兵并震地轰击。',
+    lore: '奥格姆原本是一台抽水机。它抽干了熔炉里的第一炉铁水，看见自己的倒影在铁水里燃烧，于是决定成为那个倒影。',
+    hint: '第十四位首领：巨型符文护盾且会缓慢再生，需要持续爆发而不是磨蹭。召唤的发条卫兵也带盾，优先清掉它们再集火本体。',
+    hp: 40000, speed: 24, armor: 16, mr: 0.45, dmg: 172, attackInterval: 1.6, gold: 900, livesCost: 5, region: 'any', boss: true, scale: 2.2,
+    shield: { hp: 4000, regen: 60 },
+    slam: { radius: 90, dmg: 120, interval: 5.6, stun: 2.8, firstDelay: 5 },
+    summon: { type: 'clockwork', count: 2, interval: 10, firstDelay: 4, maxTotal: 12 },
+    enrage: true,
+  },
+  {
+    id: 'boss15', name: '初火之影·埃忒恩', title: '最后一簇火的倒影', family: 'boss15',
+    desc: '初火之庭的守望者，护甲 17、魔抗 58%，以谕令光环让附近敌人减伤 20%。它召唤焰灵并以初火震爆碾碎防线。',
+    lore: '它不是初火，也不是影。它是守火人把火交还给世界时，回头看见的那个“如果我把火留下”的可能。它守着空无一人的火庭，只是因为没有人告诉它，已经可以放下了。',
+    hint: '最终挑战：双抗极高并有减伤光环，会召唤隐身的焰灵。需要物理与法术双线输出、兵营与圣殿骑士稳住阵脚，并用真实伤害技能收尾。',
+    hp: 45000, speed: 26, armor: 17, mr: 0.58, dmg: 185, attackInterval: 1.45, gold: 1200, livesCost: 5, region: 'any', boss: true, scale: 2.25,
+    ward: { radius: 110, dr: 0.2 },
+    slam: { radius: 96, dmg: 130, interval: 5.2, stun: 3.0, firstDelay: 5 },
+    summon: { type: 'flamewraith', count: 2, interval: 8, firstDelay: 5, maxTotal: 14 },
     enrage: true,
   },
 ];

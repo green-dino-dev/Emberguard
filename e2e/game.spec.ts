@@ -541,7 +541,7 @@ test.describe('Emberguard V1.0 — 主菜单 / 世界地图 / 弹窗', () => {
     // codex
     await page.click('[data-testid="btn-codex"]');
     await expect(page.locator('[data-testid="modal-codex"]')).toBeVisible();
-    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(48);
+    await expect(page.locator('[data-testid^="codex-"]:not([data-testid="codex-detail"])')).toHaveCount(63);
     await page.click('[data-testid="codex-ogre"]');
     // an enemy that has not been encountered yet stays classified: only a hint is shown
     await expect(page.locator('[data-testid="codex-detail"]')).toContainText('尚未遭遇');
@@ -631,7 +631,7 @@ test.describe('Emberguard V1.0 — 战斗内交互', () => {
     await clickSpot(page, 0);
     await expect(page.locator('[data-testid="build-archer"]')).toBeVisible();
     const rInfo = await radialInfo(page);
-    expect(rInfo.count).toBe(4);
+    expect(rInfo.count).toBe(6);
     expect(rInfo.inside).toBe(true);
     expect(rInfo.minLogicalPx).toBeGreaterThanOrEqual(40);
     await page.click('[data-testid="build-archer"]');
@@ -1295,7 +1295,7 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
         await clickSpot(page, si, 180);
         await expect(page.locator('[data-testid="build-archer"]')).toBeVisible();
         const info = await radialInfo(page);
-        expect(info.count).toBe(4);
+        expect(info.count).toBe(6);
         expect(info.inside, `radial at spot ${si} must stay inside the stage`).toBe(true);
         expect(info.minLogicalPx).toBeGreaterThanOrEqual(40);
       }
@@ -1393,7 +1393,7 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
     // the map marks the next recommended level so a new player always knows where to tap
     await expect(page.locator('.next-badge')).toBeVisible();
     await expect(page.locator('.next-badge')).toContainText('推荐');
-    // the V1.5 header (8 tabs + 3 resource chips + title) must still fit a 932x430 landscape phone
+    // the V2.0 header (9 tabs + 3 resource chips + title) must still fit a 932x430 landscape phone
     const headFit = await page.evaluate(() => {
       const hd = document.querySelector('.map-head')!;
       const hb = document.querySelector('.map-head .head-btns')!.getBoundingClientRect();
@@ -1403,7 +1403,7 @@ test.describe('Emberguard V1.0 — 触屏与多分辨率', () => {
         vw: innerWidth, tabs: document.querySelectorAll('.map-head .tab-btn').length,
       };
     });
-    expect(headFit.tabs).toBe(8);
+    expect(headFit.tabs).toBe(9);
     expect(headFit.sw).toBeLessThanOrEqual(headFit.cw + 1);
     expect(headFit.hbR).toBeLessThanOrEqual(headFit.vw + 1);
     expect(headFit.resL).toBeGreaterThanOrEqual(0);

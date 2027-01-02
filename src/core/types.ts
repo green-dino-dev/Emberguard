@@ -3,7 +3,7 @@
 // ============================================================================
 
 export type DamageType = 'physical' | 'magic' | 'true';
-export type TowerId = 'archer' | 'barracks' | 'mage' | 'artillery';
+export type TowerId = 'archer' | 'barracks' | 'mage' | 'artillery' | 'frost' | 'banner';
 export type TowerKind = TowerId;
 export type RegionId =
   | 'verdant' | 'frostforge' | 'ember' | 'dragonpeak' | 'crown' | 'longnight'
@@ -44,6 +44,21 @@ export interface TowerLevelDef {
   soldiers?: SoldierDef;
   /** short text describing what this level adds */
   upgradeText: string;
+  /** status / support mechanics (V2.0) */
+  slowPct?: number;
+  slowDur?: number;
+  freezeEvery?: number;
+  freezeDur?: number;
+  bonusVsSlowed?: number;
+  auraRadius?: number;
+  auraRate?: number;
+  auraDmg?: number;
+  auraBounty?: number;
+  auraBurnDps?: number;
+  auraBurnDur?: number;
+  auraShred?: number;
+  income?: number;
+  incomeInterval?: number;
 }
 
 export interface TowerSpecDef {
@@ -72,6 +87,21 @@ export interface TowerSpecDef {
   critMult?: number;
   /** gold bonus per kill credited to this tower */
   bountyGold?: number;
+  /** status / support mechanics (V2.0) */
+  slowPct?: number;
+  slowDur?: number;
+  freezeEvery?: number;
+  freezeDur?: number;
+  bonusVsSlowed?: number;
+  auraRadius?: number;
+  auraRate?: number;
+  auraDmg?: number;
+  auraBounty?: number;
+  auraBurnDps?: number;
+  auraBurnDur?: number;
+  auraShred?: number;
+  income?: number;
+  incomeInterval?: number;
 }
 
 export interface TowerDef {
@@ -131,7 +161,11 @@ export interface EnemyDef {
     | 'drowned' | 'siren' | 'crab' | 'sandguard' | 'scorpion' | 'duskpriest'
     | 'icehusk' | 'frostshade' | 'mammoth' | 'shardling' | 'gemeye' | 'crystalwarden'
     | 'harpy' | 'cloudknight' | 'stormcaller' | 'starling' | 'voidpriest' | 'meteorite'
-    | 'boss7' | 'boss8' | 'boss9' | 'boss10' | 'boss11' | 'boss12';
+    | 'boss7' | 'boss8' | 'boss9' | 'boss10' | 'boss11' | 'boss12'
+    | 'mirefang' | 'bogshade' | 'bogwarden' | 'mirepriest'
+    | 'clockwork' | 'furnaceknight' | 'bomber' | 'emberling'
+    | 'flamewraith' | 'halochampion' | 'voidherald' | 'cinderlord'
+    | 'boss13' | 'boss14' | 'boss15';
   hp: number;
   speed: number;
   armor: number;
@@ -151,6 +185,11 @@ export interface EnemyDef {
   summon?: SummonAbility;
   slam?: SlamAbility;
   enrage?: boolean;
+  /** V2.0 mechanics */
+  shield?: { hp: number; regen?: number };
+  stealth?: { duration: number; interval: number };
+  ward?: { radius: number; dr: number };
+  split?: { type: string; count: number };
   region: RegionId | 'any';
 }
 
@@ -354,6 +393,14 @@ export interface HeroProgress {
   level: number;
   xp: number;
 }
+export interface TrialRecord {
+  /** highest wave cleared (endless) or bosses felled (boss rush) */
+  bestWave: number;
+  cleared: boolean;
+  /** best run time in seconds (lower is better) */
+  bestTime: number;
+  runs: number;
+}
 export interface SaveData {
   version: number;
   levels: Record<string, { normal: LevelRecord | null; hard: LevelRecord | null }>;
@@ -389,6 +436,8 @@ export interface SaveData {
   codex: string[];
   /** collectible relics (V1.5) */
   relics: string[];
+  /** trial modes (V2.0): endless / boss rush / contract */
+  trials: Record<string, TrialRecord>;
   settings: { music: number; sfx: number; muted: boolean; speed: number; showDamage?: boolean };
   tutorialDone: boolean;
 }

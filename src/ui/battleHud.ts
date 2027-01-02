@@ -70,9 +70,11 @@ export interface ResultInfo {
   midFinale: boolean;
   /** V1.5 · l36 cleared: the far-fire saga ends — show the "远火长明" ribbon */
   finale: boolean;
+  /** V2.0 trial runs (endless / boss rush) */
+  trial?: { name: string; cleared: boolean; bestWave: number; total: number } | null;
 }
 
-const TOWER_ORDER: TowerId[] = ['archer', 'barracks', 'mage', 'artillery'];
+const TOWER_ORDER: TowerId[] = ['archer', 'barracks', 'mage', 'artillery', 'frost', 'banner'];
 
 export class BattleHud {
   private layer: HTMLElement;
@@ -507,7 +509,7 @@ export class BattleHud {
       const spot = b.spots[host.buildSpot];
       if (!spot || spot.towerId != null) return;
       const center = { x: spot.x, y: spot.y + 60 };
-      const pts = place(center, 4, compact ? 86 : 58);
+      const pts = place(center, TOWER_ORDER.length, compact ? 112 : 80);
       TOWER_ORDER.forEach((tid, i) => {
         const def = TOWER_MAP[tid];
         const cost = b.buildCost(tid);
@@ -616,7 +618,20 @@ export class BattleHud {
     const spec = tw.spec ? def.specs.find((s) => s.id === tw.spec) : null;
     const name = spec ? `${def.name} · ${spec.name}` : `${def.name} Lv.${tw.level}`;
     card.append(h('h4', {}, [name, h('small', { text: spec ? spec.title : def.title })]));
-    if (st.soldiers) {
+    if (st.auraRadius > 0 && st.dmg === 0) {
+      // support tower (war-drum): show its aura instead of DPS
+      const parts = [
+        h('span', {}, ['光环半径 ', h('b', { text: `${Math.round(st.auraRadius * b.bonus.rangeMult)}` })]),
+        h('span', {}, ['攻速 ', h('b', { text: `+${Math.round(st.auraRate * 100)}%` })]),
+        h('span', {}, ['伤害 ', h('b', { text: `+${Math.round(st.auraDmg * 100)}%` })]),
+      ];
+      if (st.auraShred > 0) parts.push(h('span', {}, ['破甲 ', h('b', { text: `${st.auraShred}` })]));
+      if (st.auraBounty > 0) parts.push(h('span', {}, ['赏金 ', h('b', { text: `+${st.auraBounty}` })]));
+      if (st.auraBurnDps > 0) parts.push(h('span', {}, ['灼烧 ', h('b', { text: `${st.auraBurnDps}/s` })]));
+      if (st.income > 0) parts.push(h('span', {}, ['产出 ', h('b', { text: `${st.income} 金 / ${st.incomeInterval}s` })]));
+      card.append(h('div', { class: 'tc-stats' }, parts));
+      card.append(h('div', { class: 'tc-desc', text: spec ? spec.desc : def.desc }));
+    } else if (st.soldiers) {
       const sd = st.soldiers;
       card.append(h('div', { class: 'tc-stats' }, [
         h('span', {}, ['士兵 ', h('b', { text: `${sd.count} 名 · ${sd.label}` })]),
@@ -634,6 +649,9 @@ export class BattleHud {
         h('span', {}, ['射程 ', h('b', { text: `${Math.round(st.range)}` })]),
         h('span', {}, ['DPS ', h('b', { text: `${dps.toFixed(0)}` })]),
         h('span', {}, [h('b', { text: typeTxt })]),
+        ...(st.slowPct > 0 ? [h('span', {}, ['减速 ', h('b', { text: `${Math.round(st.slowPct * 100)}% / ${st.slowDur}s` })])] : []),
+        ...(st.bonusVsSlowed > 0 ? [h('span', {}, ['对减速 ', h('b', { text: `+${Math.round((st.bonusVsSlowed - 1) * 100)}%` })])] : []),
+        ...(st.freezeEvery > 0 ? [h('span', {}, ['冻结 ', h('b', { text: `每 ${st.freezeEvery} 发 · ${st.freezeDur}s` })])] : []),
       ]));
       card.append(h('div', { class: 'tc-desc', text: spec ? spec.desc : def.desc }));
     }
@@ -755,7 +773,7 @@ export class BattleHud {
       swRow('伤害飘字', save.settings.showDamage !== false, () => { save.settings.showDamage = !(save.settings.showDamage !== false); host.applySettings(); }, 'pause-damage'),
     );
     panel.append(grid);
-    panel.append(h('div', { class: 'pp-sub hotkeys', attrs: { style: 'margin:2px 0 10px;font-size:12px' }, text: '快捷键：空格 暂停 / 继续 · F 切换倍速 · W 圣火援军 · E 陨星审判 · Q 英雄技能 · 1-4 选择塔 · Esc 取消' }));
+    panel.append(h('div', { class: 'pp-sub hotkeys', attrs: { style: 'margin:2px 0 10px;font-size:12px' }, text: '快捷键：空格 暂停 / 继续 · F 切换倍速 · W 圣火援军 · E 陨星审判 · Q 英雄技能 · 1-6 选择塔 · Esc 取消' }));
     panel.append(
       h('div', { class: 'pause-actions' }, [
         h('button', { class: 'btn btn-primary btn-lg', text: '继续战斗', attrs: { 'data-testid': 'pause-resume' }, on: { click: () => host.pauseAction('resume') } }),
@@ -861,6 +879,11 @@ export class BattleHud {
       panel.append(rel);
     }
 
+    if (info.trial) {
+      panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-trial' }, text: info.victory
+        ? `⚔ 试炼通过 · ${info.trial.name} — 最佳 ${info.trial.bestWave}/${info.trial.total} 波`
+        : `⚔ 试炼止步 · ${info.trial.name} — 已到 ${info.trial.bestWave}/${info.trial.total} 波，再战一次？` }));
+    }
     if (info.victory && info.finale) {
       panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 远火长明 · 六座远火尽数重燃 — 返回世界地图，迎接「远火长明」' }));
     } else if (info.victory && info.midFinale) {

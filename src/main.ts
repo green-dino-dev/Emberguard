@@ -9,6 +9,7 @@ import { addHeroXp, loadSave, resetSave, setActiveHero, writeSave } from './core
 import type { Difficulty, LoreCategory, SaveData, TowerId } from './core/types';
 import { Battle, type FxEvent } from './game/battle';
 import { LEVELS, LEVEL_MAP } from './data/waves';
+import { TRIAL_LEVEL_MAP, TRIAL_MAP } from './data/modes';
 import { REGIONS } from './data/regions';
 import { ENEMY_MAP } from './data/enemies';
 import { HERO_MAP, isHeroUnlocked } from './data/heroes';
@@ -28,7 +29,7 @@ import { h } from './ui/dom';
 import { AutoPlayer } from './sim/autoPlayer';
 import { balancedPlan } from './sim/plans';
 
-const TOWER_ORDER: TowerId[] = ['archer', 'barracks', 'mage', 'artillery'];
+const TOWER_ORDER: TowerId[] = ['archer', 'barracks', 'mage', 'artillery', 'frost', 'banner'];
 const SPEEDS = [1, 2, 3];
 
 class Game implements BattleHost, UIApi {
@@ -493,10 +494,11 @@ class Game implements BattleHost, UIApi {
 
   // ----------------------------------------------------------- start battle --
   startLevel(levelId: string, requested: Difficulty): void {
-    const level = LEVEL_MAP[levelId];
+    const level = LEVEL_MAP[levelId] ?? TRIAL_LEVEL_MAP[levelId];
     if (!level) return;
-    // Hard mode opens only after the level's normal mode has been cleared.
-    const difficulty: Difficulty = requested === 'hard' && !this.save.levels[levelId]?.normal?.cleared ? 'normal' : requested;
+    const isTrial = !LEVEL_MAP[levelId];
+    // Hard mode opens only after the level's normal mode has been cleared (trials are normal-only).
+    const difficulty: Difficulty = isTrial ? 'normal' : requested === 'hard' && !this.save.levels[levelId]?.normal?.cleared ? 'normal' : requested;
     audio.unlock();
     this.enterImmersive();
     this.screen = 'battle';
@@ -886,9 +888,11 @@ class Game implements BattleHost, UIApi {
       case 'Digit1':
       case 'Digit2':
       case 'Digit3':
-      case 'Digit4': {
+      case 'Digit4':
+      case 'Digit5':
+      case 'Digit6': {
         const idx = Number(e.code.slice(5)) - 1;
-        if (this.buildSpot != null) this.build(this.buildSpot, TOWER_ORDER[idx]);
+        if (this.buildSpot != null && TOWER_ORDER[idx]) this.build(this.buildSpot, TOWER_ORDER[idx]);
         break;
       }
       default:
@@ -977,6 +981,7 @@ class Game implements BattleHost, UIApi {
         case 'shoot':
           if (e.tower === 'archer') audio.play('arrow');
           else if (e.tower === 'mage') audio.play('magic');
+          else if (e.tower === 'frost') audio.play('frost');
           else if (e.tower === 'artillery') audio.play('explosion');
           break;
         case 'hit':
@@ -1054,10 +1059,26 @@ class Game implements BattleHost, UIApi {
     const diff = b.difficulty;
     const stars = victory ? b.stars : 0;
     const save = this.save;
-    const rec = save.levels[lv.id] ?? { normal: null, hard: null };
-    save.levels[lv.id] = rec;
+    const isTrial = !!TRIAL_MAP[lv.id];
+    const rec = isTrial ? { normal: null, hard: null } : (save.levels[lv.id] ?? { normal: null, hard: null });
+    if (!isTrial) save.levels[lv.id] = rec;
     const prev = rec[diff];
     const firstClear = victory && !prev?.cleared;
+    // trial run record
+    let trialInfo: ResultInfo['trial'] = null;
+    if (isTrial) {
+      const tr = save.trials[lv.id] ?? { bestWave: 0, cleared: false, bestTime: 0, runs: 0 };
+      const firstTrialClear = victory && !tr.cleared;
+      tr.runs += 1;
+      tr.bestWave = Math.max(tr.bestWave, victory ? b.totalWaves : Math.max(0, b.waveIndex + 1));
+      if (victory) {
+        tr.cleared = true;
+        tr.bestTime = tr.bestTime > 0 ? Math.min(tr.bestTime, b.time) : b.time;
+      }
+      save.trials[lv.id] = tr;
+      trialInfo = { name: lv.name, cleared: tr.cleared, bestWave: tr.bestWave, total: b.totalWaves };
+      void firstTrialClear;
+    }
 
     // ---- stats
     const st = save.stats;
@@ -1080,8 +1101,8 @@ class Game implements BattleHost, UIApi {
     }
     for (const id of b.bossesSlain) if (!st.bossesSlain.includes(id)) st.bossesSlain.push(id);
 
-    // ---- level record
-    if (victory) {
+    // ---- level record (main campaign only; trials are tracked above)
+    if (victory && !isTrial) {
       rec[diff] = {
         stars: Math.max(prev?.stars ?? 0, stars),
         bestLives: Math.max(prev?.bestLives ?? 0, b.lives),
@@ -1094,9 +1115,18 @@ class Game implements BattleHost, UIApi {
 
     // ---- rewards
     let kingdomGold = 0;
-    if (victory) kingdomGold = kingdomGoldReward(lv.index, diff, stars, firstClear);
+    if (victory) {
+      if (isTrial) {
+        const base = lv.id === 'trial_bossrush' ? 260 : lv.id === 'trial_astral' ? 140 : 100;
+        kingdomGold = Math.round(base * (0.6 + stars * 0.2) * (firstClear ? 1.5 : 1));
+      } else {
+        kingdomGold = kingdomGoldReward(lv.index, diff, stars, firstClear);
+      }
+    }
     save.kingdomGold += kingdomGold;
-    const heroXp = victory ? 40 + lv.index * 12 + (diff === 'hard' ? 25 : 0) + stars * 12 : 8 + Math.min(20, Math.floor(b.stats.kills / 30));
+    const heroXp = victory
+      ? (isTrial ? 70 + stars * 15 : 40 + lv.index * 12 + (diff === 'hard' ? 25 : 0) + stars * 12)
+      : 8 + Math.min(20, Math.floor(b.stats.kills / 30));
     const heroId = b.hero.def.id;
     const heroDef = HERO_MAP[heroId] ?? HERO_MAP.arthur;
     const heroBefore = save.heroes[heroId] ?? { level: 1, xp: 0 };
@@ -1120,7 +1150,7 @@ class Game implements BattleHost, UIApi {
     // ---- next level
     const nextLv = LEVELS[lv.index + 1] ?? null;
     let nextLevelId: string | null = null;
-    if (victory && nextLv && isLevelUnlocked(nextLv.id, clearedNormalSet(save))) nextLevelId = nextLv.id;
+    if (victory && !isTrial && nextLv && isLevelUnlocked(nextLv.id, clearedNormalSet(save))) nextLevelId = nextLv.id;
 
     writeSave(save);
     this.saveDirty = false;
@@ -1130,7 +1160,8 @@ class Game implements BattleHost, UIApi {
       lives: b.lives, maxLives: b.maxLives, time: b.time, kingdomGold, heroXp, heroName: heroDef.name, heroLevelBefore, heroLevelAfter,
       newAchievements: newAch.map((id) => ({ name: ACHIEVEMENT_MAP[id].name, desc: ACHIEVEMENT_MAP[id].desc, reward: ACHIEVEMENT_MAP[id].reward })),
       newRelics: newRelics.map((id) => ({ name: RELIC_MAP[id].name, title: RELIC_MAP[id].title })),
-      nextLevelId, firstClear, midFinale: victory && lv.id === 'l18', finale: victory && lv.id === 'l36',
+      nextLevelId, firstClear, midFinale: !isTrial && victory && lv.id === 'l18', finale: !isTrial && victory && lv.id === 'l36',
+      trial: trialInfo,
     };
     this.resultInfo = info;
     audio.play(victory ? 'victory' : 'defeat');

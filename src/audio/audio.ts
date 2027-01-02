@@ -7,7 +7,7 @@
 export type SfxName =
   | 'click' | 'click2' | 'build' | 'upgrade' | 'sell' | 'coin' | 'arrow' | 'sword' | 'magic'
   | 'explosion' | 'death' | 'boss' | 'victory' | 'defeat' | 'wave' | 'error' | 'heroSkill'
-  | 'meteor' | 'meteorFall' | 'guardian' | 'heal' | 'levelup' | 'leak' | 'hit' | 'unlock' | 'page';
+  | 'meteor' | 'meteorFall' | 'guardian' | 'heal' | 'levelup' | 'leak' | 'hit' | 'unlock' | 'page' | 'frost';
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -163,6 +163,12 @@ class AudioEngine {
       case 'hit':
         if (this.throttled('hit', 50)) break;
         this.noise(0.04, 0.07, 1400);
+        break;
+      case 'frost':
+        // icy shard: quick descending glassy chime
+        this.tone(1320, 0.05, 'triangle', 0.06);
+        this.tone(990, 0.07, 'triangle', 0.045, 0.03);
+        this.tone(660, 0.09, 'sine', 0.04, 0.06);
         break;
       case 'explosion':
         if (this.throttled('explosion', 80)) break;

@@ -1,6 +1,7 @@
 // Main menu, world map and modal screens (tech tree, codex, achievements,
 // settings, help, credits). Pure DOM builders driven by the UIApi controller.
 import { LEVELS, LEVEL_MAP } from '../data/waves';
+import { TRIALS, TRIAL_LEVEL_MAP } from '../data/modes';
 import { REGIONS, REGION_MAP, calcStars, isLevelUnlocked, isRegionUnlocked, kingdomGoldReward } from '../data/regions';
 import { ENEMIES, ENEMY_MAP } from '../data/enemies';
 import { TECHS, TECH_BRANCHES, TECH_MAP, techBonus, techCost, techLocked } from '../data/tech';
@@ -162,6 +163,7 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
 
   const mini = h('div', { class: 'menu-mini' });
   mini.append(
+    h('button', { class: 'btn btn-sm btn-ghost', text: '⚔ 余烬试炼', attrs: { 'data-testid': 'btn-trials' }, on: { click: () => { api.play('page'); api.openModal('trials'); } } }),
     h('button', { class: 'btn btn-sm btn-ghost', text: '玩法说明', attrs: { 'data-testid': 'btn-help' }, on: { click: () => { api.play('page'); api.openModal('help'); } } }),
     h('button', { class: 'btn btn-sm btn-ghost', text: '制作信息', attrs: { 'data-testid': 'btn-credits' }, on: { click: () => { api.play('page'); api.openModal('credits'); } } }),
     h('button', { class: 'btn btn-sm btn-ghost', text: '⛶ 全屏', attrs: { 'data-testid': 'btn-fullscreen-menu', title: '进入 / 退出全屏（也可按 F11）' }, on: { click: () => api.toggleFullscreen() } }),
@@ -265,6 +267,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     tab('卷', '编年史', () => api.openModal('lore'), 'btn-lore'),
     tab('★', '成就', () => api.openModal('achievements'), 'btn-achievements'),
     tab('❖', '圣物阁', () => api.openModal('relics'), 'btn-relics'),
+    tab('⚔', '试炼', () => api.openModal('trials'), 'btn-trials'),
     tab('⚙', '设置', () => api.openModal('settings'), 'btn-settings'),
     tab('⌂', '主菜单', () => api.goScreen('menu'), 'btn-menu'),
   );
@@ -547,6 +550,10 @@ export function renderModal(root: HTMLElement, api: UIApi, kind: Exclude<ModalKi
     case 'relics':
       title = '圣物阁';
       body = relicsBody(api);
+      break;
+    case 'trials':
+      title = '余烬试炼';
+      body = trialsBody(api);
       break;
     case 'settings':
       title = '设置';
@@ -1093,7 +1100,7 @@ function helpBody(): HTMLElement {
       `每位英雄独立升级（局外经验来自每场战斗，最高 Lv.12），并拥有各自的 <kbd>Q</kbd> 技能：<br>${HEROES.map(heroHelpLine).join('<br>')}`,
     ]),
     sec('建造与升级', ['点击战场上的<b>圆形石台</b>，在环形菜单中选择防御塔（<kbd>1</kbd>~<kbd>4</kbd>）。', '点击已建成的塔可<b>升级</b>（4 级）、选择 2 条<b>专精</b>分支之一，或<b>出售</b>（返还 70%，需二次确认，5 秒内可撤销）。']),
-    sec('四种防御塔', [TOWERS_HELP()]),
+    sec('六种防御塔', [TOWERS_HELP()]),
     sec('敌人与克制', [
       '<b>飞行</b>敌人无视士兵与火炮，用弓箭塔、法师塔、远程英雄或技能应对；<b>重甲</b>敌人需要法师塔或真实伤害。',
       '治疗者、萨满与首领需要优先集火；<b>符文石魔</b>双抗极高，靠英雄技能与集火磨平。',
@@ -1117,8 +1124,43 @@ function helpBody(): HTMLElement {
   return grid;
 }
 
+
+// ------------------------------------------------------------ trials (V2.0) --
+function trialsBody(api: UIApi): HTMLElement {
+  const save = api.save;
+  // cleared set = every normal level cleared (uses the same helper as the map)
+  const cleared = clearedNormalSet(save);
+  const wrap = h('div', { class: 'trials-body' });
+  wrap.append(h('p', { class: 'trials-intro', text: '试炼是主线之外的终局挑战：敌人更密集、首领成列而来，奖励大量王国金币与英雄经验。进入试炼不影响主线进度，失败也不会损失任何存档。' }));
+  for (const t of TRIALS) {
+    const open = t.unlock(cleared);
+    const rec = save.trials[t.id];
+    const lv = TRIAL_LEVEL_MAP[t.id];
+    const card = h('div', { class: `trial-card${open ? '' : ' locked'}`, attrs: { 'data-testid': `trial-card-${t.id}`, style: `--tr-acc:${t.accent}` } });
+    card.append(h('div', { class: 'trial-head' }, [
+      h('b', { text: t.name }), h('span', { class: 'trial-kind', text: t.title }),
+    ]));
+    card.append(h('div', { class: 'trial-desc', text: t.desc }));
+    const meta = h('div', { class: 'trial-meta' });
+    meta.append(h('span', { text: `波次 ${t.waves}` }), h('span', { text: lv ? `初始金币 ${lv.startGold}` : '' }));
+    if (rec) {
+      meta.append(h('span', { class: 'trial-rec', attrs: { 'data-testid': `trial-rec-${t.id}` }, text: rec.cleared ? `已通过 · 最佳 ${rec.bestWave}/${t.waves} 波` : `最佳 ${rec.bestWave}/${t.waves} 波` }));
+    }
+    card.append(meta);
+    if (!open) card.append(h('div', { class: 'trial-lock', text: `🔒 ${t.unlockText}` }));
+    card.append(h('button', {
+      class: `btn btn-sm${open ? ' btn-primary' : ''} trial-go`,
+      text: open ? '进入试炼' : '未解锁',
+      attrs: { 'data-testid': `trial-go-${t.id}`, ...(open ? {} : { 'aria-disabled': 'true' }) },
+      on: { click: () => { if (!open) return; api.play('click'); api.closeModal(); api.startLevel(t.id, 'normal'); } },
+    }));
+    wrap.append(card);
+  }
+  return wrap;
+}
+
 function TOWERS_HELP(): string {
-  return (['archer', 'barracks', 'mage', 'artillery'] as const)
+  return Object.keys(TOWER_MAP)
     .map((id) => `<b>${TOWER_MAP[id].name}</b>（${TOWER_MAP[id].levels[0].cost} 金）：${TOWER_MAP[id].role}`)
     .join('；');
 }

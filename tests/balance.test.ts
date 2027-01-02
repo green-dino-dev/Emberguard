@@ -46,7 +46,7 @@ const NO_META = { tech: {}, heroLevel: 1 };
 // =================================================================== data ===
 describe('balance data tables (source data for docs/BALANCE.md)', () => {
   it('tower forms: damage, rate, range, effective DPS and cost', () => {
-    expect(TOWERS.length).toBe(4);
+    expect(TOWERS.length).toBe(6);
     let baseForms = 0;
     let specs = 0;
     for (const t of TOWERS) {
@@ -77,8 +77,8 @@ describe('balance data tables (source data for docs/BALANCE.md)', () => {
         }
       }
     }
-    expect(baseForms).toBe(16);
-    expect(specs).toBe(8);
+    expect(baseForms).toBe(24);
+    expect(specs).toBe(12);
     // identity checks: mage ignores flat armour, archer physical is taxed by armour
     const mage = getTowerStats('mage', 4, null);
     expect(unitDps(mage.dmg, mage.rate, mage.damageType, 40, 0)).toBeCloseTo(unitDps(mage.dmg, mage.rate, mage.damageType, 0, 0), 6);
