@@ -118,3 +118,13 @@ letters, watermark, signature, frame, UI, multiple poses
 - [ ] 外轮廓 1px 墨线连续闭合，无断口
 - [ ] 一个精灵只有一个焦点细节 + 一处 1px 高光
 - [ ] 与同屏其它精灵并排看，像素密度一致、头身比一致
+
+---
+
+## 6. v2 角色与塔（2027-01-02，借鉴《王国保卫战》的体型与剪影参数）
+
+- **像素骨架（`src/render/rig.ts`）**：所有类人单位共用一套比例模板 `MET`（sm / md / lg / hero / boss），头身比约 1:3（Q 版比例，头大、手大、武器大、腿短），4 帧行走循环（左右脚交替抬起 + 1px 呼吸起伏 + 手臂反向摆动），飞行单位 4 帧扇翼。
+- **体型层级（屏幕逻辑像素）**：士兵≈36、普通敌人≈33–46、精英（lg）≈46、英雄≈50、Boss≈67、塔 88（34×44 原生×2）。单位以 1.25×（Boss 1.5×、英雄 1.35×）绘制，始终明显小于塔 —— 参考王国保卫战「塔是地标、单位是小兵」的视觉层级，尺寸越小瑕疵越不可见。
+- **24 个塔形态（`towers.ts`，34×44 原生）**：每系 L1→L4 结构逐级加高加宽（木哨→石基→石堡→皇家尖塔），加入金边、旗帜、侧塔、符文等「高等级信号」，专精（L5）换整套造型与配色，5 阶色带 `RAMP` 统一取色。
+- **色带系统（`art.ts`）**：`RAMP` 提供 ink/stone/iron/steel/wood/leather/ember/fire/gold/moss/green/bone/arcane/teal/ice/skin/crimson/violet/night，`rig.ts` 追加 sand/rust/wolf/storm/crystal/magma/voidr/ash/wraith/lapis/jade/bronze/rose/sea。新精灵只用 ramp 五阶 + `block/blob/spire` 原语。
+- **不动的部分**：英雄立绘（`public/art/portraits/*.webp`）、章节插画（`chapters/*.webp`）、主视觉 `keyart-main.webp`、`cover.webp` 一律保持原版。

@@ -1358,26 +1358,34 @@ export class Renderer {
   }
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, t: number): void {
-    const spr = enemySprite(e.type);
-    const scale = e.def.scale ?? 1;
-    const w = spr.width * 2 * scale;
-    const h = spr.height * 2 * scale;
     const isBoss = !!e.def.boss;
     const fly = e.flying;
-    const bob = fly ? Math.sin(t * 9 + e.id) * 3 : Math.abs(Math.sin(e.animTime * 9)) * 1.5;
+    // 4-frame gait: wing-beat for flyers, walk cycle for ground units
+    const frame = fly
+      ? (Math.floor(t * 9 + e.id) & 3)
+      : (Math.floor(e.animTime * 7.5 + e.id * 0.37) & 3);
+    const spr = enemySprite(e.type, frame);
+    // units render at 1.5× (towers stay at 2×) — Kingdom-Rush-like scale hierarchy:
+    // soldiers/enemies ≈ 0.6 tower height, bosses ≈ 1.0 tower height
+    // units stay small like Kingdom Rush: normal ≈ 0.5 tower height, bosses ≈ 0.8
+    const AS = isBoss ? 1.5 : 1.25;
+    const w = Math.round(spr.width * AS);
+    const h = Math.round(spr.height * AS);
+    const groundOff = isBoss ? 11 : 7;
+    const bob = fly ? Math.sin(t * 9 + e.id) * 2.5 : 0;
     const facingLeft = Math.cos(e.angle) < -0.05;
-    // shadow
-    pxDisc(ctx, e.x, e.y + (isBoss ? 12 : 8), w * 0.3, isBoss ? 7 : 4.5, 'rgba(10,6,12,0.35)');
+    // shadow sized to the footprint
+    pxDisc(ctx, e.x, e.y + groundOff, Math.min(w * 0.38, 22), isBoss ? 6.5 : 4, 'rgba(10,6,12,0.35)');
     ctx.save();
     ctx.translate(Math.round(e.x), Math.round(e.y - bob));
     if (facingLeft) ctx.scale(-1, 1);
-    const dx = Math.round(-w / 2);
-    const dy = Math.round(-h + (isBoss ? 12 : 8));
-    ctx.drawImage(spr, dx, dy, Math.round(w), Math.round(h));
+    const dx = -Math.round(w / 2);
+    const dy = -h + groundOff;
+    ctx.drawImage(spr, dx, dy, w, h);
     if (e.hitFlash > 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(0.75, e.hitFlash * 5);
-      ctx.drawImage(spr, dx, dy, Math.round(w), Math.round(h));
+      ctx.drawImage(spr, dx, dy, w, h);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
@@ -1386,7 +1394,7 @@ export class Renderer {
     // status: burn flicker
     if (e.burnUntil > 0) {
       const fx = e.x + Math.sin(t * 14 + e.id) * 4;
-      const fy = e.y - h * 0.5 - 6;
+      const fy = e.y - h * 0.55 - 6;
       ctx.fillStyle = '#ffb040';
       ctx.fillRect(Math.round(fx) - 2, Math.round(fy), 4, 5);
       ctx.fillStyle = '#ffe9a0';
@@ -1394,14 +1402,14 @@ export class Renderer {
     }
     // enraged glow
     if (e.enraged) {
-      const rr = Math.round((w * 0.42 + Math.sin(t * 12) * 1.5) / 2) * 2;
+      const rr = Math.min(30, w * 0.42);
       pxRing(ctx, e.x, e.y, rr, rr, 2, 'rgba(255,90,60,0.8)');
     }
     // hp bar
     if (isBoss || e.hp < e.maxHp) {
-      const bw = isBoss ? 46 : 22;
+      const bw = isBoss ? Math.min(76, Math.round(w * 0.62)) : 24;
       const bx = Math.round(e.x - bw / 2);
-      const by = Math.round(e.y - h + (isBoss ? -2 : 8) - 7);
+      const by = Math.round(e.y - h + groundOff - 8);
       ctx.fillStyle = 'rgba(14,9,16,0.85)';
       ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
       const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
@@ -1421,45 +1429,43 @@ export class Renderer {
     const h = spr.height * 2;
     const selected = v.selectedTower === tw.id || (v.buildSpot != null && battle.spots[v.buildSpot]?.towerId === tw.id);
     // shadow
-    pxDisc(ctx, tw.x, tw.y + 10, 20, 7, 'rgba(10,6,12,0.4)');
+    pxDisc(ctx, tw.x, tw.y + 11, 24, 8, 'rgba(10,6,12,0.4)');
     if (selected) {
-      pxRing(ctx, tw.x, tw.y + 10, 22, 10, 2, 'rgba(255,224,150,0.9)');
+      pxRing(ctx, tw.x, tw.y + 11, 26, 11, 2, 'rgba(255,224,150,0.9)');
     }
     // pop-in / recoil
-    const scaleAnim = tw.buildAnim > 0 ? 0.7 + (1 - tw.buildAnim / 0.35) * 0.3 : 1;
-    const wob = Math.sin(tw.fireAnim * 20) * (tw.fireAnim > 0 ? 1.2 : 0);
+    const scaleAnim = tw.buildAnim > 0.2 ? 0.5 : tw.buildAnim > 0.07 ? 0.75 : 1;
+    const wob = Math.sin(tw.fireAnim * 20) > 0.4 ? 1 : Math.sin(tw.fireAnim * 20) < -0.4 ? -1 : 0;
+    const wobAmt = tw.fireAnim > 0 ? wob : 0;
     ctx.save();
-    ctx.translate(Math.round(tw.x + wob), Math.round(tw.y + 9));
-    ctx.scale(scaleAnim, scaleAnim);
+    ctx.translate(Math.round(tw.x + wobAmt), Math.round(tw.y + 9));
+    if (scaleAnim !== 1) ctx.scale(scaleAnim, scaleAnim);
     ctx.drawImage(spr, -w / 2, -h, w, h);
-    if (tw.towerId === 'barracks' && tw.spec !== 'berserker' && tw.spec !== 'templar' && false) {
-      // (reserved)
-    }
     ctx.restore();
 
     // spec badge
     if (tw.spec) {
-      const bx = Math.round(tw.x + 15);
-      const by = Math.round(tw.y - h + 22);
+      const bx = Math.round(tw.x + w / 2 - 13);
+      const by = Math.round(tw.y + 9 - h + 14);
       ctx.fillStyle = '#1b141c';
-      ctx.fillRect(bx - 1, by - 1, 9, 9);
+      ctx.fillRect(bx - 1, by - 1, 11, 11);
       ctx.fillStyle = '#f2c84b';
-      ctx.fillRect(bx, by, 7, 7);
+      ctx.fillRect(bx, by, 9, 9);
+      ctx.fillStyle = '#fff2c4';
+      ctx.fillRect(bx, by, 9, 1);
       ctx.fillStyle = '#1b141c';
-      ctx.fillRect(bx + 3, by + 1, 1, 5);
-      ctx.fillRect(bx + 1, by + 3, 5, 1);
+      ctx.fillRect(bx + 4, by + 1, 1, 7);
+      ctx.fillRect(bx + 1, by + 4, 7, 1);
     } else if (tw.level > 1) {
       // level pips
       for (let i = 0; i < tw.level; i++) {
+        const px = Math.round(tw.x - 15 + i * 8);
+        const py = Math.round(tw.y + 13);
         ctx.fillStyle = '#1b141c';
-        ctx.fillRect(Math.round(tw.x - 12 + i * 8), Math.round(tw.y + 13), 6, 4);
+        ctx.fillRect(px, py, 6, 4);
         ctx.fillStyle = '#ffe08a';
-        ctx.fillRect(Math.round(tw.x - 11 + i * 8), Math.round(tw.y + 14), 4, 2);
+        ctx.fillRect(px + 1, py + 1, 4, 2);
       }
-    }
-    // hit flash
-    if (tw.fireAnim > 0.12) {
-      ctx.fillStyle = 'rgba(255,240,180,0.0)';
     }
     // barracks rally marker
     if (tw.towerId === 'barracks' && !tw.spec) {
@@ -1473,24 +1479,28 @@ export class Renderer {
     }
   }
 
-  private drawSoldier(ctx: CanvasRenderingContext2D, s: Soldier, _t: number): void {
-    let spr: HTMLCanvasElement;
-    if (s.kind === 'guardian') spr = soldierSprite('guardian', 1, null);
-    else if (s.label.includes('圣殿')) spr = soldierSprite('barracks', 4, 'templar');
-    else if (s.label.includes('狂战')) spr = soldierSprite('barracks', 4, 'berserker');
-    else spr = soldierSprite('barracks', guessLevel(s), null);
-    const w = 30;
-    const h = 30;
-    pxDisc(ctx, s.x, s.y + 8, 9, 4, 'rgba(10,6,12,0.35)');
+  private drawSoldier(ctx: CanvasRenderingContext2D, s: Soldier, t: number): void {
+    let kind: 'barracks' | 'guardian' = 'barracks';
+    let lvl = guessLevel(s);
+    let spec: string | null = null;
+    if (s.kind === 'guardian') kind = 'guardian';
+    else if (s.label.includes('圣殿')) { lvl = 4; spec = 'templar'; }
+    else if (s.label.includes('狂战')) { lvl = 4; spec = 'berserker'; }
+    const frame = (Math.floor(t * 8 + s.x * 0.11 + s.y * 0.07)) & 3;
+    const spr = soldierSprite(kind, lvl, spec, frame);
+    const w = Math.round(spr.width * 1.25);
+    const h = Math.round(spr.height * 1.25);
+    const foot = Math.round(s.y + 8);
+    pxDisc(ctx, s.x, foot, 8, 3, 'rgba(10,6,12,0.35)');
     const lunge = s.attackAnim > 0 ? Math.sin(s.attackAnim * 18) * 2 : 0;
     ctx.save();
-    ctx.translate(Math.round(s.x + s.facing * lunge), Math.round(s.y));
+    ctx.translate(Math.round(s.x + s.facing * lunge), foot);
     if (s.facing < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr, -w / 2, -h + 8, w, h);
+    ctx.drawImage(spr, -Math.round(w / 2), -h, w, h);
     if (s.hitFlash > 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(0.7, s.hitFlash * 5);
-      ctx.drawImage(spr, -w / 2, -h + 8, w, h);
+      ctx.drawImage(spr, -Math.round(w / 2), -h, w, h);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
@@ -1498,7 +1508,7 @@ export class Renderer {
     // hp bar
     if (s.hp < s.maxHp) {
       const bx = Math.round(s.x - 10);
-      const by = Math.round(s.y - h + 2);
+      const by = foot - h - 4;
       ctx.fillStyle = 'rgba(14,9,16,0.85)';
       ctx.fillRect(bx - 1, by - 1, 22, 4);
       ctx.fillStyle = s.kind === 'guardian' ? '#ffd76a' : '#8fd1ff';
@@ -1506,7 +1516,7 @@ export class Renderer {
     }
     // guardian remaining life ring
     if (s.kind === 'guardian') {
-      pxRing(ctx, s.x, s.y + 8, 12, 12, 2, 'rgba(255,190,90,0.65)', {
+      pxRing(ctx, s.x, foot, 13, 13, 2, 'rgba(255,190,90,0.65)', {
         start: -Math.PI / 2,
         frac: Math.max(0, s.life / s.maxLife),
       });
@@ -1515,38 +1525,41 @@ export class Renderer {
 
   private drawHero(ctx: CanvasRenderingContext2D, h: HeroState, t: number, selected: boolean): void {
     if (!h.alive) return;
-    const spr = heroSprite(h.def.id);
-    const w = 42;
-    const hh = 44;
+    // walk cycle while moving, slow breathing sway while standing
+    const frame = h.moving ? (Math.floor(t * 10) & 3) : (Math.floor(t * 2.2) & 1 ? 2 : 0);
+    const spr = heroSprite(h.def.id, frame);
+    const w = Math.round(spr.width * 1.35);
+    const hh = Math.round(spr.height * 1.35);
+    const foot = 11;
     // selection / aura ring
-    pxRing(ctx, h.x, h.y + 10, 16, 8, 2, selected ? 'rgba(255,224,150,0.95)' : 'rgba(255,190,90,0.5)');
-    pxDisc(ctx, h.x, h.y + 11, 14, 5, 'rgba(10,6,12,0.4)');
-    const bob = h.moving ? Math.abs(Math.sin(t * 14)) * 2 : Math.sin(t * 3) * 0.8;
+    pxRing(ctx, h.x, h.y + foot + 1, 13, 6, 2, selected ? 'rgba(255,224,150,0.95)' : 'rgba(255,190,90,0.5)');
+    pxDisc(ctx, h.x, h.y + foot + 2, 11, 4.5, 'rgba(10,6,12,0.4)');
     const lunge = h.attackAnim > 0 ? Math.sin(h.attackAnim * 20) * 3 : 0;
     ctx.save();
-    ctx.translate(Math.round(h.x + h.facing * lunge), Math.round(h.y - bob));
+    ctx.translate(Math.round(h.x + h.facing * lunge), Math.round(h.y + foot));
     if (h.facing < 0) ctx.scale(-1, 1);
-    ctx.drawImage(spr, -w / 2, -hh + 10, w, hh);
+    ctx.drawImage(spr, -Math.round(w / 2), -hh, w, hh);
     // skill flash
     if (h.skillAnim > 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(0.8, h.skillAnim * 1.6);
-      ctx.drawImage(spr, -w / 2, -hh + 10, w, hh);
+      ctx.drawImage(spr, -Math.round(w / 2), -hh, w, hh);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
     if (h.hitFlash > 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(0.7, h.hitFlash * 5);
-      ctx.drawImage(spr, -w / 2, -hh + 10, w, hh);
+      ctx.drawImage(spr, -Math.round(w / 2), -hh, w, hh);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
     ctx.restore();
     // hp bar
-    const bw = 34;
+    const topY = h.y + foot - hh;
+    const bw = 30;
     const bx = Math.round(h.x - bw / 2);
-    const by = Math.round(h.y - hh - 2);
+    const by = Math.round(topY - 6);
     ctx.fillStyle = 'rgba(14,9,16,0.88)';
     ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
     const pct = Math.max(0, Math.min(1, h.hp / h.maxHp));
@@ -1556,27 +1569,32 @@ export class Renderer {
     ctx.fillRect(bx, by + 4, Math.round(bw * Math.max(0, Math.min(1, h.xp / h.xpNext))), 1);
     // level badge
     ctx.fillStyle = '#1b141c';
-    ctx.fillRect(bx - 14, by - 2, 14, 12);
+    ctx.fillRect(bx - 15, by - 3, 14, 13);
     ctx.fillStyle = '#f2c84b';
-    ctx.fillRect(bx - 13, by - 1, 12, 10);
+    ctx.fillRect(bx - 14, by - 2, 12, 11);
     ctx.fillStyle = '#1b141c';
     ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${h.level}`, bx - 7, by + 7);
-    // skill cooldown bubble
+    ctx.fillText(`${h.level}`, bx - 8, by + 7);
+    // skill cooldown bubble (right of the sprite's shoulder line)
+    const cx = h.x + Math.round(w / 2) + 4;
+    const cy = topY + 13;
     if (h.skillCd > 0) {
       ctx.fillStyle = 'rgba(14,9,16,0.75)';
       ctx.beginPath();
-      ctx.arc(h.x + 18, h.y - 26, 7, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffe9a0';
-      ctx.font = 'bold 8px "Microsoft YaHei", sans-serif';
-      ctx.fillText(`${Math.ceil(h.skillCd)}`, h.x + 18, h.y - 23);
+      ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${Math.ceil(h.skillCd)}`, cx, cy + 3);
     } else {
+      ctx.fillStyle = '#1b141c';
+      ctx.fillRect(cx - 5, cy - 5, 10, 10);
       ctx.fillStyle = '#ffd76a';
-      ctx.fillRect(h.x + 15, h.y - 29, 6, 6);
+      ctx.fillRect(cx - 4, cy - 4, 8, 8);
       ctx.fillStyle = '#fff6d8';
-      ctx.fillRect(h.x + 16, h.y - 28, 2, 2);
+      ctx.fillRect(cx - 2, cy - 3, 2, 2);
     }
   }
 

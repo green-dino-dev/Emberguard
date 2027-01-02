@@ -97,6 +97,51 @@ export class Art {
     return this;
   }
 
+  /** 5-tone shaded block: mid fill, top hi, left light, right dark, bottom deep */
+  block(r: Ramp, x: number, y: number, w: number, h: number, bw = 1): this {
+    x = Math.round(x);
+    y = Math.round(y);
+    w = Math.round(w);
+    h = Math.round(h);
+    this.r(r.mid, x, y, w, h);
+    if (h >= 2) this.r(r.hi, x, y, w, 1);
+    if (h >= 4) this.r(r.light, x + 1, y + 1, Math.max(1, bw), h - 2);
+    if (w >= 3) this.r(r.dark, x + w - Math.max(1, bw), y + 1, Math.max(1, bw), Math.max(1, h - 2));
+    if (h >= 3) this.r(r.deep, x + 1, y + h - 1, Math.max(1, w - 2), 1);
+    return this;
+  }
+
+  /** shaded ellipse: dark silhouette, mid body nudged up-left, light crown, hi spark */
+  blob(r: Ramp, cx: number, cy: number, rx: number, ry: number): this {
+    this.ell(r.deep, cx + 1, cy + 1, rx, ry);
+    this.ell(r.dark, cx, cy, rx, ry);
+    this.ell(r.mid, cx - 0.4, cy - 0.6, Math.max(0.5, rx - 0.8), Math.max(0.5, ry - 0.8));
+    this.ell(r.light, cx - rx * 0.35, cy - ry * 0.4, Math.max(0.5, rx * 0.5), Math.max(0.5, ry * 0.42));
+    if (rx >= 2 && ry >= 2) this.p(r.hi, Math.round(cx - rx * 0.45), Math.round(cy - ry * 0.5));
+    return this;
+  }
+
+  /** shaded cone / spire roof: apex up, light on left flank, shade on right, ribbed rows */
+  spire(r: Ramp, cx: number, apexY: number, baseY: number, halfW: number): this {
+    const h = Math.max(1, baseY - apexY);
+    for (let i = 0; i <= h; i++) {
+      const hw = Math.max(0, Math.round((i / h) * halfW));
+      const y = apexY + i;
+      this.r(r.dark, cx - hw, y, hw * 2 + 1, 1);
+      if (hw >= 1) {
+        this.r(r.mid, cx - hw + 1, y, Math.max(1, hw * 2 - 1), 1);
+        this.r(r.light, cx - hw + 1, y, Math.max(1, Math.round(hw * 0.6)), 1);
+        this.r(r.deep, cx + hw, y, 1, 1);
+        if (i % 3 === 2) this.r(r.dark, cx - hw + 2, y, Math.max(1, hw * 2 - 3), 1);
+      }
+    }
+    // eave board
+    this.r(r.deep, cx - halfW - 1, baseY + 1, halfW * 2 + 3, 1);
+    this.r(r.dark, cx - halfW, baseY, halfW * 2 + 1, 1);
+    this.r(r.hi, cx - halfW, baseY, Math.max(1, halfW), 1);
+    return this;
+  }
+
   /** 1px ink outline around the silhouette + automatic top-left light / bottom-right shade */
   finish(outline: string = INK, light = 1.13, dark = 0.8): HTMLCanvasElement {
     const { w, h, x } = this;
@@ -141,6 +186,42 @@ export function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// ------------------------------------------------------------ ramps -------
+// 5-step hue-shifted value ramps (Ember-24 derived). deep → dark → mid → light → hi.
+// Shadows lean plum, highlights lean warm amber. Every sprite picks its colours
+// from these ramps so the whole game reads as one palette.
+export interface Ramp {
+  deep: string;
+  dark: string;
+  mid: string;
+  light: string;
+  hi: string;
+}
+export const ramp = (deep: string, dark: string, mid: string, light: string, hi: string): Ramp => ({ deep, dark, mid, light, hi });
+
+export const RAMP = {
+  ink: ramp('#0e0912', '#140d19', '#241a26', '#33273a', '#4a3d4e'),
+  stone: ramp('#383a4a', '#5b5f70', '#8f93a2', '#c6cad6', '#f6f1e6'),
+  iron: ramp('#23262f', '#3c4554', '#6a7484', '#a8b4c4', '#e6edf6'),
+  steel: ramp('#30343f', '#4a5364', '#8b96a8', '#c2ccd8', '#eef4fa'),
+  wood: ramp('#3a2516', '#5e3d24', '#9a6a3e', '#c89358', '#e6b77c'),
+  leather: ramp('#2e1d12', '#53331f', '#8a5a36', '#b98052', '#dba874'),
+  ember: ramp('#5c1f24', '#7c2128', '#c33a36', '#f06a58', '#ffd76a'),
+  fire: ramp('#9a2e22', '#c33a36', '#f08a2e', '#ffd76a', '#fff2c4'),
+  gold: ramp('#7a5420', '#a8782a', '#d9a83a', '#f2c24b', '#ffe9a0'),
+  moss: ramp('#2f4a33', '#456d32', '#6fa64a', '#96c96a', '#c4e896'),
+  green: ramp('#1f4636', '#2c5f43', '#3f8f58', '#6fbf77', '#a6e09a'),
+  bone: ramp('#6e6552', '#9a8f78', '#c9bfa6', '#e9e2cf', '#fff6e8'),
+  arcane: ramp('#2b2352', '#3f2c78', '#6c4bb8', '#a488f0', '#d8ccff'),
+  teal: ramp('#173f44', '#245e5c', '#3f9a90', '#7fd6c8', '#d2fbff'),
+  ice: ramp('#2c5a7a', '#3f78a0', '#8fd4ec', '#d8f6ff', '#f4fbff'),
+  skin: ramp('#9a5e42', '#b47a52', '#e3ab7e', '#f6c79c', '#ffe2c2'),
+  crimson: ramp('#5c1f24', '#7c2128', '#b0342e', '#e05445', '#f88a6a'),
+  violet: ramp('#241a4a', '#37287a', '#5a45b0', '#8f7ae6', '#c8b8ff'),
+  night: ramp('#0b0a1c', '#141832', '#1e2548', '#2a3360', '#5a72b8'),
+};
+export type RampName = keyof typeof RAMP;
 
 // ------------------------------------------------------------ palette chips --
 export const C = {

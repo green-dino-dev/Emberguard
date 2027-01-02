@@ -19,16 +19,19 @@ function cache(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-export function enemySprite(id: string): HTMLCanvasElement {
-  return cache(`enemy:${id}`, () => buildEnemySprite(id, 0));
+export function enemySprite(id: string, frame = 0): HTMLCanvasElement {
+  const f = frame & 3;
+  return cache(`enemy:${id}:${f}`, () => buildEnemySprite(id, f));
 }
 
-export function heroSprite(id = 'arthur'): HTMLCanvasElement {
-  return cache(`hero:${id}`, () => heroCanvas(id));
+export function heroSprite(id = 'arthur', frame = 0): HTMLCanvasElement {
+  const f = frame & 3;
+  return cache(`hero:${id}:${f}`, () => heroCanvas(id, f));
 }
 
-export function soldierSprite(kind: 'barracks' | 'guardian', level: number, spec: string | null): HTMLCanvasElement {
-  return cache(`soldier:${kind}:${level}:${spec ?? ''}`, () => troopSprite(kind, level, spec));
+export function soldierSprite(kind: 'barracks' | 'guardian', level: number, spec: string | null, frame = 0): HTMLCanvasElement {
+  const f = frame & 3;
+  return cache(`soldier:${kind}:${level}:${spec ?? ''}:${f}`, () => troopSprite(kind, level, spec, f));
 }
 
 export function towerSprite(towerId: TowerId, level: number, spec: string | null): HTMLCanvasElement {
