@@ -9,6 +9,8 @@ import { ENEMY_MAP } from '../src/data/enemies';
 import { getTowerStats, TOWER_MAP } from '../src/data/towers';
 import { TRIALS, TRIAL_LEVEL_MAP, TRIAL_LEVELS } from '../src/data/modes';
 import { loadSave, migrateSave } from '../src/core/save';
+import { ACHIEVEMENTS, ACHIEVEMENT_MAP, evaluateAchievements } from '../src/data/achievements';
+import { ART_ICON_KEYS } from '../src/ui/achArt';
 
 function freshBattle(levelId = 'l1'): Battle {
   const lv = LEVELS.find((l) => l.id === levelId)!;
@@ -304,5 +306,30 @@ describe('V2.0 trial modes (余烬试炼)', () => {
     // new tower family metadata
     expect(TOWER_MAP.frost.specs.map((s) => s.id)).toEqual(['glacier', 'shard']);
     expect(TOWER_MAP.banner.specs.map((s) => s.id)).toEqual(['warbanner', 'sanctum']);
+  });
+  it('V2.1: every achievement & trial has bespoke pixel-badge art and trial achievements unlock from records', () => {
+    const keys = new Set(ART_ICON_KEYS);
+    for (const a of ACHIEVEMENTS) expect(keys.has(a.icon), `achievement icon art: ${a.id} (${a.icon})`).toBe(true);
+    for (const t of TRIALS) expect(keys.has(t.emblem), `trial emblem art: ${t.id} (${t.emblem})`).toBe(true);
+    const s = loadSave({ getItem: () => null, setItem: () => {} } as unknown as Storage);
+    // failing early waves only records progress, never unlocks the trial badges
+    s.trials.trial_bog = { bestWave: 11, cleared: false, bestTime: 0, runs: 1 };
+    evaluateAchievements(s);
+    expect(s.achievements.a_trial_first).toBeFalsy();
+    expect(s.achievements.a_trial_waves).toBeFalsy();
+    expect(s.achievements.a_trial_bog).toBeFalsy();
+    s.trials.trial_bog.bestWave = 12;
+    evaluateAchievements(s);
+    expect(s.achievements.a_trial_waves).toBeTruthy();
+    expect(s.achievements.a_trial_bog).toBeFalsy();
+    s.trials.trial_bog = { bestWave: 24, cleared: true, bestTime: 400, runs: 2 };
+    s.trials.trial_astral = { bestWave: 24, cleared: true, bestTime: 430, runs: 1 };
+    s.trials.trial_bossrush = { bestWave: 15, cleared: true, bestTime: 520, runs: 1 };
+    evaluateAchievements(s);
+    for (const id of ['a_trial_first', 'a_trial_bog', 'a_trial_astral', 'a_trial_bossrush', 'a_trial_triple']) {
+      expect(s.achievements[id], `trial achievement ${id}`).toBeTruthy();
+    }
+    // the trial credit is at least as generous as before
+    expect(ACHIEVEMENT_MAP.a_trial_triple.reward).toBeGreaterThanOrEqual(ACHIEVEMENT_MAP.a_act12.reward);
   });
 });

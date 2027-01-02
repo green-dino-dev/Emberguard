@@ -1277,3 +1277,76 @@ html, body { height: 100%; overflow: hidden; }
 .trial-meta .trial-rec { color: #ffe08a; border-color: #6a5528; }
 .trial-lock { grid-column: 1; font-size: 11.5px; color: #c08a6a; margin-top: 2px; }
 .trial-go { grid-column: 2; grid-row: 1 / span 4; align-self: center; min-width: 92px; }
+
+/* ==========================================================================
+   V2.1 — 余烬之外：13 章章节条、像素成就徽章、试炼勋章与流畅动效
+   ========================================================================== */
+/* 13 chapters: 7 + 6 two-row grid (still a compact 2-row strip on every screen) */
+.chapter-chips { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-height: 580px) and (orientation: landscape) {
+  .chapter-chips { gap: 3px; }
+  .chapter-chip { gap: 3px; }
+  .chapter-chip b { font-size: 12px; }
+  .ach-grid { grid-template-columns: repeat(2, 1fr); }
+  .ach-icon { width: 26px; height: 26px; }
+  .trial-top { gap: 8px; }
+  .trial-emblem { width: 46px; height: 46px; }
+  .trial-achs { grid-template-columns: 1fr; }
+}
+
+/* pixel badges: crisp upscaled canvas art instead of single glyphs */
+.ach-icon { padding: 0; overflow: hidden; }
+.ach-icon img { width: 100%; height: 100%; display: block; image-rendering: pixelated; border-radius: 8px; }
+.ach-card.on .ach-icon img { filter: drop-shadow(0 0 4px rgba(255, 190, 90, 0.55)); }
+.ach-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ach-tag { font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: 1px; padding: 0 5px; border-radius: 6px; line-height: 15px; border: 1px solid #4a3656; color: #b8a89a; background: #1b1224; }
+.ach-tag.tag-trial { color: #8fe6e0; border-color: #2f7a82; background: rgba(47, 122, 130, 0.16); }
+.ach-tag.tag-beyond { color: #d8e08a; border-color: #7a8a3a; background: rgba(122, 138, 58, 0.16); }
+
+/* trial cards with pixel emblem + trial-specific achievements */
+.trial-top { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 11px; }
+.trial-topinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.trial-emblem { width: 58px; height: 58px; flex: none; border-radius: 10px; border: 1.5px solid var(--tr-acc, #ffd76a); background: radial-gradient(circle at 50% 40%, #2a2038, #120c1a 78%); display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), inset 0 0 12px rgba(0, 0, 0, 0.5); }
+.trial-emblem-img { width: 52px; height: 52px; display: block; image-rendering: pixelated; }
+.trial-emblem-img.dim { filter: saturate(0.45) brightness(0.8); }
+.trial-ach-head { grid-column: 1; font-size: 10.5px; letter-spacing: 2px; color: var(--tr-acc, #ffd76a); margin-top: 3px; }
+.trial-achs { grid-column: 1; display: flex; flex-wrap: wrap; gap: 5px; }
+.trial-ach { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 8px; border: 1px solid #3f3048; background: #140d1c; max-width: 100%; }
+.trial-ach img { width: 26px; height: 26px; flex: none; image-rendering: pixelated; border-radius: 6px; filter: grayscale(1) brightness(0.72); }
+.trial-ach.on { border-color: var(--tr-acc, #ffd76a); background: linear-gradient(100deg, rgba(242, 200, 75, 0.12), #1b1224); }
+.trial-ach.on img { filter: none; }
+.trial-ach span { display: flex; flex-direction: column; min-width: 0; }
+.trial-ach b { font-size: 11.5px; color: var(--parch, #f0e4cc); line-height: 1.25; }
+.trial-ach small { font-size: 10px; color: #9a8aa6; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+.trial-ach.on small { color: #ffe08a; }
+.trial-go { grid-column: 2; grid-row: 2 / span 4; align-self: center; min-width: 92px; }
+.trial-tally { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--parch-dim, #b8a89a); }
+.trial-tally-bar { flex: 1; height: 7px; border-radius: 4px; background: #241830; overflow: hidden; border: 1px solid #3f3048; }
+.trial-tally-bar b { display: block; height: 100%; background: linear-gradient(90deg, #f2a93b, #ffe9a0); transition: width 0.35s ease; }
+.trial-tally small { color: #ffe08a; font-weight: 800; }
+
+/* cutscene polish: line fade-in, keyboard hint, gentle controls */
+@keyframes storyLineIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.story-linebox.story-enter { animation: storyLineIn 0.22s ease-out both; }
+.story-enter .story-text { animation: storyLineIn 0.28s 0.04s ease-out both; }
+.story-keyhint { font-size: 10.5px; color: #8a7a96; letter-spacing: 0.5px; white-space: nowrap; }
+.story-controls .btn { transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease; }
+.story-controls .btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+.story-controls .btn:disabled { opacity: 0.4; }
+@media (max-height: 580px) and (orientation: landscape) {
+  .story-keyhint { display: none; }
+}
+
+/* modals & panels: soft entrance (never replays per cutscene line) */
+@keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+#modal-root .overlay { animation: overlayIn 0.16s ease-out both; }
+#modal-root .modal:not(.story-modal) { animation: modalIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.08) both; }
+.result-panel { animation: modalIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes radialIn { from { opacity: 0; transform: translate(-50%, -50%) scale(0.72); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.radial-item { animation: radialIn 0.16s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  #modal-root .overlay, #modal-root .modal, .result-panel, .radial-item,
+  .story-linebox.story-enter, .story-enter .story-text { animation: none !important; }
+}

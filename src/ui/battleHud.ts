@@ -69,6 +69,8 @@ export interface ResultInfo {
   /** V1.4 · l18 cleared: the long night ends — show the "first light" ribbon (part 1 of 2) */
   midFinale: boolean;
   /** V1.5 · l36 cleared: the far-fire saga ends — show the "远火长明" ribbon */
+  farFinale: boolean;
+  /** V2.1 · l39 cleared: the story beyond the embers ends — show the "余烬之外" ribbon */
   finale: boolean;
   /** V2.0 trial runs (endless / boss rush) */
   trial?: { name: string; cleared: boolean; bestWave: number; total: number } | null;
@@ -797,7 +799,7 @@ export class BattleHud {
       ['守备之火（左上）', '敌人走到终点会扣生命，归零即战败'],
       ['金币（左上）', '建塔、升级、专精都要花金币；击杀与提前开波获得'],
       ['波次 / 提前开波', '点「提前开波」立刻召唤下一波，额外奖励金币'],
-      ['＋ 石台', '点击空石台 → 环形菜单选择 4 种防御塔'],
+      ['＋ 石台', '点击空石台 → 环形菜单选择 6 种防御塔'],
       ['已建防御塔', '点击 → 升级（4 级）→ 二选一专精 / 出售返还 70%（需二次确认，5 秒内可撤销）'],
       ['英雄卡（左下）', '点卡片再点地面移动英雄；直接点地面也能指挥'],
       ['Q 英雄技能', '当前英雄的范围技能（Q）：伤害、控制与回血'],
@@ -885,6 +887,8 @@ export class BattleHud {
         : `⚔ 试炼止步 · ${info.trial.name} — 已到 ${info.trial.bestWave}/${info.trial.total} 波，再战一次？` }));
     }
     if (info.victory && info.finale) {
+      panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 余烬之外 · 十三簇火尽数点亮 — 返回世界地图，迎接「余烬之外」' }));
+    } else if (info.victory && info.farFinale) {
       panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 远火长明 · 六座远火尽数重燃 — 返回世界地图，迎接「远火长明」' }));
     } else if (info.victory && info.midFinale) {
       panel.append(h('div', { class: 'result-finale', attrs: { 'data-testid': 'result-finale' }, text: '✦ 长夜已尽 · 火已归还人间 — 迎接「第一缕晨光」，远方的钟声已经响起' }));

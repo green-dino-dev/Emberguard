@@ -4,7 +4,7 @@ import { HEROES, isHeroUnlocked } from './heroes';
 import { loreProgress } from './lore';
 
 // ---------------------------------------------------------------------------
-// 圣物阁 (V1.5) — 24 collectible relics. Pure collection: each relic is a
+// 圣物阁 (V1.5–V2.1) — 27 collectible relics. Pure collection: each relic is a
 // memento of a place, a foe or a milestone, and grants no combat stats so the
 // balance of the campaign is untouched and saves stay small.
 // ---------------------------------------------------------------------------
@@ -153,11 +153,30 @@ export const RELICS: RelicDef[] = [
     desc: '阿丝特拉不是要熄灭火，她只是太冷了，想把所有的火抱在怀里取暖。最后一点余烬从她掌心落下，落进你的手里，是温的。',
     unlocked: (s) => cleared(s, 'l36'),
   },
+  // ------------------------------------------------- 第十三章 · 余烬泽野 (3)
+  {
+    id: 'r_mire_fang', name: '雾沼獠牙', title: '泽野的赠礼', rarity: 'common',
+    glyph: '獠', tint: '#b7c76a', how: '通关「雾沼浅滩」',
+    desc: '泥沼獠牙脱落的一枚弯牙，根部还缠着湿漉漉的雾苔。它追着光跑了一辈子，最后停在你脚边——泽野的东西，其实都只是想去有光的地方。',
+    unlocked: (s) => cleared(s, 'l37'),
+  },
+  {
+    id: 'r_mire_flag', name: '守旗人的破旗', title: '雾里的铁与回声', rarity: 'rare',
+    glyph: '旗', tint: '#e8944a', how: '通关「回声泥沼」',
+    desc: '一面被泥水泡得发黑的旧旗，旗角绣着早已认不出的徽记。守旗人举着它，不是为了号令谁，只是怕雾里的同伴找不到回来的路。',
+    unlocked: (s) => cleared(s, 'l38'),
+  },
+  {
+    id: 'r_morga_echo', name: '喉中的余音', title: '被听见的那一句话', rarity: 'legendary',
+    glyph: '响', tint: '#ffd27a', how: '击败「回响之喉·墨迦」',
+    desc: '裂谷深处的白雾散尽后，泥水里浮起一枚温热的石子。贴在耳边，听见的不是千万个声音，只有一句很轻的「说完了」——像一盏灯，终于被人看见。',
+    unlocked: (s) => cleared(s, 'l39'),
+  },
   // --------------------------------------------------------- 里程碑 (6) -----
   {
     id: 'r_farfire', name: '远火灯芯', title: '六座远火已燃', rarity: 'legendary',
-    glyph: '芯', tint: '#ffcf5a', how: '通关全部 36 关',
-    desc: '六座远火的光被拧成一根灯芯。它不灭，也不烫手——只是安静地亮着，提醒你：世界这么大，每一处都有人在点灯。',
+    glyph: '芯', tint: '#ffcf5a', how: '通关全部 39 关',
+    desc: '远火的光被拧成一根灯芯。它不灭，也不烫手——只是安静地亮着，提醒你：世界这么大，每一处都有人在点灯。',
     unlocked: (s) => allLevelsCleared(s),
   },
   {
@@ -168,8 +187,8 @@ export const RELICS: RelicDef[] = [
   },
   {
     id: 'r_perfect', name: '无瑕星徽', title: '一星不落', rarity: 'legendary',
-    glyph: '星', tint: '#ffe980', how: '在普通难度下集齐全部 108 颗星',
-    desc: '一百零八颗星，一颗不少。它不挂在任何人的胸前，而是悬在圣物阁最高处，照着每一盏你亲手点过的灯。',
+    glyph: '星', tint: '#ffe980', how: '在普通难度下集齐全部 117 颗星',
+    desc: '一百一十七颗星，一颗不少。它不挂在任何人的胸前，而是悬在圣物阁最高处，照着每一盏你亲手点过的灯。',
     unlocked: (s) => totalNormalStars(s) >= 108,
   },
   {
@@ -180,15 +199,15 @@ export const RELICS: RelicDef[] = [
   },
   {
     id: 'r_bestiary', name: '万怪图录', title: '走遍远土的眼睛', rarity: 'epic',
-    glyph: '录', tint: '#9fe0a0', how: '怪物图鉴收录全部 48 种敌人',
-    desc: '从哥布林到蚀星之母，四十八种敌人的名字与弱点被一笔一画记了下来。图录的最后一页是空白的——留给还没遇见的东西。',
-    unlocked: (s) => s.codex.length >= 48,
+    glyph: '录', tint: '#9fe0a0', how: '怪物图鉴收录全部 63 种敌人',
+    desc: '从哥布林到回响之喉，六十三种敌人的名字与弱点被一笔一画记了下来。图录的最后一页是空白的——留给还没遇见的东西。',
+    unlocked: (s) => s.codex.length >= 63,
   },
   {
-    id: 'r_chronicle', name: '编年史全卷', title: '十二卷的尽头', rarity: 'epic',
-    glyph: '卷', tint: '#f2d08a', how: '世界编年史收录 45 条记载',
-    desc: '十二卷章节、世界、人物与秘辛汇成的厚册。翻到最后一页，你会发现最后一句话和第一页一模一样：火由人点，人为火守。',
-    unlocked: (s) => loreProgress(s).got >= 45,
+    id: 'r_chronicle', name: '编年史全卷', title: '十三卷的尽头', rarity: 'epic',
+    glyph: '卷', tint: '#f2d08a', how: '世界编年史收录 50 条记载',
+    desc: '十三卷章节、世界、人物与秘辛汇成的厚册。翻到最后一页，你会发现最后一句话和第一页一模一样：火由人点，人为火守。',
+    unlocked: (s) => loreProgress(s).got >= 50,
   },
 ];
 

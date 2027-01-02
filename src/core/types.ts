@@ -7,7 +7,7 @@ export type TowerId = 'archer' | 'barracks' | 'mage' | 'artillery' | 'frost' | '
 export type TowerKind = TowerId;
 export type RegionId =
   | 'verdant' | 'frostforge' | 'ember' | 'dragonpeak' | 'crown' | 'longnight'
-  | 'tide' | 'dune' | 'glacier' | 'crystal' | 'sky' | 'astral';
+  | 'tide' | 'dune' | 'glacier' | 'crystal' | 'sky' | 'astral' | 'mire';
 export type Difficulty = 'normal' | 'hard';
 export type ThemeId =
   | 'meadow' | 'autumn' | 'swamp' | 'snow' | 'forge' | 'ice' | 'ash' | 'lava' | 'citadel' | 'storm'

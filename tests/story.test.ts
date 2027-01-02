@@ -26,12 +26,13 @@ describe('story campaign (V1.5)', () => {
     { region: 'crystal', levels: ['l28', 'l29', 'l30'], cutscenes: ['cs_act11'] },
     { region: 'sky', levels: ['l31', 'l32', 'l33'], cutscenes: ['cs_act12'] },
     { region: 'astral', levels: ['l34', 'l35', 'l36'], cutscenes: ['cs_finale2'] },
+    { region: 'mire', levels: ['l37', 'l38', 'l39'], cutscenes: ['cs_act13'] },
   ];
   const chapterOrder: [string, string[]][] = chapters.flatMap((c) => c.cutscenes.map((id) => [id, c.levels] as [string, string[]]));
 
-  it('every chapter is a complete 3-level arc: 12 regions x 3 levels = 36, and 13 cutscenes in order', () => {
-    expect(REGIONS.length).toBe(12);
-    expect(LEVELS.length).toBe(36);
+  it('every chapter is a complete 3-level arc: 13 regions x 3 levels = 39, and 14 cutscenes in order', () => {
+    expect(REGIONS.length).toBe(13);
+    expect(LEVELS.length).toBe(39);
     expect(CUTSCENES.map((c) => c.id)).toEqual(chapterOrder.map(([id]) => id));
     for (const [id, levels] of chapterOrder) {
       const c = CUTSCENE_MAP[id];
@@ -48,6 +49,11 @@ describe('story campaign (V1.5)', () => {
     expect(CUTSCENE_MAP.cs_finale2.chapter).toBe('终章');
     expect(CUTSCENE_MAP.cs_finale2.title).toBe('远火长明');
     expect(CUTSCENE_MAP.cs_finale2.lines.length).toBe(9);
+    // V2.1 epilogue: 余烬之外 closes the third act after the Ember Marsh
+    expect(CUTSCENE_MAP.cs_act13.chapter).toBe('第十三章');
+    expect(CUTSCENE_MAP.cs_act13.title).toBe('余烬之外');
+    expect(CUTSCENE_MAP.cs_act13.lines.length).toBeGreaterThanOrEqual(10);
+    expect(CUTSCENE_MAP.cs_act13.when((() => { const s = defaultSave(); for (const l of LEVELS.filter((x) => x.region === 'mire')) clearLevel(s, l.id); return s; })())).toBe(true);
   });
 
   it('the story chain fires in order as each region is cleared, and never twice', () => {
@@ -97,8 +103,8 @@ describe('story campaign (V1.5)', () => {
     }
   });
 
-  it('the chronicle has 60 entries in 4 volumes and starts with 2 known entries', () => {
-    expect(LORE.length).toBe(60);
+  it('the chronicle has 66 entries in 4 volumes and starts with 2 known entries', () => {
+    expect(LORE.length).toBe(66);
     expect(LORE_CATEGORIES.map((c) => c.id)).toEqual(['chapter', 'world', 'figure', 'secret']);
     const save = defaultSave();
     expect(unlockedLore(save).length).toBe(2);

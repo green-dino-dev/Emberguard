@@ -343,8 +343,8 @@ describe('progression rules', () => {
   });
 
   it('region metadata covers all levels', () => {
-    expect(REGIONS.length).toBe(12);
-    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight', 'tide', 'dune', 'glacier', 'crystal', 'sky', 'astral']);
+    expect(REGIONS.length).toBe(13);
+    expect(REGIONS.map((r) => r.id)).toEqual(['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight', 'tide', 'dune', 'glacier', 'crystal', 'sky', 'astral', 'mire']);
     const all = new Set(LEVELS.map((l) => l.id));
     for (const reg of REGIONS) {
       expect(reg.unlockAfter === null || all.has(LEVELS.find((l) => l.region === reg.unlockAfter)!.id)).toBe(true);
@@ -367,6 +367,13 @@ describe('progression rules', () => {
     expect(isLevelUnlocked('l22', firstEighteen)).toBe(false);
     expect(isLevelUnlocked('l36', new Set(LEVELS.slice(0, 35).map((l) => l.id)))).toBe(true);
     expect(isRegionUnlocked('astral', new Set(LEVELS.slice(0, 33).map((l) => l.id)))).toBe(true);
+    // V2.1 third act: 余烬泽野 unlocks after the astral chapter, one level at a time
+    const first36 = new Set(LEVELS.slice(0, 36).map((l) => l.id));
+    expect(isRegionUnlocked('mire', first36)).toBe(true);
+    expect(isRegionUnlocked('mire', new Set(LEVELS.slice(0, 35).map((l) => l.id)))).toBe(false);
+    expect(isLevelUnlocked('l37', first36)).toBe(true);
+    expect(isLevelUnlocked('l38', first36)).toBe(false);
+    expect(isLevelUnlocked('l39', new Set([...first36, 'l37', 'l38']))).toBe(true);
     for (const l of LEVELS) expect(isLevelUnlocked(l.id, all)).toBe(true);
   });
 });
@@ -491,9 +498,9 @@ describe('content integrity (V1.0 checklist)', () => {
     for (const e of ENEMIES) expect(e.id).toMatch(/^[a-z_0-9]+$/);
   });
 
-  it('has 12 regions, 36 levels with 8-15 waves each, multi-path maps and enough build spots', () => {
-    expect(LEVELS.length).toBe(36);
-    expect(REGIONS.length).toBe(12);
+  it('has 13 regions, 39 levels with 8-15 waves each, multi-path maps and enough build spots', () => {
+    expect(LEVELS.length).toBe(39);
+    expect(REGIONS.length).toBe(13);
     for (const reg of REGIONS) expect(LEVELS.filter((l) => l.region === reg.id).length).toBe(3);
     expect(LEVELS.map((l) => l.index)).toEqual(LEVELS.map((_, i) => i));
     let multiPath = 0;
@@ -529,6 +536,15 @@ describe('content integrity (V1.0 checklist)', () => {
     expect(finaleBosses).toBe(2);
     const farFinaleBosses = LEVEL_MAP.l36.waves.filter((wv) => wv.groups.some((g) => g.type === 'boss12')).length;
     expect(farFinaleBosses).toBe(2);
+    // V2.1 third-act finale fields 回声之喉·墨迦 in two consecutive waves too
+    const beyondFinaleBosses = LEVEL_MAP.l39.waves.filter((wv) => wv.groups.some((g) => g.type === 'boss13')).length;
+    expect(beyondFinaleBosses).toBe(2);
+    for (const id of ['l37', 'l38', 'l39']) {
+      const lv = LEVEL_MAP[id];
+      expect(lv.region).toBe('mire');
+      expect(lv.theme).toBe('swamp');
+      expect(lv.map.spots.length).toBeGreaterThanOrEqual(12);
+    }
   });
 
   it('hard mode adds pressure without breaking wave previews', () => {
@@ -597,20 +613,25 @@ describe('content integrity (V1.0 checklist)', () => {
     }
   });
 
-  it('has 48 achievements with positive rewards', () => {
-    expect(ACHIEVEMENTS.length).toBe(48);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(48);
+  it('has 57 achievements with positive rewards, including trial badges', () => {
+    expect(ACHIEVEMENTS.length).toBe(57);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(57);
     for (const a of ACHIEVEMENTS) expect(a.reward).toBeGreaterThan(0);
     for (const id of ['a_companions', 'a_hero_max', 'a_lore', 'a_act5', 'a_act6', 'a_veteran', 'a_iron',
-      'a_act7', 'a_act8', 'a_act9', 'a_act10', 'a_act11', 'a_act12', 'a_relic1', 'a_relic2', 'a_relic3', 'a_relic_all', 'a_hard_all', 'a_codex3', 'a_lore4']) {
+      'a_act7', 'a_act8', 'a_act9', 'a_act10', 'a_act11', 'a_act12', 'a_relic1', 'a_relic2', 'a_relic3', 'a_relic_all', 'a_hard_all', 'a_codex3', 'a_lore4',
+      'a_act13', 'a_mire_boss', 'a_beyond_all', 'a_trial_first', 'a_trial_bog', 'a_trial_astral', 'a_trial_bossrush', 'a_trial_waves', 'a_trial_triple']) {
       expect(ACHIEVEMENT_MAP[id], `missing achievement ${id}`).toBeTruthy();
+    }
+    // every trial carries its own achievement badge
+    for (const tid of ['trial_bog', 'trial_astral', 'trial_bossrush']) {
+      expect(ACHIEVEMENTS.some((a) => a.trialId === tid), `trial badge for ${tid}`).toBe(true);
     }
   });
 
-  it('collects the 60-entry world chronicle across four sections as the campaign advances', () => {
-    expect(LORE.length).toBe(60);
+  it('collects the 66-entry world chronicle across four sections as the campaign advances', () => {
+    expect(LORE.length).toBe(66);
     expect(LORE_CATEGORIES.map((c) => c.id)).toEqual(['chapter', 'world', 'figure', 'secret']);
-    expect(new Set(LORE.map((e) => e.id)).size).toBe(60);
+    expect(new Set(LORE.map((e) => e.id)).size).toBe(66);
     for (const c of LORE_CATEGORIES) {
       expect(LORE.filter((e) => e.cat === c.id).length).toBeGreaterThanOrEqual(6);
       expect(c.name.length).toBeGreaterThan(0);
@@ -627,7 +648,7 @@ describe('content integrity (V1.0 checklist)', () => {
     s.levels.l1.normal = { stars: 3, bestLives: 20, cleared: true };
     expect(loreProgress(s).got).toBe(3);
     for (const l of LEVELS) s.levels[l.id].normal = { stars: 3, bestLives: 20, cleared: true };
-    expect(loreProgress(s).got).toBe(60);
+    expect(loreProgress(s).got).toBe(66);
     for (const c of LORE_CATEGORIES) {
       const p = loreProgress(s, c.id);
       expect(p.got).toBe(p.total);
@@ -635,9 +656,9 @@ describe('content integrity (V1.0 checklist)', () => {
   });
 
   it('triggers chapter cutscenes once when a region is cleared', () => {
-    expect(CUTSCENES.length).toBe(13);
+    expect(CUTSCENES.length).toBe(14);
     expect(CUTSCENES.map((c) => c.id)).toEqual(['cs_act2', 'cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale',
-      'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2']);
+      'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2', 'cs_act13']);
     for (const c of CUTSCENES) {
       expect(c.lines.length).toBeGreaterThanOrEqual(6);
       expect(c.title.length).toBeGreaterThan(0);
@@ -661,7 +682,7 @@ describe('content integrity (V1.0 checklist)', () => {
     // clearing everything makes every chapter cutscene eligible, in story order
     for (const l of LEVELS) s.levels[l.id].normal = { stars: 3, bestLives: 20, cleared: true };
     expect(eligibleCutscenes(s).map((x) => x.id)).toEqual(['cs_act3', 'cs_act4', 'cs_act5', 'cs_act6', 'cs_finale',
-      'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2']);
+      'cs_act7', 'cs_act8', 'cs_act9', 'cs_act10', 'cs_act11', 'cs_act12', 'cs_finale2', 'cs_act13']);
   });
 
   it('evaluates achievements once and grants rewards', () => {

@@ -386,6 +386,14 @@ class Game implements BattleHost, UIApi {
     }
   }
 
+  retreatStory(): void {
+    const c = this.storyId ? CUTSCENE_MAP[this.storyId] : null;
+    if (!c || this.storyLine <= 0) return;
+    this.storyLine -= 1;
+    audio.play('page');
+    this.renderModal();
+  }
+
   skipStory(): void {
     if (!this.storyId) {
       this.modal = null;
@@ -831,12 +839,26 @@ class Game implements BattleHost, UIApi {
   private onKeyDown(e: KeyboardEvent): void {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    if (e.code === 'Escape') {
-      if (this.modal === 'story') {
+    // V2.1: visual-novel keyboard controls for cutscenes (space / enter / arrows)
+    if (this.modal === 'story') {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight' || e.code === 'PageDown') {
+        this.advanceStory();
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'ArrowLeft' || e.code === 'Backspace' || e.code === 'PageUp') {
+        this.retreatStory();
+        e.preventDefault();
+        return;
+      }
+      if (e.code === 'Escape') {
         this.skipStory();
         e.preventDefault();
         return;
       }
+      return;
+    }
+    if (e.code === 'Escape') {
       if (this.modal) {
         this.closeModal();
         e.preventDefault();
@@ -1160,7 +1182,7 @@ class Game implements BattleHost, UIApi {
       lives: b.lives, maxLives: b.maxLives, time: b.time, kingdomGold, heroXp, heroName: heroDef.name, heroLevelBefore, heroLevelAfter,
       newAchievements: newAch.map((id) => ({ name: ACHIEVEMENT_MAP[id].name, desc: ACHIEVEMENT_MAP[id].desc, reward: ACHIEVEMENT_MAP[id].reward })),
       newRelics: newRelics.map((id) => ({ name: RELIC_MAP[id].name, title: RELIC_MAP[id].title })),
-      nextLevelId, firstClear, midFinale: !isTrial && victory && lv.id === 'l18', finale: !isTrial && victory && lv.id === 'l36',
+      nextLevelId, firstClear, midFinale: !isTrial && victory && lv.id === 'l18', farFinale: !isTrial && victory && lv.id === 'l36', finale: !isTrial && victory && lv.id === 'l39',
       trial: trialInfo,
     };
     this.resultInfo = info;

@@ -1023,7 +1023,91 @@ story: [
       w([g('boss12', 1, 1, 2, 0), g('starling', 6, 0.6, 4, 0), g('voidpriest', 2, 2.3, 6, 0), g('meteorite', 2, 2.1, 8, 1)], { boss: true, hint: '终局：蚀星之母·阿丝特拉 · 护甲 16 / 魔抗 55%，半血狂暴' }),
     ],
   },
+  // ======================================================== ACT XIII · 余烬泽野
+  {
+    id: 'l37', index: 36, region: 'mire', name: '雾沼浅滩', subtitle: '第三十七战 · 雾里的钟',
+    desc: '十二座远火重燃后的第七个清晨，星碑最末一块空白处渗出了雾。雾水顺着星穹的裂缝淌下，在旧战场低处积成一片沼泽。泥沼之下有东西在动——它们不举旗、不列阵，只追着光跑。',
+    story: [
+      { text: '星碑上的雾还没散，脚下的水已经漫过了靴面。' },
+      { who: '卡珊', text: '星轨又变了。不是十二颗，是……十三颗。多出来的那一颗，平时看不见。' },
+      { who: '亚瑟', text: '它在哪儿？' },
+      { who: '卡珊', text: '就在我们脚下。或者说，在星碑上那句话里——「余烬之外」。' },
+      { who: '塞拉', text: '星碑照得见星，照不见火。余烬……是火烧过之后剩下的东西。这片沼泽，是被初火遗忘的余烬堆成的。' },
+    ],
+    theme: 'swamp', map: MAPS.m37, startGold: 980, lives: 20, prepTime: 20, rewardBase: 88, rewardStep: 11, rewardGold: 760,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '雾沼潜影会在雾里隐去身形，防御塔锁不住它——用霜语塔的溅射、英雄与陨星审判逼它现形。优先点掉举着破旗的守旗人，周围敌人少了 30% 减伤才打得动。',
+    waves: [
+      w([g('mirefang', 10, 0.62), g('bomber', 4, 1.0, 4)]),
+      w([g('mirefang', 12, 0.56), g('bogshade', 4, 1.1, 3)]),
+      w([g('bogwarden', 2, 2.4, 0), g('mirefang', 10, 0.58, 2), g('bogshade', 4, 1.0, 6)]),
+      w([g('mirepriest', 2, 2.2, 0), g('bogwarden', 2, 2.4, 1), g('mirefang', 12, 0.52, 3), g('bomber', 5, 0.9, 7)]),
+      w([g('bogshade', 7, 0.8, 0), g('mirefang', 14, 0.48, 2), g('bomber', 6, 0.85, 6)]),
+      w([g('bogwarden', 3, 2.2, 0), g('mirepriest', 2, 2.2, 2), g('mirefang', 14, 0.46, 2), g('bogshade', 5, 0.9, 7)]),
+      w([g('bomber', 10, 0.6, 0), g('mirefang', 12, 0.46, 2), g('bogshade', 6, 0.8, 5), g('mirepriest', 2, 2.2, 8)]),
+      w([g('bogwarden', 3, 2.0, 0), g('mirepriest', 3, 2.0, 1), g('bogshade', 7, 0.75, 3), g('mirefang', 16, 0.42, 4)]),
+      w([g('mirefang', 18, 0.4, 0), g('bogwarden', 4, 1.9, 2), g('bogshade', 8, 0.7, 4), g('bomber', 8, 0.7, 8), g('mirepriest', 2, 2.0, 10)]),
+      w([g('bogwarden', 4, 1.8, 0), g('mirepriest', 3, 1.9, 1), g('bogshade', 10, 0.62, 3), g('mirefang', 20, 0.36, 4), g('bomber', 8, 0.66, 9)], { hint: '泽野的潮水：守旗人、祭司、潜影与獠牙一同涌来' }),
+    ],
+  },
+  {
+    id: 'l38', index: 37, region: 'mire', name: '回声泥沼', subtitle: '第三十八战 · 雾里的铁',
+    desc: '走进沼泽深处，雾里开始传来齿轮咬合的声音。泥水尽头，一队队发条卫兵正把腐烂的战旗插进烂泥；它们胸口没有心跳，只有一簇被强行按进黄铜里的火。',
+    story: [
+      { text: '齿轮声从雾的深处传来，咔哒、咔哒，像有谁在给整片沼泽上发条。' },
+      { who: '塞拉', text: '这不是泽野自己的东西。发条、黄铜、符文护盾……像是什么熔炉里倒出来的残骸，被沼泽的回声重新拼了起来。' },
+      { who: '莉薇娅', text: '它们胸口那点光是活的。不是火，是火被拆成了零件。' },
+      { who: '亚瑟', text: '那就把零件一件件拆回去。' },
+    ],
+    theme: 'swamp', map: MAPS.m38, startGold: 1120, lives: 20, prepTime: 20, rewardBase: 94, rewardStep: 12, rewardGold: 820,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '发条卫兵与余烬领主带着符文护盾（先破盾才能伤到本体，余烬领主的护盾还会缓慢恢复），用高攻速与法师塔集中削盾；爆破工虫死后会分裂成两只爆裂余烬，留好范围火力。',
+    waves: [
+      w([g('bogwarden', 2, 2.4, 0), g('bogshade', 4, 1.0, 2), g('mirefang', 12, 0.52, 1)]),
+      w([g('clockwork', 3, 2.0, 0), g('mirefang', 10, 0.56, 2), g('bogshade', 3, 1.0, 5)]),
+      w([g('furnaceknight', 1, 1, 1), g('clockwork', 3, 2.0, 0), g('bogwarden', 2, 2.4, 3), g('bogshade', 4, 1.0, 6)]),
+      w([g('mirepriest', 2, 2.2, 0), g('furnaceknight', 2, 2.8, 2), g('clockwork', 3, 1.9, 1), g('mirefang', 12, 0.5, 4)]),
+      w([g('bogshade', 6, 0.85, 0), g('clockwork', 4, 1.8, 2), g('bomber', 8, 0.75, 5), g('bogwarden', 2, 2.4, 8)]),
+      w([g('cinderlord', 1, 1, 2), g('furnaceknight', 2, 2.8, 0), g('clockwork', 3, 1.9, 4), g('mirepriest', 2, 2.2, 6)]),
+      w([g('bogwarden', 3, 2.2, 0), g('bogshade', 7, 0.8, 2), g('clockwork', 4, 1.8, 4), g('mirefang', 16, 0.44, 6)]),
+      w([g('cinderlord', 2, 2.4, 0), g('furnaceknight', 2, 2.8, 2), g('bogshade', 6, 0.85, 5), g('bomber', 9, 0.7, 8)]),
+      w([g('bogwarden', 4, 2.0, 0), g('mirepriest', 3, 2.0, 1), g('clockwork', 5, 1.7, 3), g('bogshade', 8, 0.75, 6)]),
+      w([g('cinderlord', 2, 2.2, 0), g('furnaceknight', 3, 2.6, 2), g('mirepriest', 2, 2.0, 4), g('bogshade', 8, 0.72, 6), g('mirefang', 16, 0.42, 8)]),
+      w([g('bogwarden', 4, 1.9, 0), g('mirepriest', 3, 1.9, 1), g('cinderlord', 2, 2.2, 3), g('furnaceknight', 3, 2.6, 4), g('bogshade', 10, 0.65, 6), g('bomber', 10, 0.62, 9)], { hint: '雾里的铁流：双层护盾与守旗光环叠在一起，先破盾、再清旗' }),
+    ],
+  },
+  {
+    id: 'l39', index: 38, region: 'mire', name: '回声之喉', subtitle: '第三十九战 · 余烬之外',
+    desc: '沼泽的尽头是一道向下张开的裂谷，泥水倒流进谷底，无数个声音从那里一起呼出白雾——回响之喉·墨迦。它不是一个人，也不是一头兽，是成千上万个没走出泽野的人叠在一起的那一口气。',
+    story: [
+      { text: '泥水在这里倒流。雾从谷底涌上来，带着千万个人同时开口的重量。' },
+      { who: '墨迦', text: '……听……见……了……吗……' },
+      { who: '卡珊', text: '它在说话。不——是他们在说话。那些被泽野吞掉的人，都还在里面。' },
+      { who: '莉薇娅', text: '它不是要把我们拖下去。它只是想让外面的人，听一听。' },
+      { who: '亚瑟', text: '那就听。听完，再告诉他们：火已经点起来了，不用再喊了。' },
+    ],
+    theme: 'swamp', map: MAPS.m39, startGold: 1320, lives: 20, prepTime: 20, rewardBase: 98, rewardStep: 12, rewardGold: 980,
+    hard: { hpMult: 1.26, dmgMult: 1.14, goldMult: 0.95, speedMult: 1.02 },
+    tip: '墨迦带 2500 点符文护盾，会震地眩晕防线并召唤会隐身的雾沼潜影。两路敌人都会汇入东侧出口：用兵营与圣火援军顶住前线，把陨星审判与真实伤害技能留给破盾后的爆发。',
+    waves: [
+      w([g('bogshade', 5, 0.9, 0), g('mirefang', 12, 0.52, 2)]),
+      w([g('clockwork', 3, 1.9, 0), g('bogshade', 5, 0.9, 3), g('mirefang', 10, 0.54, 5)]),
+      w([g('bogwarden', 3, 2.2, 0), g('mirepriest', 2, 2.2, 1), g('bogshade', 5, 0.9, 3), g('bomber', 8, 0.75, 6)]),
+      w([g('furnaceknight', 2, 2.8, 1), g('cinderlord', 1, 1, 3), g('clockwork', 2, 1.9, 0), g('bogshade', 4, 0.95, 5)]),
+      w([g('bogwarden', 3, 2.0, 0), g('bogshade', 6, 0.82, 2), g('mirepriest', 2, 2.0, 4), g('mirefang', 14, 0.46, 3)]),
+      w([g('cinderlord', 2, 2.4, 0), g('furnaceknight', 2, 2.7, 2), g('clockwork', 3, 1.8, 4), g('bomber', 10, 0.64, 7)]),
+      w([g('bogwarden', 4, 1.9, 0), g('mirepriest', 3, 1.9, 1), g('bogshade', 8, 0.75, 3), g('clockwork', 4, 1.7, 5)]),
+      w([g('furnaceknight', 3, 2.5, 0), g('cinderlord', 2, 2.2, 2), g('bogshade', 6, 0.8, 5), g('mirefang', 16, 0.42, 7)]),
+      w([g('bogwarden', 4, 1.8, 0), g('mirepriest', 3, 1.9, 1), g('bogshade', 9, 0.68, 3), g('bomber', 10, 0.6, 6), g('clockwork', 4, 1.7, 8)]),
+      w([g('cinderlord', 2, 2.2, 0), g('furnaceknight', 3, 2.4, 2), g('bogwarden', 3, 1.9, 4), g('mirepriest', 2, 2.0, 5), g('bogshade', 8, 0.7, 6)], { hint: '裂谷的呼吸越来越重——墨迦快要醒了' }),
+      w([g('boss13', 1, 1, 2.5, 0, 0.5), g('bogshade', 6, 0.8, 4), g('mirefang', 14, 0.44, 6), g('bogwarden', 2, 2.0, 8)], { boss: true, hint: '回响之喉的投影：只有本体一半的力量' }),
+      w([g('boss13', 1, 1, 2.5, 0), g('bogshade', 8, 0.72, 4), g('bogwarden', 3, 2.0, 6), g('mirepriest', 2, 2.0, 8), g('cinderlord', 1, 1, 10)], { boss: true, hint: '终局：回响之喉·墨迦 · 护甲 14 / 魔抗 50% · 2500 符文护盾，半血狂暴' }),
+    ],
+  },
 ];
+
+// Act XIII tuning (V2.1): 余烬泽野的波次血量倍率（首领数值在 enemies.ts 直接调）
+const BEYOND_HP: Record<string, number> = { l37: 0.95, l38: 0.9, l39: 0.78 };
 
 // Act VII–XII tuning (V1.5): 远火篇的波次血量倍率（首领数值在 ENEMIES.ts 直接调）
 const FAR_HP: Record<string, number> = {
@@ -1034,7 +1118,7 @@ const FAR_HP: Record<string, number> = {
   l31: 0.9, l32: 0.85, l33: 0.86,
   l34: 0.85, l35: 0.96, l36: 0.78,
 };
-const NEW_BOSSES = new Set(['boss7', 'boss8', 'boss9', 'boss10', 'boss11', 'boss12']);
+const NEW_BOSSES = new Set(['boss7', 'boss8', 'boss9', 'boss10', 'boss11', 'boss12', 'boss13']);
 
 // Act IV tuning: the dragonpeak garrison is battle-hardened (wave HP scales up per level;
 // the final elder dragon is tuned directly in ENEMIES). Keeps normal winnable with an 8-tower
@@ -1044,7 +1128,7 @@ const DRAGONPEAK_HP: Record<string, number> = { l10: 1.4, l11: 1.35, l12: 1.05 }
 // tuned as a block (bosses are tuned directly in ENEMIES.ts).
 const LATE_HP: Record<string, number> = { l13: 1.7, l14: 1.3, l15: 1.4, l16: 1.15, l17: 0.85, l18: 1.0 };
 for (const l of LEVELS) {
-  const m = DRAGONPEAK_HP[l.id] ?? LATE_HP[l.id] ?? FAR_HP[l.id];
+  const m = DRAGONPEAK_HP[l.id] ?? LATE_HP[l.id] ?? FAR_HP[l.id] ?? BEYOND_HP[l.id];
   if (!m) continue;
   for (const wv of l.waves) for (const grp of wv.groups) {
     if (grp.type === 'boss4' || grp.type === 'boss5' || grp.type === 'boss6' || NEW_BOSSES.has(grp.type)) continue;
@@ -1112,6 +1196,10 @@ export function autoHardExtra(level: LevelDef, waveIdx: number): SpawnGroup[] {
       return waveIdx % 2 === 0
         ? [g('starling', 2 + k, 0.35, 2.5, 1 - p)]
         : [g('voidpriest', 1, 1.2, 2.5, p)];
+    case 'mire':
+      return waveIdx % 2 === 0
+        ? [g('bogshade', 1 + Math.floor(k / 2), 0.8, 2.5, 1 - p)]
+        : [g('bomber', 1 + k, 0.7, 2.5, p)];
   }
 }
 
@@ -1149,7 +1237,7 @@ export function waveTotalHp(level: LevelDef, waveIdx: number, difficulty: Diffic
   return Math.round(total);
 }
 
-export const REGION_ORDER: RegionId[] = ['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight', 'tide', 'dune', 'glacier', 'crystal', 'sky', 'astral'];
+export const REGION_ORDER: RegionId[] = ['verdant', 'frostforge', 'ember', 'dragonpeak', 'crown', 'longnight', 'tide', 'dune', 'glacier', 'crystal', 'sky', 'astral', 'mire'];
 export function levelsOfRegion(region: RegionId): LevelDef[] {
   return LEVELS.filter((l) => l.region === region);
 }

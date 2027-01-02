@@ -17,6 +17,7 @@ import { enemySprite, heroSprite, propSprite, spriteDataUrl } from '../render/sp
 import type { ModalKind, UIApi } from './api';
 import { artUrl } from './artUrl';
 import { hasPaintedChapter, farChapterArt } from './farArt';
+import { achIconUrl, trialEmblemUrl } from './achArt';
 
 // ---------------------------------------------------------------- helpers ---
 export function clearedNormalSet(save: SaveData): Set<string> {
@@ -28,12 +29,6 @@ export function totalStars(save: SaveData, diff: Difficulty = 'normal'): number 
   return LEVELS.reduce((n, l) => n + (save.levels[l.id]?.[diff]?.stars ?? 0), 0);
 }
 
-const ACH_GLYPH: Record<string, string> = {
-  flame: '火', shield: '盾', hammer: '锤', book: '典', skull: '骨', star: '星', sword: '剑', leaf: '叶',
-  snow: '雪', crown: '冠', meteor: '陨', guardian: '卫', hero: '骑', soldier: '兵', coin: '金', crownstar: '辉',
-  companions: '伴', scroll: '卷', night: '夜', battle: '战',
-  wave: '潮', sun: '阳', gem: '晶', cloud: '云', relic: '器',
-};
 const ENEMY_TAGS: { key: keyof EnemyDef; label: string }[] = [
   { key: 'boss', label: '首领' }, { key: 'flying', label: '飞行' }, { key: 'ranged', label: '远程' },
   { key: 'heal', label: '治疗' }, { key: 'summon', label: '召唤' }, { key: 'slam', label: '震地' }, { key: 'enrage', label: '狂暴' },
@@ -53,6 +48,8 @@ const LEVEL_ART_IDS = [
   'shardling', 'gemeye', 'boss10',
   'harpy', 'cloudknight', 'boss11',
   'starling', 'meteorite', 'boss12',
+  // V2.1 第三部 · 余烬之外：余烬泽野三战
+  'mirefang', 'clockwork', 'boss13',
 ];
 
 function levelArt(level: LevelDef): string {
@@ -90,6 +87,7 @@ export function chapterArtUrl(regionIdx: number): string {
 const STORY_ART: Record<string, number> = {
   cs_act2: 1, cs_act3: 2, cs_act4: 3, cs_act5: 4, cs_act6: 5, cs_finale: 5,
   cs_act7: 6, cs_act8: 7, cs_act9: 8, cs_act10: 9, cs_act11: 10, cs_act12: 11, cs_finale2: 11,
+  cs_act13: 12,
 };
 /** speaker → painted portrait id (heroes / old bosses) or `hero:` / `enemy:` sprite key (V1.5 cast) */
 const SPEAKER_PORTRAIT: Record<string, string> = {
@@ -98,11 +96,11 @@ const SPEAKER_PORTRAIT: Record<string, string> = {
   '弥拉': 'hero:mira', '凯尔': 'hero:kail',
   '阿比索': 'enemy:boss7', '赫普图': 'enemy:boss8', '凛霜': 'enemy:boss9',
   '棱光': 'enemy:boss10', '飓霆': 'enemy:boss11', '阿丝特拉': 'enemy:boss12',
-  '卡珊': 'enemy:starling',
+  '卡珊': 'enemy:starling', '墨迦': 'enemy:boss13',
 };
 const CHAPTER_NAMES = [
   '第一章', '第二章', '第三章', '第四章', '第五章', '第六章',
-  '第七章', '第八章', '第九章', '第十章', '第十一章', '第十二章',
+  '第七章', '第八章', '第九章', '第十章', '第十一章', '第十二章', '第十三章',
 ];
 
 // -------------------------------------------------------------- main menu ---
@@ -114,6 +112,7 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
   const hasProgress = Object.values(save.levels).some((r) => r.normal?.cleared || r.hard?.cleared) || save.stats.wins > 0;
   const nightSeen = save.seenStory.includes('cs_finale');
   const finaleSeen = save.seenStory.includes('cs_finale2');
+  const beyondSeen = save.seenStory.includes('cs_act13');
 
   screen.append(h('img', { class: 'menu-art', attrs: { src: artUrl('keyart-main.webp'), alt: '', draggable: 'false' } }));
   screen.append(h('div', { class: 'menu-shade' }));
@@ -137,11 +136,13 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
 
   const content = h('div', { class: 'menu-content' });
   const activeHeroDef = HERO_MAP[save.activeHero] ?? HERO_MAP.arthur;
-  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V1.5 远火篇' }));
+  content.append(h('div', { class: 'menu-badge', text: '原创像素塔防 · V2.1 余烬之外' }));
   content.append(h('div', { class: 'menu-title', text: '烬火王庭' }));
   content.append(h('div', { class: 'menu-sub', text: 'THE LAST KINGDOM · 最后的王国' }));
-  content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王冠蒙尘。统领六位守火人，踏过十二章征途——从麦浪边境到熄火长夜，再越过六片远土，去点亮六座远火，让长夜之后仍有黎明。' }));
-  if (finaleSeen) {
+  content.append(h('div', { class: 'menu-tag', text: '圣火将熄，王冠蒙尘。统领六位守火人，踏过十三章征途——从麦浪边境到熄火长夜，越过六片远土点亮六座远火，再走进余烬泽野，把最后一簇火递给每一个愿意伸手的人。' }));
+  if (beyondSeen) {
+    content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 远火长明 · 余烬之外，十三火归位' }));
+  } else if (finaleSeen) {
     content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 远火长明 · 长夜已尽，六火重燃' }));
   } else if (nightSeen) {
     content.append(h('div', { class: 'menu-cleared', attrs: { 'data-testid': 'menu-cleared' }, text: '✦ 长夜已尽 · 远方的火还没有灭' }));
@@ -168,8 +169,8 @@ export function renderMenu(root: HTMLElement, api: UIApi): void {
     h('button', { class: 'btn btn-sm btn-ghost', text: '制作信息', attrs: { 'data-testid': 'btn-credits' }, on: { click: () => { api.play('page'); api.openModal('credits'); } } }),
     h('button', { class: 'btn btn-sm btn-ghost', text: '⛶ 全屏', attrs: { 'data-testid': 'btn-fullscreen-menu', title: '进入 / 退出全屏（也可按 F11）' }, on: { click: () => api.toggleFullscreen() } }),
   );
-  if (finaleSeen || nightSeen) {
-    const replayId = finaleSeen ? 'cs_finale2' : 'cs_finale';
+  if (beyondSeen || finaleSeen || nightSeen) {
+    const replayId = beyondSeen ? 'cs_act13' : finaleSeen ? 'cs_finale2' : 'cs_finale';
     mini.append(h('button', { class: 'btn btn-sm btn-ghost', text: '✦ 重温终章', attrs: { 'data-testid': 'btn-replay-finale' }, on: { click: () => { api.play('page'); api.watchStory(replayId); } } }));
   }
   content.append(mini);
@@ -239,6 +240,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   const regHardDone = regLevels.filter((l) => save.levels[l.id]?.hard?.cleared).length;
   const nightSeen = save.seenStory.includes('cs_finale');
   const finaleSeen = save.seenStory.includes('cs_finale2');
+  const beyondSeen = save.seenStory.includes('cs_act13');
   const recommended = LEVELS.find((l) => isRegionUnlocked(l.region, cleared) && isLevelUnlocked(l.id, cleared) && !save.levels[l.id]?.normal?.cleared) ?? null;
 
   // ---- header
@@ -296,6 +298,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     if (!allCleared) return '已通关';
     if (id === 'longnight') return nightSeen ? '长夜已尽' : '已通关';
     if (id === 'astral') return finaleSeen ? '远火长明' : '已通关';
+    if (id === 'mire') return beyondSeen ? '余烬之外' : '已通关';
     return '已通关';
   };
   const bside = h('div', { class: 'chapter-side' }, [
@@ -312,7 +315,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
     banner.append(h('div', { class: 'chapter-lockmsg', text: `🔒 通关「${prev?.name ?? '上一章'}」后解锁` }));
   }
 
-  // chapter nav: arrows + chapter chips (12 chapters laid out as a 2×6 grid)
+  // chapter nav: arrows + chapter chips (13 chapters: 7 + 6 grid on wide screens)
   const nav = h('div', { class: 'chapter-nav' });
   const atEdge = (d: -1 | 1) => (d < 0 ? chapterIdx === 0 : chapterIdx === REGIONS.length - 1);
   const arrow = (d: -1 | 1, testid: string) => h('button', {
@@ -338,7 +341,7 @@ export function renderMap(root: HTMLElement, api: UIApi): void {
   });
   nav.append(arrow(-1, 'chapter-prev'), chips, arrow(1, 'chapter-next'));
 
-  // chapter panes: all 36 level cards stay in the DOM, only the active chapter is visible
+  // chapter panes: all 39 level cards stay in the DOM, only the active chapter is visible
   const panes = h('div', { class: 'chapter-panes' });
   REGIONS.forEach((r, ci) => {
     const open = isRegionUnlocked(r.id, cleared);
@@ -726,9 +729,9 @@ function achievementsBody(save: SaveData): HTMLElement {
     const m = /(\d+)\/(\d+)/.exec(prog);
     if (m) pct = Math.min(100, (Number(m[1]) / Number(m[2])) * 100);
     card.append(
-      h('div', { class: 'ach-icon', text: ACH_GLYPH[a.icon] ?? '★' }),
+      h('div', { class: 'ach-icon' }, [h('img', { attrs: { src: achIconUrl(a.icon), alt: '', draggable: 'false', 'data-icon': a.icon } })]),
       h('div', { class: 'ach-info' }, [
-        h('div', { class: 'ach-name', text: a.name }),
+        h('div', { class: 'ach-name' }, [a.name, a.group === 'trial' ? h('em', { class: 'ach-tag tag-trial', text: '试炼' }) : a.group === 'beyond' ? h('em', { class: 'ach-tag tag-beyond', text: '余烬之外' }) : null]),
         h('div', { class: 'ach-desc', text: a.desc }),
         h('div', { class: 'ach-prog' }, [h('i', { attrs: { style: `width:${on ? 100 : pct}%` } })]),
       ]),
@@ -738,7 +741,7 @@ function achievementsBody(save: SaveData): HTMLElement {
     grid.append(card);
   }
   const wrap = h('div', {});
-  wrap.append(h('div', { class: 'brief-tip', text: `已达成 ${done}/${ACHIEVEMENTS.length} 项成就。达成成就将获得王国金币奖励，用于解锁科技树。` }));
+  wrap.append(h('div', { class: 'brief-tip', text: `已达成 ${done}/${ACHIEVEMENTS.length} 项成就。每一枚徽章都有专属的像素图案——达成成就将获得王国金币奖励，用于解锁科技树。` }));
   wrap.append(grid);
   return wrap;
 }
@@ -981,7 +984,7 @@ function storyBody(api: UIApi): HTMLElement {
     }
     stage.append(prev);
   }
-  const lineBox = h('div', { class: 'story-linebox', attrs: { 'data-testid': 'story-line' } });
+  const lineBox = h('div', { class: 'story-linebox story-enter', attrs: { 'data-testid': 'story-line' } });
   const col = h('div', { class: 'story-col' });
   if (line.who) {
     const role = speakerRole(line.who);
@@ -1017,6 +1020,8 @@ function storyBody(api: UIApi): HTMLElement {
   const controls = h('div', { class: 'story-controls' });
   controls.append(
     h('span', { class: 'story-count', attrs: { 'data-testid': 'story-count' }, text: `${idx + 1} / ${lines.length}` }),
+    h('span', { class: 'story-keyhint', text: '空格 / → 下一句 · ← 上一句 · Esc 跳过' }),
+    h('button', { class: 'btn btn-sm btn-ghost', text: '◂ 上一句', attrs: { 'data-testid': 'story-prev', ...(idx === 0 ? { disabled: 'disabled' } : {}) }, on: { click: () => api.retreatStory() } }),
     h('button', { class: 'btn btn-sm', text: '跳过', attrs: { 'data-testid': 'story-skip' }, on: { click: () => api.skipStory() } }),
     h('button', { class: 'btn btn-primary', text: last ? '结束 · 合上这一页' : '下一句 ▸', attrs: { 'data-testid': 'story-next' }, on: { click: () => api.advanceStory() } }),
   );
@@ -1091,7 +1096,7 @@ function helpBody(): HTMLElement {
   grid.append(
     sec('目标', [
       '敌人沿道路涌向<b>守备之火</b>，漏过会损失生命。守住全部波次即可获胜；生命归零则失败。',
-      `全篇共 <b>${word(REGIONS.length)}大区域 · ${LEVELS.length} 个关卡</b>，分为上下两部：第一部「最后的王国」6 章 18 关，从翠绿边境打到熄火长夜；第二部「远火篇」（V1.5）6 章 18 关，走出王都，去潮汐海岸、赤沙荒漠、永冻冰原、晶簇秘境、浮空群岛与星陨天穹，点亮六座远火。`,
+      `全篇共 <b>${word(REGIONS.length)}大区域 · ${LEVELS.length} 个关卡</b>，分为三部：第一部「最后的王国」6 章 18 关，从翠绿边境打到熄火长夜；第二部「远火篇」6 章 18 关，去潮汐海岸、赤沙荒漠、永冻冰原、晶簇秘境、浮空群岛与星陨天穹，点亮六座远火；第三部「余烬之外」（V2.1）1 章 3 关，走进余烬泽野，续写第十三章。`,
       '生命越完整星级越高：全守住 ★★★，损失不超过 40% ★★。',
     ]),
     sec(`${word(HEROES.length)}位守火人`, [
@@ -1099,26 +1104,27 @@ function helpBody(): HTMLElement {
       '点击地面指挥英雄移动，英雄会自动攻击附近敌人。<b>近战</b>英雄会站在路上拦截地面敌人；<b>远程</b>英雄不阻挡敌人，但能射击飞行单位，并在更远处输出。',
       `每位英雄独立升级（局外经验来自每场战斗，最高 Lv.12），并拥有各自的 <kbd>Q</kbd> 技能：<br>${HEROES.map(heroHelpLine).join('<br>')}`,
     ]),
-    sec('建造与升级', ['点击战场上的<b>圆形石台</b>，在环形菜单中选择防御塔（<kbd>1</kbd>~<kbd>4</kbd>）。', '点击已建成的塔可<b>升级</b>（4 级）、选择 2 条<b>专精</b>分支之一，或<b>出售</b>（返还 70%，需二次确认，5 秒内可撤销）。']),
+    sec('建造与升级', ['点击战场上的<b>圆形石台</b>，在环形菜单中选择防御塔（<kbd>1</kbd>~<kbd>6</kbd>，或用鼠标/手指点选）。', '点击已建成的塔可<b>升级</b>（4 级）、选择 2 条<b>专精</b>分支之一，或<b>出售</b>（返还 70%，需二次确认，5 秒内可撤销）。']),
     sec('六种防御塔', [TOWERS_HELP()]),
     sec('敌人与克制', [
       '<b>飞行</b>敌人无视士兵与火炮，用弓箭塔、法师塔、远程英雄或技能应对；<b>重甲</b>敌人需要法师塔或真实伤害。',
       '治疗者、萨满与首领需要优先集火；<b>符文石魔</b>双抗极高，靠英雄技能与集火磨平。',
       '王都篇有<b>背誓骑士</b>（重甲）、<b>白袍审判官</b>（远程）、<b>白袍祭司</b>（群体治疗）、<b>蚀影</b>（高速飞行）与<b>暮刃刺客</b>（高攻速）。',
-      '远火篇新增 24 种敌人：<b>潮歌海妖</b>、<b>赤沙巨蝎</b>、<b>霜影</b>、<b>宝石瞳怪</b>、<b>逐风鹰身女妖</b>、<b>陨星幼体</b>等飞行或远程单位，以及会<b>治疗</b>、<b>狂暴</b>、<b>震地</b>的远土守卫；六位新首领各守一座远火，注意保留爆发技能。',
+      '远火篇与余烬之外新增 27 种敌人：<b>潮歌海妖</b>、<b>赤沙巨蝎</b>、<b>霜影</b>、<b>宝石瞳怪</b>、<b>逐风鹰身女妖</b>、<b>陨星幼体</b>等飞行或远程单位，以及会<b>治疗</b>、<b>狂暴</b>、<b>震地</b>、<b>隐身</b>、<b>符文护盾</b>、<b>分裂</b>的远土守卫；九位新首领各守一方，注意保留爆发技能。',
+      '余烬泽野的<b>雾沼潜影</b>在雾里无法被锁定，<b>泥沼守旗人</b>让周围敌人减伤 30%，<b>发条卫兵</b>与<b>余烬领主</b>带着会再生的符文护盾——先用范围伤害破盾、清旗，再集火本体。',
     ]),
     sec('全局技能', ['<kbd>W</kbd> <b>圣火援军</b>：召唤 3 名守卫拦截地面敌人 18 秒。', '<kbd>E</kbd> <b>陨星审判</b>：1.1 秒后陨星坠落，造成巨额范围伤害并眩晕。']),
     sec('编年史、过场与圣物阁', [
-      `每通关一个关键关卡，都会解锁一段<b>章节过场</b>与《世界编年史》条目；过场可在「编年史」里回放。编年史共 ${LORE.length} 条，分为章节 / 世界 / 人物 / 秘辛四卷；章节过场共 ${CUTSCENES.length} 段。`,
-      `「圣物阁」收藏 ${RELICS.length} 件圣物：通关远土关卡、击败远土首领、集齐英雄、集齐星辉与图鉴都会让圣物自动入阁。圣物不加战斗数值，只作纪念与收藏。`,
+      `每通关一个关键区域，都会解锁一段<b>章节过场</b>与《世界编年史》条目；过场可在「编年史」里回放，阅读时可用 <kbd>空格</kbd> / <kbd>→</kbd> 翻页、<kbd>←</kbd> 回到上一句。编年史共 ${LORE.length} 条，分为章节 / 世界 / 人物 / 秘辛四卷；章节过场共 ${CUTSCENES.length} 段。`,
+      `「圣物阁」收藏 ${RELICS.length} 件圣物：通关章节关卡、击败首领、集齐英雄、集齐星辉与图鉴都会让圣物自动入阁。圣物不加战斗数值，只作纪念与收藏。`,
       '未解锁的条目会显示解锁线索——探索不同关卡、换不同英雄出战，才能拼出完整的真相。',
     ]),
     sec('世界地图与章节', [
-      `世界地图按 <b>${word(REGIONS.length)}个章节</b> 翻页展示（章节条为 2×6 两排）：在左侧地图区域<b>滚动鼠标滚轮</b>、按 <b>◀ ▶</b> 或点章节条即可切换章节；手机可<b>左右滑动</b>，键盘可用 <b>← →</b>（或 PageUp / PageDown）。`,
+      `世界地图按 <b>${word(REGIONS.length)}个章节</b> 翻页展示（章节条共 ${REGIONS.length} 格，宽屏两排、手机适配）：在左侧地图区域<b>滚动鼠标滚轮</b>、按 <b>◀ ▶</b> 或点章节条即可切换章节；手机可<b>左右滑动</b>，键盘可用 <b>← →</b>（或 PageUp / PageDown）。`,
       '每一章有 3 张关卡卡片：点击卡片，右侧简报会显示该关的故事、敌情、波次与奖励，再按底部「开始战斗」。带 <b>▶ 推荐</b> 标记的就是下一场该打的仗。',
     ]),
     sec('手机游玩', ['<b>请横屏</b>：竖屏会显示旋转提示；手机横屏时战场会自动向两侧延展并铺满整个屏幕。进入战斗时会自动尝试全屏，也可在<b>暂停菜单</b>、<b>设置</b>或主菜单的 <b>⛶ 全屏</b> 里切换全屏。', '触屏：点<b>＋ 石台</b>建塔，点<b>防御塔</b>升级/专精/出售，点<b>地面</b>移动英雄，点右下角<b>技能</b>后再点战场施放；右上角是倍速、音效与暂停。']),
-    sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>4</kbd> 选择塔 · <kbd>←</kbd>/<kbd>→</kbd> 地图切章 · <kbd>Esc</kbd> 取消/暂停。', '手机与平板：直接点按即可完成全部操作。']),
+    sec('快捷键', ['<kbd>空格</kbd> 暂停 · <kbd>F</kbd> 切换倍速 · <kbd>W</kbd>/<kbd>E</kbd>/<kbd>Q</kbd> 技能 · <kbd>1</kbd>-<kbd>6</kbd> 选择塔 · <kbd>←</kbd>/<kbd>→</kbd> 地图切章 · <kbd>Esc</kbd> 取消/暂停；过场中 <kbd>空格</kbd>/<kbd>→</kbd> 下一句、<kbd>←</kbd> 上一句、<kbd>Esc</kbd> 跳过。', '手机与平板：直接点按即可完成全部操作。']),
     sec('波次与奖励', ['点击<b>提前开波</b>可立即召唤下一波，并按剩余准备时间获得额外金币（最多 +12）。', '通关获得<b>王国金币</b>与当前出战英雄的经验；在科技树中永久强化防御塔、英雄与王国。']),
   );
   return grid;
@@ -1131,22 +1137,45 @@ function trialsBody(api: UIApi): HTMLElement {
   // cleared set = every normal level cleared (uses the same helper as the map)
   const cleared = clearedNormalSet(save);
   const wrap = h('div', { class: 'trials-body' });
-  wrap.append(h('p', { class: 'trials-intro', text: '试炼是主线之外的终局挑战：敌人更密集、首领成列而来，奖励大量王国金币与英雄经验。进入试炼不影响主线进度，失败也不会损失任何存档。' }));
+  wrap.append(h('p', { class: 'trials-intro', text: '试炼是主线之外的终局挑战：敌人更密集、首领成列而来，奖励大量王国金币与英雄经验。每场试炼都有一枚专属像素勋章与自己的试炼成就；进入试炼不影响主线进度，失败也不会损失任何存档。' }));
+  const allTrial = ACHIEVEMENTS.filter((a) => a.group === 'trial');
+  const doneAll = allTrial.filter((a) => save.achievements[a.id]).length;
+  wrap.append(h('div', { class: 'trial-tally', attrs: { 'data-testid': 'trial-ach-tally' } }, [
+    h('span', { text: '试炼成就总进度' }),
+    h('i', { class: 'trial-tally-bar' }, [h('b', { attrs: { style: `width:${Math.round((doneAll / Math.max(1, allTrial.length)) * 100)}%` } })]),
+    h('small', { text: `${doneAll}/${allTrial.length}` }),
+  ]));
   for (const t of TRIALS) {
     const open = t.unlock(cleared);
     const rec = save.trials[t.id];
     const lv = TRIAL_LEVEL_MAP[t.id];
     const card = h('div', { class: `trial-card${open ? '' : ' locked'}`, attrs: { 'data-testid': `trial-card-${t.id}`, style: `--tr-acc:${t.accent}` } });
-    card.append(h('div', { class: 'trial-head' }, [
-      h('b', { text: t.name }), h('span', { class: 'trial-kind', text: t.title }),
-    ]));
-    card.append(h('div', { class: 'trial-desc', text: t.desc }));
+    const top = h('div', { class: 'trial-top' }, [
+      h('div', { class: 'trial-emblem' }, [h('img', { class: `trial-emblem-img${open ? '' : ' dim'}`, attrs: { src: trialEmblemUrl(t.emblem, t.accent), alt: `${t.name}勋章`, draggable: 'false', 'data-emblem': t.emblem } })]),
+      h('div', { class: 'trial-topinfo' }, [
+        h('div', { class: 'trial-head' }, [h('b', { text: t.name }), h('span', { class: 'trial-kind', text: t.title })]),
+        h('div', { class: 'trial-desc', text: t.desc }),
+      ]),
+    ]);
+    card.append(top);
     const meta = h('div', { class: 'trial-meta' });
     meta.append(h('span', { text: `波次 ${t.waves}` }), h('span', { text: lv ? `初始金币 ${lv.startGold}` : '' }));
     if (rec) {
       meta.append(h('span', { class: 'trial-rec', attrs: { 'data-testid': `trial-rec-${t.id}` }, text: rec.cleared ? `已通过 · 最佳 ${rec.bestWave}/${t.waves} 波` : `最佳 ${rec.bestWave}/${t.waves} 波` }));
     }
     card.append(meta);
+    const tAch = ACHIEVEMENTS.filter((a) => a.trialId === t.id);
+    if (tAch.length) {
+      const row = h('div', { class: 'trial-achs' });
+      for (const a of tAch) {
+        const on = !!save.achievements[a.id];
+        row.append(h('div', { class: `trial-ach${on ? ' on' : ''}`, attrs: { 'data-testid': `trial-ach-${a.id}` } }, [
+          h('img', { attrs: { src: achIconUrl(a.icon), alt: '', draggable: 'false' } }),
+          h('span', {}, [h('b', { text: a.name }), h('small', { text: on ? '已达成' : a.desc })]),
+        ]));
+      }
+      card.append(h('div', { class: 'trial-ach-head', text: '试炼成就' }), row);
+    }
     if (!open) card.append(h('div', { class: 'trial-lock', text: `🔒 ${t.unlockText}` }));
     card.append(h('button', {
       class: `btn btn-sm${open ? ' btn-primary' : ''} trial-go`,
@@ -1168,13 +1197,14 @@ function TOWERS_HELP(): string {
 function creditsBody(): HTMLElement {
   const wrap = h('div', { class: 'credits-body' });
   wrap.innerHTML = `
-    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V1.5 远火篇</h4>
-    <p>一款原创的网页像素塔防游戏：12 大章节、36 个关卡、6 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助 / 潮歌祭司 / 云隼骑手）、4 种基础防御塔（16 种基础形态 + 8 种专精）、36 种普通敌人与 12 位首领、2 个全局技能、科技树、48 项成就、48 张怪物图鉴、60 条世界编年史、13 段章节过场与 24 件可收藏圣物。</p>
+    <h4>《烬火王庭：最后的王国》 Emberguard: The Last Kingdom · V2.1 余烬之外</h4>
+    <p>一款原创的网页像素塔防游戏：13 大章节、39 个关卡、6 位可切换的守火人英雄（近战 / 射手 / 法术 / 辅助 / 潮歌祭司 / 云隼骑手）、6 种基础防御塔（24 种基础形态 + 12 种专精）、48 种常规敌人与 15 位首领、2 个全局技能、3 场余烬试炼、科技树、${ACHIEVEMENTS.length} 项成就（每项都有专属像素徽章）、63 张怪物图鉴、${LORE.length} 条世界编年史、${CUTSCENES.length} 段章节过场、${RELICS.length} 件可收藏圣物与 3 枚试炼勋章。</p>
     <p>第一部「最后的王国」：故事从麦浪边境的翠绿边境开始，穿过霜铁要塞与灰烬王庭，越过龙脊天险，最终回到白金王都——在那里，守誓骑士亚瑟揭开了一场写了二十年的阴谋，并在熄火长夜降临时，守住国王与最后一簇火。</p>
-    <p>第二部「远火篇」（V1.5）：长夜退去之后，西海深处传来不属于人间的钟声。亚瑟与伙伴们走出王都，穿过潮汐海岸、赤沙荒漠、永冻冰原、晶簇秘境、浮空群岛，直抵星陨天穹——在群星熄灭的地方，把六座远火重新点亮。</p>
-    <p>V1.5 远火篇在不增大游戏体积的前提下让内容翻倍：关卡、区域、敌人、首领、英雄、编年史、成就与过场全部加倍，新增圣物阁收藏体系；所有新角色、新怪物与远土地貌均由代码在运行时以像素绘制，远土章节横幅亦为程序化生成，没有新增一张图片资源。</p>
+    <p>第二部「远火篇」：长夜退去之后，西海深处传来不属于人间的钟声。亚瑟与伙伴们走出王都，穿过潮汐海岸、赤沙荒漠、永冻冰原、晶簇秘境、浮空群岛，直抵星陨天穹——在群星熄灭的地方，把六座远火重新点亮。</p>
+    <p>第三部「余烬之外」：十二座远火重燃之后，星碑最后一块空白处渗出雾来。余烬泽野——被初火遗忘的余烬积成的沼泽——深处传来千万个声音叠成的一口气。亚瑟一行走进雾里，听见那些没有星、也没有人为他们点灯的人，并点起一簇不守土地、只归伸手之人的余烬之火。</p>
+    <p>V2.0–V2.1 在不增大图片资源的前提下继续扩张：霜语塔、战鼓塔与余烬试炼（两场无尽回廊 + 十五连战首领试炼）加入战场；三章新关卡、6 条新编年史、3 件新圣物、9 项新成就与全部过场文本重写；成就徽章、试炼勋章与远土章节横幅均由代码在运行时以像素绘制。</p>
     <h4>原创声明</h4>
-    <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；战斗中的像素精灵、地形与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单、章节横幅、角色名册与过场所用的像素风插画为本项目委托 AI 生成、再经人工挑选、校正与合成，仅用于界面与宣传展示。</p>
+    <p>世界观、剧情、角色、敌人、防御塔、关卡与数值均由本项目原创；战斗中的像素精灵、地形、徽章与特效由代码在运行时程序化绘制，音效与配乐由 WebAudio 实时合成，不包含任何第三方游戏素材。主菜单、章节横幅、角色名册与过场所用的插画为本项目委托 AI 生成或代码程序化生成，再经人工挑选、校正与合成，仅用于界面与宣传展示。</p>
     <h4>技术栈</h4>
     <p>TypeScript · Vite · 自研确定性战斗内核（Canvas 2D 渲染 + WebAudio 合成）· LocalStorage 存档 · GitHub Pages / GitHub Actions 自动部署。</p>
     <h4>操作</h4>

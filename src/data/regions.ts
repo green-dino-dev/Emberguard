@@ -72,6 +72,11 @@ export const REGIONS: RegionInfo[] = [
     desc: '六座远火汇成一条光路，直通向星空最深处。陨星幼体如雨落下，虚空祭司在星碑之间低语，陨星巨像拖着长长的焰尾缓缓走过。在群星熄灭的地方，蚀星之母阿丝特拉正张开双臂，等着把最后一簇火拥入怀中。',
     palette: ['#1a1636', '#b8a0ff', '#ffe066', '#0c0a1c'], unlockAfter: 'sky',
   },
+  {
+    id: 'mire', name: '余烬泽野', subtitle: '第十三章 · 余烬之外',
+    desc: '十二座远火尽数重燃之后，星碑上最后一块空白处浮出一行湿漉漉的字：余烬之外。雾从星穹的裂缝里漫下来，汇成一片吞没过旧战场的泽野——泥沼獠牙在浊水下潜行，雾沼潜影忽隐忽现，守旗人举着早已看不出纹章的破旗。泽野深处有东西在说话，用成千上万个死去之人的声音；而更远处，熔炉的齿轮与初火的倒影，也正隔着雾等着最后一位守火人。',
+    palette: ['#3d4a2a', '#b7c76a', '#e8944a', '#1a2418'], unlockAfter: 'astral',
+  },
 ];
 
 export const REGION_MAP: Record<RegionId, RegionInfo> = Object.fromEntries(REGIONS.map((r) => [r.id, r])) as Record<

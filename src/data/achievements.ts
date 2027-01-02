@@ -28,6 +28,10 @@ export interface BattleSummary {
 export interface AchievementDefEx extends AchievementDef {
   check: (save: SaveData, last?: BattleSummary) => boolean;
   progress?: (save: SaveData, last?: BattleSummary) => string;
+  /** V2.1: trial this achievement belongs to (shown on the trial card) */
+  trialId?: string;
+  /** V2.1: section label used by the trophy wall (余烬之外 / 试炼) */
+  group?: string;
 }
 
 const clearedNormal = (save: SaveData, region: string) =>
@@ -43,6 +47,13 @@ const maxHeroLevel = (save: SaveData) =>
   Math.max(...HEROES.map((h) => save.heroes?.[h.id]?.level ?? (h.id === 'arthur' ? save.hero.level : 1)));
 
 const unlockedCompanions = (save: SaveData) => HEROES.filter((h) => isHeroUnlocked(save, h.id)).length;
+
+const allCleared = (save: SaveData) => LEVELS.filter((l) => save.levels[l.id]?.normal?.cleared).length;
+const trialRec = (save: SaveData, id: string) => save.trials?.[id];
+const anyTrialCleared = (save: SaveData) => Object.values(save.trials ?? {}).some((t) => t.cleared);
+const trialsCleared = (save: SaveData) => Object.values(save.trials ?? {}).filter((t) => t.cleared).length;
+const endlessBest = (save: SaveData) => Math.max(0, ...['trial_bog', 'trial_astral'].map((id) => trialRec(save, id)?.bestWave ?? 0));
+const ruleOf = (save: SaveData, id: string) => trialRec(save, id)?.cleared ? '已通过' : `${trialRec(save, id)?.bestWave ?? 0} 波`;
 
 export const ACHIEVEMENTS: AchievementDefEx[] = [
   {
@@ -110,8 +121,8 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => clearedNormal(s, 'dragonpeak'), progress: (s) => `${clearedCountIn(s, 'dragonpeak')}/3`,
   },
   {
-    id: 'a_allstar', name: '星辉满堂', desc: '在普通难度下集齐全部 108 颗星。', icon: 'crownstar', reward: 180,
-    check: (s) => totalNormalStars(s) >= 108, progress: (s) => `${totalNormalStars(s)}/108`,
+    id: 'a_allstar', name: '星辉满堂', desc: '在普通难度下集齐全部 117 颗星。', icon: 'crownstar', reward: 180,
+    check: (s) => totalNormalStars(s) >= 117, progress: (s) => `${totalNormalStars(s)}/117`,
   },
   // ------------------------------------------------------------ V1.3 新增 --
   {
@@ -172,8 +183,8 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => s.codex.length >= 36, progress: (s) => `${Math.min(s.codex.length, 36)}/36`,
   },
   {
-    id: 'a_codex3', name: '万怪图录', desc: '怪物图鉴收录全部 48 种敌人。', icon: 'book', reward: 120,
-    check: (s) => s.codex.length >= 48, progress: (s) => `${Math.min(s.codex.length, 48)}/48`,
+    id: 'a_codex3', name: '万怪图录', desc: '怪物图鉴收录全部 63 种敌人。', icon: 'book', reward: 120,
+    check: (s) => s.codex.length >= 63, progress: (s) => `${Math.min(s.codex.length, 63)}/63`,
   },
   {
     id: 'a_lore2', name: '拾史者·续', desc: '在世界编年史中收录 30 条记载。', icon: 'scroll', reward: 60,
@@ -184,8 +195,8 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => loreProgress(s).got >= 45, progress: (s) => `${Math.min(loreProgress(s).got, 45)}/45`,
   },
   {
-    id: 'a_lore4', name: '全卷通读', desc: '在世界编年史中收录全部 60 条记载。', icon: 'scroll', reward: 150,
-    check: (s) => loreProgress(s).got >= 60, progress: (s) => `${Math.min(loreProgress(s).got, 60)}/60`,
+    id: 'a_lore4', name: '全卷通读', desc: '在世界编年史中收录全部 66 条记载。', icon: 'scroll', reward: 150,
+    check: (s) => loreProgress(s).got >= 66, progress: (s) => `${Math.min(loreProgress(s).got, 66)}/66`,
   },
   {
     id: 'a_relic1', name: '收藏家', desc: '在圣物阁中收藏 6 件圣物。', icon: 'relic', reward: 40,
@@ -200,8 +211,8 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => relicProgress(s).got >= 18, progress: (s) => `${Math.min(relicProgress(s).got, 18)}/18`,
   },
   {
-    id: 'a_relic_all', name: '二十四圣物', desc: '集齐圣物阁中的全部 24 件圣物。', icon: 'relic', reward: 200,
-    check: (s) => relicProgress(s).got >= 24, progress: (s) => `${Math.min(relicProgress(s).got, 24)}/24`,
+    id: 'a_relic_all', name: '二十七圣物', desc: '集齐圣物阁中的全部 27 件圣物。', icon: 'relic', reward: 200,
+    check: (s) => relicProgress(s).got >= 27, progress: (s) => `${Math.min(relicProgress(s).got, 27)}/27`,
   },
   {
     id: 'a_stars72', name: '星辉渐满', desc: '在普通难度下集齐 72 颗星。', icon: 'star', reward: 100,
@@ -212,8 +223,8 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     check: (s) => s.stats.hardClears >= 18, progress: (s) => `${Math.min(s.stats.hardClears, 18)}/18`,
   },
   {
-    id: 'a_hard_all', name: '铁血满贯', desc: '以困难难度通关全部 36 场战斗。', icon: 'sword', reward: 220,
-    check: (s) => s.stats.hardClears >= 36, progress: (s) => `${Math.min(s.stats.hardClears, 36)}/36`,
+    id: 'a_hard_all', name: '铁血满贯', desc: '以困难难度通关全部 39 场战斗。', icon: 'sword', reward: 220,
+    check: (s) => s.stats.hardClears >= 39, progress: (s) => `${Math.min(s.stats.hardClears, 39)}/39`,
   },
   {
     id: 'a_veteran2', name: '百战不殆', desc: '累计赢得 60 场战斗。', icon: 'battle', reward: 100,
@@ -240,6 +251,43 @@ export const ACHIEVEMENTS: AchievementDefEx[] = [
     id: 'a_hero_team', name: '英雄集结', desc: '将全部 6 位英雄的局外等级都提升至 6 级。', icon: 'hero', reward: 120,
     check: (s) => HEROES.every((h) => (s.heroes?.[h.id]?.level ?? 1) >= 6),
     progress: (s) => `${HEROES.filter((h) => (s.heroes?.[h.id]?.level ?? 1) >= 6).length}/${HEROES.length}`,
+  },
+  // ------------------------------------------------------------ V2.1 新增 --
+  {
+    id: 'a_act13', name: '余烬行者', desc: '通关「余烬泽野」的全部关卡。', icon: 'mire', reward: 480, group: 'beyond',
+    check: (s) => clearedNormal(s, 'mire'), progress: (s) => `${clearedCountIn(s, 'mire')}/3`,
+  },
+  {
+    id: 'a_mire_boss', name: '回响之喉', desc: '击败余烬泽野的终局首领「回响之喉·墨迦」。', icon: 'echo', reward: 150, group: 'beyond',
+    check: (s) => s.stats.bossesSlain.includes('boss13'), progress: (s) => `${s.stats.bossesSlain.includes('boss13') ? 1 : 0}/1`,
+  },
+  {
+    id: 'a_beyond_all', name: '余烬长明', desc: '在普通难度下通关全部 39 场战斗，让十三簇火都亮起来。', icon: 'eternal', reward: 600, group: 'beyond',
+    check: (s) => LEVELS.every((l) => s.levels[l.id]?.normal?.cleared), progress: (s) => `${allCleared(s)}/39`,
+  },
+  {
+    id: 'a_trial_first', name: '试炼初试', desc: '首次通过任意一场余烬试炼。', icon: 'trial', reward: 80, group: 'trial',
+    check: (s) => anyTrialCleared(s), progress: (s) => `${Math.min(trialsCleared(s), 1)}/1`,
+  },
+  {
+    id: 'a_trial_bog', name: '泽野的回声', desc: '在「余烬泽野 · 无尽回廊」撑过全部 24 波。', icon: 'bog', reward: 180, group: 'trial', trialId: 'trial_bog',
+    check: (s) => !!trialRec(s, 'trial_bog')?.cleared, progress: (s) => ruleOf(s, 'trial_bog'),
+  },
+  {
+    id: 'a_trial_astral', name: '星阶登顶', desc: '在「星陨长阶 · 无尽回廊」撑过全部 24 波。', icon: 'astral', reward: 220, group: 'trial', trialId: 'trial_astral',
+    check: (s) => !!trialRec(s, 'trial_astral')?.cleared, progress: (s) => ruleOf(s, 'trial_astral'),
+  },
+  {
+    id: 'a_trial_bossrush', name: '万王加冕', desc: '在「万王回廊 · 首领试炼」击败全部十五位首领。', icon: 'king', reward: 300, group: 'trial', trialId: 'trial_bossrush',
+    check: (s) => !!trialRec(s, 'trial_bossrush')?.cleared, progress: (s) => ruleOf(s, 'trial_bossrush'),
+  },
+  {
+    id: 'a_trial_waves', name: '无尽行者', desc: '在任意一场无尽回廊中撑到第 12 波。', icon: 'endless', reward: 120, group: 'trial',
+    check: (s) => endlessBest(s) >= 12, progress: (s) => `${Math.min(endlessBest(s), 12)}/12`,
+  },
+  {
+    id: 'a_trial_triple', name: '三重试炼', desc: '通过全部三场余烬试炼。', icon: 'triple', reward: 500, group: 'trial',
+    check: (s) => trialsCleared(s) >= 3, progress: (s) => `${Math.min(trialsCleared(s), 3)}/3`,
   },
 ];
 

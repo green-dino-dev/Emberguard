@@ -33,7 +33,7 @@ interface FarScene {
   groundLo: string;
   water?: string;
   /** landmark + surface motif */
-  motif: 'sea' | 'sand' | 'ice' | 'crystal' | 'sky' | 'astral';
+  motif: 'sea' | 'sand' | 'ice' | 'crystal' | 'sky' | 'astral' | 'mire';
   /** scenery prop kinds placed in the right foreground */
   props: string[];
   /** boss sprite standing at the foot of the landmark */
@@ -78,6 +78,12 @@ const FAR_SCENES: Record<number, FarScene> = {
     light: '#c8b8ff', orb: { x: 290, y: 44, r: 13, color: '#0c0a1e', ring: '#ffd76a' }, stars: 30,
     far: '#221c48', mid: '#2e2660', ground: '#201c38', groundHi: '#3c3666', groundLo: '#151228',
     motif: 'astral', props: ['starstele', 'meteorcore', 'astralring'], boss: 'boss12',
+  },
+  12: {
+    sky: ['#0c1610', '#14251a', '#1f3626', '#334a2c', '#6a6238', '#c08a48'],
+    light: '#ffd27a', orb: { x: 292, y: 46, r: 10, color: '#ffb85a' }, stars: 6,
+    far: '#1a2a1c', mid: '#22371f', ground: '#2b3d26', groundHi: '#4a5c36', groundLo: '#1b2a1a', water: '#2f4a30',
+    motif: 'mire', props: ['deadtree', 'totem', 'glowshroom'], boss: 'boss13',
   },
 };
 
@@ -291,6 +297,32 @@ function landmark(x: C2D, cfg: FarScene): void {
       x.globalAlpha = 0.5; x.fillStyle = '#ffffff';
       x.fillRect(290, 90, 2, 12); x.fillRect(291, 102, 2, 8);
       x.globalAlpha = 1;
+      break;
+    }
+    case 'mire': {
+      // 余烬泽野：枯树、半沉的石拱与一道向下张开的「喉」——喉底有暖色余烬在呼吸
+      glow(x, 252, 66, 36, L, 0.32);
+      // sunken stone arch (ruined gate)
+      x.fillStyle = '#2a3a2c'; x.fillRect(214, 56, 12, 38);
+      x.fillStyle = '#40563e'; x.fillRect(214, 56, 3, 38);
+      x.fillStyle = '#2a3a2c'; x.fillRect(268, 62, 11, 32);
+      x.fillStyle = '#40563e'; x.fillRect(268, 62, 3, 32);
+      for (let i = 0; i < 10; i++) {
+        const hw = 34 - i * 3;
+        x.fillStyle = i % 3 === 0 ? '#3a4e38' : '#2c3d2e';
+        x.fillRect(236 - hw + 12, 56 - i, hw * 2, 1);
+      }
+      // the throat: a dark rift with ember light inside
+      x.fillStyle = '#101a12'; x.fillRect(240, 58, 26, 36);
+      x.fillStyle = L; x.fillRect(252, 62, 3, 26); x.fillRect(249, 68, 9, 3); x.fillRect(250, 76, 7, 2);
+      x.fillStyle = '#fff0c4'; x.fillRect(253, 64, 1, 18);
+      // leaning dead tree with hanging moss
+      x.fillStyle = '#231a14'; x.fillRect(288, 46, 5, 48);
+      x.fillRect(280, 52, 9, 3); x.fillRect(292, 58, 10, 3); x.fillRect(276, 60, 5, 2);
+      x.fillStyle = L; x.globalAlpha = 0.5; x.fillRect(281, 55, 1, 8); x.fillRect(296, 61, 1, 7); x.fillRect(276, 62, 1, 5); x.globalAlpha = 1;
+      // mossy water line
+      x.fillStyle = cfg.water ?? '#2f4a30'; x.fillRect(200, 92, 116, 4);
+      x.fillStyle = '#4f6a44'; x.fillRect(206, 92, 30, 1); x.fillRect(258, 93, 40, 1);
       break;
     }
     default: {

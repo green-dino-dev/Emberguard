@@ -22,6 +22,8 @@ export interface TrialDef {
   unlock: (cleared: Set<string>) => boolean;
   waves: number;
   accent: string;
+  /** V2.1: pixel-art emblem key drawn by src/ui/achArt.ts on the trial card */
+  emblem: string;
 }
 
 const ENDLESS_WAVES = 24;
@@ -119,19 +121,19 @@ const ALL_36 = ['l16', 'l17', 'l18'];
 
 export const TRIALS: TrialDef[] = [
   {
-    id: 'trial_bog', kind: 'endless', name: '回响泽野', title: '无尽回廊 · 二十四波',
-    desc: '通关「熄火长夜」后开放。新敌人：泥沼獠牙、雾沼潜影、泥沼守旗人、回响祭司、爆破工虫、爆裂余烬。',
-    unlockText: '通关「熄火长夜」后解锁', unlock: (c) => ALL_36.every((id) => c.has(id)), waves: ENDLESS_WAVES, accent: '#7fd6c8',
+    id: 'trial_bog', kind: 'endless', name: '余烬泽野', title: '无尽回廊 · 二十四波',
+    desc: '通关「熄火长夜」后开放。泽野的雾里藏着泥沼獠牙、雾沼潜影、泥沼守旗人、回响祭司、爆破工虫与爆裂余烬——撑过二十四波，并击败镇守其间的三位旧日之王。',
+    unlockText: '通关「熄火长夜」后解锁', unlock: (c) => ALL_36.every((id) => c.has(id)), waves: ENDLESS_WAVES, accent: '#7fd6c8', emblem: 'bog',
   },
   {
     id: 'trial_astral', kind: 'endless', name: '星陨长阶', title: '无尽回廊 · 二十四波（高阶）',
-    desc: '通关全部主线后开放。新敌人：发条卫兵、熔炉骑士、焰灵、圣环斗士、虚空传令使、余烬领主。',
-    unlockText: '通关全部 36 关后解锁', unlock: (c) => ['l34', 'l35', 'l36'].every((id) => c.has(id)), waves: ENDLESS_WAVES, accent: '#b8a0ff',
+    desc: '通关「星陨天穹」后开放。发条卫兵、熔炉骑士、焰灵、圣环斗士、虚空传令使与余烬领主依次登场——这是为所有守火者准备的终局试炼。',
+    unlockText: '通关「星陨天穹」全部关卡后解锁', unlock: (c) => ['l34', 'l35', 'l36'].every((id) => c.has(id)), waves: ENDLESS_WAVES, accent: '#b8a0ff', emblem: 'astral',
   },
   {
     id: 'trial_bossrush', kind: 'bossrush', name: '万王回廊', title: '首领试炼 · 十五连战',
-    desc: '通关全部主线后开放。十五位首领携亲卫依次登场，包括三位全新首领：回响之喉·墨迦、熔心机神·奥格姆、初火之影·埃忒恩。',
-    unlockText: '通关全部 36 关后解锁', unlock: (c) => ['l34', 'l35', 'l36'].every((id) => c.has(id)), waves: BOSS_RUSH.length, accent: '#f2c84b',
+    desc: '通关「星陨天穹」后开放。十五位首领携亲卫依次登场，包括三位全新首领：回响之喉·墨迦、熔心机神·奥格姆、初火之影·埃忒恩。',
+    unlockText: '通关「星陨天穹」全部关卡后解锁', unlock: (c) => ['l34', 'l35', 'l36'].every((id) => c.has(id)), waves: BOSS_RUSH.length, accent: '#f2c84b', emblem: 'king',
   },
 ];
 
