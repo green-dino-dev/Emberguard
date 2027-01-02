@@ -67,6 +67,62 @@ const PATCH_COLORS: Record<string, [string, string, string]> = {
   moss: ['#3f6b3f', '#548a52', '#2c4d30'],
 };
 
+// -------------------------------------------------------- pixel shadows/rings --
+// Every grounded element and every marker ring on the battlefield is drawn on a
+// 2px grid with no anti-aliasing, so shadows and rings belong to the same pixel
+// language as the sprites (hard edges, stepped ellipse rows).
+
+/** hard-edged pixel ellipse, 2px quantised rows */
+function pxDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, color: string): void {
+  const ox = Math.round(cx);
+  const oy = Math.round(cy);
+  const rX = Math.max(2, Math.round(rx / 2) * 2);
+  const rY = Math.max(2, Math.round(ry / 2) * 2);
+  ctx.fillStyle = color;
+  for (let y = -rY; y < rY; y += 2) {
+    const yc = y + 1;
+    const k = 1 - (yc * yc) / (rY * rY);
+    if (k <= 0) continue;
+    const half = Math.floor((Math.sqrt(k) * rX) / 2) * 2;
+    if (half < 2) continue;
+    ctx.fillRect(ox - half, oy + y, half * 2, 2);
+  }
+}
+
+/** hard-edged pixel ring / arc / dashed ring on the same 2px grid */
+function pxRing(
+  ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, thickness: number,
+  color: string, opts: { alpha?: number; start?: number; frac?: number; dash?: number; phase?: number } = {},
+): void {
+  const ox = Math.round(cx);
+  const oy = Math.round(cy);
+  const R = Math.max(2, Math.round(rx / 2) * 2);
+  const RY = Math.max(2, Math.round(ry / 2) * 2);
+  const half = Math.max(1, thickness / 2);
+  const prev = ctx.globalAlpha;
+  if (opts.alpha != null) ctx.globalAlpha = prev * opts.alpha;
+  const start = opts.start ?? -Math.PI / 2;
+  const span = Math.PI * 2 * (opts.frac ?? 1);
+  ctx.fillStyle = color;
+  for (let y = -RY - 2; y <= RY + 2; y += 2) {
+    for (let x = -R - 2; x <= R + 2; x += 2) {
+      const dx = x + 1;
+      const dy = y + 1;
+      const q = Math.sqrt((dx * dx) / (R * R) + (dy * dy) / (RY * RY));
+      if (Math.abs(q - 1) * Math.min(R, RY) > half) continue;
+      let rel = Math.atan2(dy, dx) - start;
+      rel = ((rel % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (rel > span + 0.001) continue;
+      if (opts.dash) {
+        const seg = (((rel + (opts.phase ?? 0)) / (Math.PI * 2)) * opts.dash) % 1;
+        if (seg > 0.55) continue;
+      }
+      ctx.fillRect(ox + x, oy + y, 2, 2);
+    }
+  }
+  ctx.globalAlpha = prev;
+}
+
 export class Renderer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
@@ -187,13 +243,14 @@ export class Renderer {
         const roll = rnd();
         x.fillStyle = roll < 0.16 ? palette.groundAlt : roll > 0.86 ? palette.groundDark : palette.ground;
         x.fillRect(tx * TILE, ty * TILE, TILE, TILE);
-        // subtle pixel speckles
-        const n = 2 + Math.floor(rnd() * 3);
+        // subtle pixel speckles — small clumped clusters, never lone confetti
+        const n = 1 + Math.floor(rnd() * 2);
         for (let i = 0; i < n; i++) {
-          const sx = tx * TILE + Math.floor(rnd() * 28);
-          const sy = ty * TILE + Math.floor(rnd() * 28);
+          const sx = tx * TILE + Math.floor(rnd() * 26);
+          const sy = ty * TILE + Math.floor(rnd() * 26);
           x.fillStyle = rnd() < 0.5 ? palette.groundAlt : palette.groundDark;
           x.fillRect(sx, sy, 4, 4);
+          if (rnd() < 0.7) x.fillRect(sx + 4, sy + (rnd() < 0.5 ? 0 : 2), 4, 2);
         }
         if (rnd() < 0.22) {
           // grass tuft
@@ -544,6 +601,29 @@ export class Renderer {
       }
     }
 
+    // 3b. grass fringe — blades and a contact shadow creep over the kerb so the road sits IN the land
+    const frRnd = mulberry32(map.seed * 811 + 23);
+    for (const path of battle.paths) {
+      for (let d = 0; d <= path.length; d += 5) {
+        const p = sampleAt(path, d);
+        const nx = -p.ty;
+        const ny = p.tx;
+        for (const side of [-1, 1]) {
+          if (frRnd() > 0.62) continue;
+          const off = 17.5 + frRnd() * 2.5;
+          const gx = Math.round(Math.min(WORLD_W - 6, Math.max(6, p.x + nx * side * off)));
+          const gy = Math.round(Math.min(WORLD_H - 6, Math.max(6, p.y + ny * side * off)));
+          const h = 2 + Math.floor(frRnd() * 3);
+          x.fillStyle = 'rgba(8,5,10,0.45)';
+          x.fillRect(gx - 3, gy + 1, 7, 2);
+          x.fillStyle = frRnd() < 0.5 ? palette.groundAlt : palette.foliageB;
+          x.fillRect(gx, gy - h, 1, h + 1);
+          x.fillRect(gx + 2, gy - h + 1, 1, h);
+          if (frRnd() < 0.4) x.fillRect(gx - 2, gy - h + 2, 1, Math.max(1, h - 1));
+        }
+      }
+    }
+
     // 4. portal (spawn) and keep-flame (exit) markers
     this.keepSpots = [];
     for (const path of battle.paths) {
@@ -558,12 +638,35 @@ export class Renderer {
       this.drawKeep(x, Math.floor(ex), Math.floor(ey), palette);
     }
 
-    // 5. ambient vignette
-    const g = x.createRadialGradient(WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.42, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.62);
-    g.addColorStop(0, 'rgba(12,8,16,0)');
-    g.addColorStop(1, 'rgba(12,8,16,0.42)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, WORLD_W, WORLD_H);
+    // 5. ordered-dither key light + vignette: warm 45° sun from the top-left, cool shade
+    //    sinking toward the bottom-right and the four corners — bayer cells, never a smooth gradient
+    const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const C = 4;
+    for (let py = 0; py < WORLD_H; py += C) {
+      const ny = (py / WORLD_H) * 2 - 1;
+      for (let px = 0; px < WORLD_W; px += C) {
+        const nx = (px / WORLD_W) * 2 - 1;
+        const th = (bayer[((py / C) & 3) * 4 + ((px / C) & 3)] + 0.5) / 16;
+        const t = (nx + ny) * 0.5;
+        const v = Math.sqrt((nx * 0.62) ** 2 + (ny * 0.78) ** 2);
+        const vig = Math.max(0, Math.min(1, (v - 0.62) / 0.5));
+        if (t < -0.08) {
+          if (th < Math.min(1, (-t - 0.08) * 1.3)) {
+            x.globalAlpha = 0.075;
+            x.fillStyle = palette.tint;
+            x.fillRect(px, py, C, C);
+          }
+        } else if (t > 0.08 || vig > 0.02) {
+          const s = Math.min(1, Math.max(0, (t - 0.08) * 0.95) + vig * 0.4);
+          if (th < s) {
+            x.globalAlpha = 0.1 + vig * 0.12;
+            x.fillStyle = '#0c0816';
+            x.fillRect(px, py, C, C);
+          }
+        }
+      }
+    }
+    x.globalAlpha = 1;
     x.restore();
 
     // 6. gentle vignette on the outer edges so the eye stays on the playfield while the
@@ -972,36 +1075,21 @@ export class Renderer {
     for (const s of b.spots) {
       if (s.towerId != null) continue;
       const hovered = v.hoverSpot === s.index || v.buildSpot === s.index;
-      const pulse = hovered ? 1 + Math.sin(t * 8) * 0.12 : 1;
-      ctx.save();
-      ctx.translate(s.x, s.y);
-      ctx.scale(pulse, pulse);
-      ctx.fillStyle = 'rgba(16,10,18,0.55)';
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = hovered ? '#ffd76a' : 'rgba(220,200,170,0.55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = hovered ? '#ffe9a0' : 'rgba(220,200,170,0.35)';
-      ctx.fillRect(-1, -5, 2, 10);
-      ctx.fillRect(-5, -1, 10, 2);
-      ctx.restore();
+      // pixel rune pad: stepped dark base, hard ring and a carved cross — no smooth arc
+      pxDisc(ctx, s.x, s.y, 14, 14, 'rgba(14,9,18,0.5)');
+      pxRing(ctx, s.x, s.y, 12, 12, 2, hovered ? '#ffd76a' : 'rgba(226,204,168,0.62)');
+      if (hovered) pxRing(ctx, s.x, s.y, 16, 16, 2, 'rgba(255,224,138,0.5)');
+      const ix = Math.round(s.x);
+      const iy = Math.round(s.y);
+      ctx.fillStyle = hovered ? '#ffe9a0' : 'rgba(226,204,168,0.5)';
+      ctx.fillRect(ix - 1, iy - 5, 2, 10);
+      ctx.fillRect(ix - 5, iy - 1, 10, 2);
       // tutorial guide: pulsing gold ring + bouncing arrow over the recommended stone spot
       if (v.guideSpot === s.index) {
         ctx.save();
-        const gr = 17 + Math.sin(t * 5) * 2.4;
-        ctx.fillStyle = 'rgba(255,224,138,0.16)';
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, gr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,224,138,0.95)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, gr, 0, Math.PI * 2);
-        ctx.stroke();
+        const gr = Math.round((18 + Math.sin(t * 5) * 2.4) / 2) * 2;
+        pxDisc(ctx, s.x, s.y, gr, gr, 'rgba(255,224,138,0.16)');
+        pxRing(ctx, s.x, s.y, gr, gr, 3, 'rgba(255,224,138,0.95)');
         const by = s.y - 25 - Math.abs(Math.sin(t * 4.2)) * 5;
         ctx.fillStyle = '#ffe08a';
         ctx.strokeStyle = 'rgba(20,12,20,0.9)';
@@ -1045,15 +1133,11 @@ export class Renderer {
     if (!b.hero.alive && b.phase !== 'defeat' && b.phase !== 'victory') {
       const h = b.hero;
       const rr = Math.max(0, h.respawnTimer);
-      ctx.fillStyle = 'rgba(16,10,18,0.5)';
-      ctx.beginPath();
-      ctx.arc(h.x, h.homeY, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#f06a5a';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(h.x, h.homeY, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - rr / h.def.respawn));
-      ctx.stroke();
+      pxDisc(ctx, h.x, h.homeY, 14, 14, 'rgba(16,10,18,0.5)');
+      pxRing(ctx, h.x, h.homeY, 12, 12, 2, '#f06a5a', {
+        start: -Math.PI / 2,
+        frac: Math.max(0, 1 - rr / h.def.respawn),
+      });
       ctx.fillStyle = '#ffe9a0';
       ctx.font = 'bold 11px "Microsoft YaHei", "PingFang SC", sans-serif';
       ctx.textAlign = 'center';
@@ -1269,18 +1353,8 @@ export class Renderer {
 
   private drawRange(ctx: CanvasRenderingContext2D, tower: Tower, battle: Battle, t: number): void {
     const st = battle.statsOf(tower);
-    ctx.save();
-    ctx.fillStyle = 'rgba(255,232,170,0.08)';
-    ctx.strokeStyle = 'rgba(255,232,170,0.75)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 5]);
-    ctx.lineDashOffset = -t * 12;
-    ctx.beginPath();
-    ctx.arc(tower.x, tower.y, st.range, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+    pxDisc(ctx, tower.x, tower.y, st.range, st.range, 'rgba(255,232,170,0.06)');
+    pxRing(ctx, tower.x, tower.y, st.range, st.range, 2, 'rgba(255,232,170,0.72)', { dash: 26, phase: -t * 0.45 });
   }
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, t: number): void {
@@ -1293,10 +1367,7 @@ export class Renderer {
     const bob = fly ? Math.sin(t * 9 + e.id) * 3 : Math.abs(Math.sin(e.animTime * 9)) * 1.5;
     const facingLeft = Math.cos(e.angle) < -0.05;
     // shadow
-    ctx.fillStyle = 'rgba(10,6,12,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(e.x, e.y + (isBoss ? 12 : 8), w * 0.3, isBoss ? 7 : 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    pxDisc(ctx, e.x, e.y + (isBoss ? 12 : 8), w * 0.3, isBoss ? 7 : 4.5, 'rgba(10,6,12,0.35)');
     ctx.save();
     ctx.translate(Math.round(e.x), Math.round(e.y - bob));
     if (facingLeft) ctx.scale(-1, 1);
@@ -1323,11 +1394,8 @@ export class Renderer {
     }
     // enraged glow
     if (e.enraged) {
-      ctx.strokeStyle = 'rgba(255,90,60,0.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, w * 0.42 + Math.sin(t * 12) * 1.5, 0, Math.PI * 2);
-      ctx.stroke();
+      const rr = Math.round((w * 0.42 + Math.sin(t * 12) * 1.5) / 2) * 2;
+      pxRing(ctx, e.x, e.y, rr, rr, 2, 'rgba(255,90,60,0.8)');
     }
     // hp bar
     if (isBoss || e.hp < e.maxHp) {
@@ -1353,16 +1421,9 @@ export class Renderer {
     const h = spr.height * 2;
     const selected = v.selectedTower === tw.id || (v.buildSpot != null && battle.spots[v.buildSpot]?.towerId === tw.id);
     // shadow
-    ctx.fillStyle = 'rgba(10,6,12,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(tw.x, tw.y + 10, 20, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
+    pxDisc(ctx, tw.x, tw.y + 10, 20, 7, 'rgba(10,6,12,0.4)');
     if (selected) {
-      ctx.strokeStyle = 'rgba(255,224,150,0.9)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(tw.x, tw.y + 10, 22, 9, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      pxRing(ctx, tw.x, tw.y + 10, 22, 10, 2, 'rgba(255,224,150,0.9)');
     }
     // pop-in / recoil
     const scaleAnim = tw.buildAnim > 0 ? 0.7 + (1 - tw.buildAnim / 0.35) * 0.3 : 1;
@@ -1420,10 +1481,7 @@ export class Renderer {
     else spr = soldierSprite('barracks', guessLevel(s), null);
     const w = 30;
     const h = 30;
-    ctx.fillStyle = 'rgba(10,6,12,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(s.x, s.y + 8, 9, 3.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    pxDisc(ctx, s.x, s.y + 8, 9, 4, 'rgba(10,6,12,0.35)');
     const lunge = s.attackAnim > 0 ? Math.sin(s.attackAnim * 18) * 2 : 0;
     ctx.save();
     ctx.translate(Math.round(s.x + s.facing * lunge), Math.round(s.y));
@@ -1448,11 +1506,10 @@ export class Renderer {
     }
     // guardian remaining life ring
     if (s.kind === 'guardian') {
-      ctx.strokeStyle = 'rgba(255,190,90,0.65)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y + 8, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, s.life / s.maxLife));
-      ctx.stroke();
+      pxRing(ctx, s.x, s.y + 8, 12, 12, 2, 'rgba(255,190,90,0.65)', {
+        start: -Math.PI / 2,
+        frac: Math.max(0, s.life / s.maxLife),
+      });
     }
   }
 
@@ -1462,15 +1519,8 @@ export class Renderer {
     const w = 42;
     const hh = 44;
     // selection / aura ring
-    ctx.strokeStyle = selected ? 'rgba(255,224,150,0.95)' : 'rgba(255,190,90,0.45)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(h.x, h.y + 10, 15, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(10,6,12,0.4)';
-    ctx.beginPath();
-    ctx.ellipse(h.x, h.y + 11, 13, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    pxRing(ctx, h.x, h.y + 10, 16, 8, 2, selected ? 'rgba(255,224,150,0.95)' : 'rgba(255,190,90,0.5)');
+    pxDisc(ctx, h.x, h.y + 11, 14, 5, 'rgba(10,6,12,0.4)');
     const bob = h.moving ? Math.abs(Math.sin(t * 14)) * 2 : Math.sin(t * 3) * 0.8;
     const lunge = h.attackAnim > 0 ? Math.sin(h.attackAnim * 20) * 3 : 0;
     ctx.save();
