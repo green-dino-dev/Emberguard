@@ -563,6 +563,21 @@ class Game implements BattleHost, UIApi {
       audio.play('sell');
       this.selectedTower = null;
       this.hud.forceRefresh();
+      this.hud.showSellUndo(refund);
+    }
+  }
+
+  /** Undo the most recent tower sale within the 5s undo window. */
+  undoSell(): void {
+    if (this.over || this.paused) return;
+    if (this.battle.undoSell()) {
+      audio.play('build');
+      this.hud.hideSellUndo();
+      this.hud.toast('已撤销出售');
+      this.hud.forceRefresh();
+    } else {
+      audio.play('error');
+      this.hud.toast('无法撤销：石台已被占用或金币不足');
     }
   }
 

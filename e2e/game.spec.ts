@@ -652,10 +652,27 @@ test.describe('Emberguard V1.0 — 战斗内交互', () => {
     await page.click('[data-testid="tower-upgrade"]');
     await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers[0].level)).toBe(2);
     await expect(page.locator('[data-testid="tower-card"]')).toContainText('Lv.2');
+    // first tap only arms the confirm state; the tower must still be standing
+    await page.click('[data-testid="tower-sell"]');
+    await expect(page.locator('[data-testid="tower-sell"]')).toContainText('确认出售');
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(1);
+    // second tap confirms the sale
     await page.click('[data-testid="tower-sell"]');
     await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(0);
     // 230 - 70 - 70 + 70% of 140 = 188
     expect(await page.evaluate(() => Math.floor((window as any).__EMBER__.battle.gold))).toBe(188);
+    // undo the sale: tower returns at Lv.2, refund is taken back
+    await expect(page.locator('[data-testid="sell-undo-btn"]')).toBeVisible();
+    await page.click('[data-testid="sell-undo-btn"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(1);
+    expect(await page.evaluate(() => (window as any).__EMBER__.battle.towers[0].level)).toBe(2);
+    expect(await page.evaluate(() => Math.floor((window as any).__EMBER__.battle.gold))).toBe(90);
+    await expect(page.locator('[data-testid="sell-undo"]')).toHaveCount(0);
+    // sell it again so the stone spot is free for the restart check below
+    await clickSpot(page, 0);
+    await page.click('[data-testid="tower-sell"]');
+    await page.click('[data-testid="tower-sell"]');
+    await expect.poll(() => page.evaluate(() => (window as any).__EMBER__.battle.towers.length)).toBe(0);
 
     // clicking the road never opens a build menu (it moves the hero instead)
     const road = await page.evaluate(() => {

@@ -29,6 +29,7 @@ export interface BattleHost {
   build(spot: number, tower: TowerId): void;
   upgrade(towerId: number, specId?: string): void;
   sell(towerId: number): void;
+  undoSell(): void;
   callWave(): void;
   armSkill(id: 'guardian' | 'meteor'): void;
   castHeroSkill(): void;
@@ -119,6 +120,11 @@ export class BattleHud {
   private tutorialPulse = '';
   private hintVisible = false;
   private bannerTimer = 0;
+  /** tower id whose sell button is waiting for a second tap (anti-misclick double-confirm) */
+  private sellConfirmFor: number | null = null;
+  private sellConfirmTimer = 0;
+  private undoBar: HTMLElement | null = null;
+  private undoTimer = 0;
   heroImgUrl = '';
   private mounted = false;
 
@@ -148,12 +154,18 @@ export class BattleHud {
     this.tutorialSig = '';
     this.tutorialPulse = '';
     this.hintVisible = false;
+    this.sellConfirmFor = null;
+    window.clearTimeout(this.sellConfirmTimer);
+    this.hideSellUndo();
     this.buildDom();
     this.forceRefresh();
   }
 
   unmount(): void {
     this.mounted = false;
+    window.clearTimeout(this.sellConfirmTimer);
+    this.hideSellUndo();
+    this.sellConfirmFor = null;
     this.elPauseOverlay?.remove();
     this.elResultOverlay?.remove();
     clear(this.layer);
@@ -439,7 +451,7 @@ export class BattleHud {
     }
 
     // radial menu
-    const rsig = `${host.buildSpot ?? '-'}|${host.selectedTower ?? '-'}|${Math.floor(b.gold)}|${b.towers.map((t) => `${t.id}:${t.level}:${t.spec ?? ''}`).join(',')}|${host.targeting ?? ''}|${host.over}`;
+    const rsig = `${host.buildSpot ?? '-'}|${host.selectedTower ?? '-'}|${Math.floor(b.gold)}|${b.towers.map((t) => `${t.id}:${t.level}:${t.spec ?? ''}`).join(',')}|${host.targeting ?? ''}|${host.over}|${this.sellConfirmFor ?? '-'}`;
     if (rsig !== this.radialSig) {
       this.radialSig = rsig;
       this.renderRadial();
@@ -463,6 +475,11 @@ export class BattleHud {
     const radial = this.elRadial;
     clear(radial);
     if (host.over) return;
+    // a pending sell confirmation only makes sense while the same tower stays selected
+    if (this.sellConfirmFor != null && host.selectedTower !== this.sellConfirmFor) {
+      this.sellConfirmFor = null;
+      window.clearTimeout(this.sellConfirmTimer);
+    }
 
     // compact (phone) layout: bigger touch circles further from the spot; wide stages need the
     // horizontal offset of the playfield so items still land on their stone spot.
@@ -528,7 +545,16 @@ export class BattleHud {
           items.push({ cls: 'spec', img: spriteDataUrl(`tower:${tw.towerId}:4:${sp.id}`, 1.35), label: sp.name, tag: `${cost}`, short: b.gold < cost, enabled: b.gold >= cost, onClick: () => host.upgrade(tw.id, sp.id), testid: `tower-spec-${sp.id}` });
         }
       }
-      items.push({ cls: 'sell', glyph: '售', label: '出售', tag: `+${b.sellValue(tw)}`, enabled: true, onClick: () => host.sell(tw.id), testid: 'tower-sell' });
+      const confirming = this.sellConfirmFor === tw.id;
+      items.push({
+        cls: `sell${confirming ? ' confirm' : ''}`,
+        glyph: '售',
+        label: confirming ? '确认出售' : '出售',
+        tag: `+${b.sellValue(tw)}`,
+        enabled: true,
+        onClick: () => this.onSellClick(tw.id),
+        testid: 'tower-sell',
+      });
       items.push({ cls: 'close', glyph: '✕', label: '关闭', tag: '', enabled: true, onClick: () => host.closeRadial(), testid: 'tower-close' });
       const radius = items.length >= 4 ? (compact ? 90 : 62) : compact ? 84 : 58;
       const pts = place(center, items.length, radius);
@@ -554,6 +580,24 @@ export class BattleHud {
         radial.append(el);
       });
     }
+  }
+
+  /** Two-step sell: the first tap arms a confirm state for 3s, a second tap within it sells. */
+  private onSellClick(towerId: number): void {
+    if (this.sellConfirmFor === towerId) {
+      this.sellConfirmFor = null;
+      window.clearTimeout(this.sellConfirmTimer);
+      this.host.sell(towerId);
+      return;
+    }
+    this.sellConfirmFor = towerId;
+    window.clearTimeout(this.sellConfirmTimer);
+    this.sellConfirmTimer = window.setTimeout(() => {
+      if (this.sellConfirmFor !== towerId) return;
+      this.sellConfirmFor = null;
+      this.forceRefresh();
+    }, 3000);
+    this.forceRefresh();
   }
 
   private renderTowerCard(): void {
@@ -665,6 +709,23 @@ export class BattleHud {
     window.setTimeout(() => t.remove(), 3200);
   }
 
+  /** Action toast with an undo button, shown after a tower sale for 5 seconds. */
+  showSellUndo(refund: number): void {
+    if (!this.mounted) return;
+    this.hideSellUndo();
+    const btn = h('button', { class: 'undo-btn', text: '撤销', attrs: { 'data-testid': 'sell-undo-btn', title: '撤销刚才的出售' }, on: { click: () => this.host.undoSell() } });
+    const bar = h('div', { class: 'toast undo', attrs: { 'data-testid': 'sell-undo' } }, [h('span', { text: `已出售 +${refund} 金币` }), btn]);
+    this.elToasts.append(bar);
+    this.undoBar = bar;
+    this.undoTimer = window.setTimeout(() => this.hideSellUndo(), 5000);
+  }
+
+  hideSellUndo(): void {
+    window.clearTimeout(this.undoTimer);
+    this.undoBar?.remove();
+    this.undoBar = null;
+  }
+
   // ------------------------------------------------------------- pause UI ---
   showPause(): void {
     if (!this.mounted) return;
@@ -719,7 +780,7 @@ export class BattleHud {
       ['金币（左上）', '建塔、升级、专精都要花金币；击杀与提前开波获得'],
       ['波次 / 提前开波', '点「提前开波」立刻召唤下一波，额外奖励金币'],
       ['＋ 石台', '点击空石台 → 环形菜单选择 4 种防御塔'],
-      ['已建防御塔', '点击 → 升级（4 级）→ 二选一专精 / 出售返还 70%'],
+      ['已建防御塔', '点击 → 升级（4 级）→ 二选一专精 / 出售返还 70%（需二次确认，5 秒内可撤销）'],
       ['英雄卡（左下）', '点卡片再点地面移动英雄；直接点地面也能指挥'],
       ['Q 英雄技能', '当前英雄的范围技能（Q）：伤害、控制与回血'],
       ['W 圣火援军', '先点按钮，再点战场：空投 3 名守卫拦路'],

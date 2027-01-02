@@ -91,6 +91,13 @@ export interface Tower {
   buildAnim: number;
 }
 
+/** Snapshot of the tower most recently sold, kept so the HUD can offer a short undo window. */
+export interface SoldTowerSnapshot {
+  tower: Tower;
+  spotIndex: number;
+  refund: number;
+}
+
 export interface Enemy {
   id: number;
   type: string;
@@ -336,6 +343,8 @@ export class Battle {
   private enemyMap = new Map<number, Enemy>();
   private soldierMap = new Map<number, Soldier>();
   private nextId = 1;
+  /** last tower sold, so an accidental sale can be undone within the HUD's undo window */
+  private lastSold: SoldTowerSnapshot | null = null;
 
   // skills
   guardianCd = 0;
@@ -586,6 +595,8 @@ export class Battle {
     const tower = this.getTower(towerId);
     if (!tower) return 0;
     const refund = this.sellValue(tower);
+    // remember the sale so the HUD can offer a short undo window
+    this.lastSold = { tower: { ...tower }, spotIndex: tower.spotIndex, refund };
     this.gold += refund;
     this.stats.goldSpent -= 0; // keep spent gross for stats
     this.stats.towersSold += 1;
@@ -603,6 +614,27 @@ export class Battle {
     this.towers = this.towers.filter((t) => t.id !== towerId);
     this.emit({ type: 'sell', x: tower.x, y: tower.y });
     return refund;
+  }
+
+  /**
+   * Undo the most recent tower sale. Fails when nothing is left to undo, the stone spot was
+   * rebuilt in the meantime, the battle is over, or the refund was already spent.
+   */
+  undoSell(): boolean {
+    const snap = this.lastSold;
+    if (!snap) return false;
+    if (this.phase === 'victory' || this.phase === 'defeat') return false;
+    const spot = this.spots[snap.spotIndex];
+    if (!spot || spot.towerId != null) return false;
+    if (this.gold < snap.refund) return false;
+    this.gold -= snap.refund;
+    this.stats.towersSold = Math.max(0, this.stats.towersSold - 1);
+    const tower: Tower = { ...snap.tower, cooldown: 0, fireAnim: 0, targetId: 0, buildAnim: 0.25 };
+    spot.towerId = tower.id;
+    this.towers.push(tower);
+    if (tower.towerId === 'barracks') this.syncBarracksSoldiers(tower, true);
+    this.lastSold = null;
+    return true;
   }
 
   private computeRally(x: number, y: number, maxDist: number): { x: number; y: number } {
